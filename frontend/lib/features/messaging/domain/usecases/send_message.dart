@@ -6,6 +6,8 @@ class SendMessage {
 
   final MessagingRepository _repository;
 
-  Future<Message> call(String conversationId, String text) =>
-      _repository.sendMessage(conversationId, text);
+  Future<Message> call(String conversationId, String text,
+          {required String otherParticipantId}) =>
+      _repository.sendMessage(conversationId, text,
+          otherParticipantId: otherParticipantId);
 }

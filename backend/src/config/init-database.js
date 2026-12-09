@@ -6,6 +6,7 @@ const Vehicle = require('../models/vehicle');
 const Trip = require('../models/trip');
 const Booking = require('../models/booking');
 const verificationService = require('../modules/university-verification/verification.service');
+const { runMigrations } = require('./migration-runner');
 
 async function ensureDatabaseExists() {
   const rawUrl = environment.databaseUrl || 'mysql://root:@127.0.0.1:3306/smartcar';
@@ -36,6 +37,7 @@ async function initDatabase() {
   await verificationService.UniversityVerificationRequest.sync({ alter: true });
   await verificationService.UniversityEmailChallenge.sync({ alter: true });
   await verificationService.VerificationAudit.sync();
+  await runMigrations();
   await verificationService.listUniversities();
 
   console.log('MySQL database and all SmartCar tables initialized.');

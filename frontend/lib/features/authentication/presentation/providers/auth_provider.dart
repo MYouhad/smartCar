@@ -44,7 +44,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
             'API_BASE_URL',
             defaultValue: kIsWeb
                 ? 'http://127.0.0.1:3000/api/v1'
-                : 'http://10.0.2.2:3000/api/v1',
+                : 'http://192.168.11.100:3000/api/v1',
           ),
           headers: {'Content-Type': 'application/json'},
         )),
@@ -339,7 +339,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           );
         } else if (e.type == DioExceptionType.connectionError) {
           message =
-              'Cannot connect to http://127.0.0.1:3000. Start the backend and allow local CORS.';
+              'Cannot connect to the SmartCar backend. Check API_BASE_URL and backend availability.';
         } else if (e.type == DioExceptionType.connectionTimeout ||
             e.type == DioExceptionType.receiveTimeout) {
           message = 'SmartCar did not respond. Please try again in a moment.';

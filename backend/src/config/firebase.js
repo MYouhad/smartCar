@@ -18,6 +18,10 @@ if (!admin.apps.length) {
     admin.initializeApp({
       credential: admin.credential.cert(environment.firebase),
     });
+  } else if (environment.firebase.projectId) {
+    admin.initializeApp({
+      projectId: environment.firebase.projectId,
+    });
   } else {
     admin.initializeApp();
   }

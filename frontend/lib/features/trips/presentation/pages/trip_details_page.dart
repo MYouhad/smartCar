@@ -8,6 +8,7 @@ import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
 import '../../../vehicles/presentation/vehicle_theme.dart';
 import '../../domain/entities/trip.dart';
+import '../../../maps/presentation/widgets/live_trip_publisher_host.dart';
 import '../providers/trip_provider.dart';
 import '../trip_api_error.dart';
 import '../widgets/trip_publish_controls.dart';
@@ -246,19 +247,28 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
         vehicle?.verificationStatus == VehicleVerificationStatus.approved ||
             (widget.isPreview && vehicle?.verificationStatus == null);
     if (trip.status == TripStatus.inProgress) {
-      return ActiveTripPage(
-        trip: trip,
-        departureLabel: tripDateLabel(details.departureAt),
-        vehicleLabel: vehicle?.name ?? 'Vehicle unavailable',
-        backTooltip: widget.backTooltip,
-        onComplete: _changingStatus
-            ? null
-            : (context) => _confirmStatusChange(
-                  context,
-                  action: 'Complete trip',
-                  confirmation: 'Confirm trip completion',
-                  changeStatus: ref.read(tripRepositoryProvider).complete,
-                ),
+      return LiveTripPublisherHost(
+        tripId: trip.id,
+        isActive: trip.status == TripStatus.inProgress,
+        onUnavailable: (error) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Localisation indisponible: $error')),
+          );
+        },
+        child: ActiveTripPage(
+          trip: trip,
+          departureLabel: tripDateLabel(details.departureAt),
+          vehicleLabel: vehicle?.name ?? 'Véhicule indisponible',
+          backTooltip: widget.backTooltip,
+          onComplete: _changingStatus
+              ? null
+              : (context) => _confirmStatusChange(
+                    context,
+                    action: 'Terminer le trajet',
+                    confirmation: 'Confirmer la fin du trajet',
+                    changeStatus: ref.read(tripRepositoryProvider).complete,
+                  ),
+        ),
       );
     }
     return Theme(

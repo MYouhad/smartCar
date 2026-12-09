@@ -8,6 +8,7 @@ import '../../../onboarding/presentation/pages/onboarding_page.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
 import '../../../driver/presentation/pages/driver_home_page.dart';
+import '../../../maps/presentation/pages/passenger_active_trips_page.dart';
 import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_form_page.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
@@ -346,6 +347,14 @@ class _PassengerDashboard extends StatelessWidget {
         Text(
           'Browse trips, reserve seats and manage your ride history.',
           style: AppTypography.bodyMd,
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const PassengerActiveTripsPage(),
+          )),
+          icon: const Icon(Icons.location_on_outlined),
+          label: const Text('Track an active booked trip'),
         ),
         const SizedBox(height: 20),
         Container(

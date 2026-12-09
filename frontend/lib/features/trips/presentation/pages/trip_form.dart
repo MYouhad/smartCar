@@ -7,6 +7,8 @@ import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
 import '../../../vehicles/presentation/vehicle_theme.dart';
 import '../../../vehicles/presentation/vehicles_page.dart';
+import '../../../maps/domain/entities/map_location.dart';
+import '../../../maps/presentation/pages/trip_map_page.dart';
 import '../../domain/entities/publish_trip.dart';
 import '../../domain/entities/trip.dart';
 import '../providers/trip_provider.dart';
@@ -28,6 +30,8 @@ class _TripFormState extends ConsumerState<TripForm>
   final _form = GlobalKey<FormState>();
   final _origin = TextEditingController();
   final _destination = TextEditingController();
+  MapLocation? _originCoordinates;
+  MapLocation? _destinationCoordinates;
   late final _entrance = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1260));
   late final _drift =
@@ -129,10 +133,35 @@ class _TripFormState extends ConsumerState<TripForm>
     }
   }
 
+  Future<void> _pickMapLocation({required bool origin}) async {
+    FocusScope.of(context).unfocus();
+    final location = await Navigator.of(context).push<MapLocation>(
+      MaterialPageRoute<MapLocation>(
+        builder: (_) => const TripMapPage(),
+      ),
+    );
+    if (!mounted || location == null) return;
+
+    final controller = origin ? _origin : _destination;
+    final coordinateLabel = '${location.latitude.toStringAsFixed(6)}, '
+        '${location.longitude.toStringAsFixed(6)}';
+    setState(() {
+      controller.text = coordinateLabel;
+      if (origin) {
+        _originCoordinates = location;
+      } else {
+        _destinationCoordinates = location;
+      }
+    });
+  }
+
   void _swap() {
     final first = _origin.text;
+    final firstCoordinates = _originCoordinates;
     _origin.text = _destination.text;
+    _originCoordinates = _destinationCoordinates;
     _destination.text = first;
+    _destinationCoordinates = firstCoordinates;
     setState(() => _turns += .5);
   }
 
@@ -262,6 +291,8 @@ class _TripFormState extends ConsumerState<TripForm>
     _origin.clear();
     _destination.clear();
     setState(() {
+      _originCoordinates = null;
+      _destinationCoordinates = null;
       _published = false;
       _validateDeparture = false;
       _day = _tomorrow;
@@ -318,8 +349,26 @@ class _TripFormState extends ConsumerState<TripForm>
                 ?.copyWith(fontWeight: FontWeight.w800),
             decoration: InputDecoration(
               hintText: hint,
+              helperText:
+                  (origin ? _originCoordinates : _destinationCoordinates) ==
+                          null
+                      ? null
+                      : 'Coordinates saved as location text',
               constraints: const BoxConstraints(minHeight: 52),
             ),
+            onChanged: (_) {
+              final selectedCoordinates =
+                  origin ? _originCoordinates : _destinationCoordinates;
+              if (selectedCoordinates != null) {
+                setState(() {
+                  if (origin) {
+                    _originCoordinates = null;
+                  } else {
+                    _destinationCoordinates = null;
+                  }
+                });
+              }
+            },
             validator: (value) {
               final location = value?.trim() ?? '';
               if (location.isEmpty) return '$label is required.';
@@ -331,6 +380,11 @@ class _TripFormState extends ConsumerState<TripForm>
             },
           ),
         )),
+        IconButton(
+          tooltip: 'Choose $label on map',
+          onPressed: _saving ? null : () => _pickMapLocation(origin: origin),
+          icon: const Icon(Icons.location_searching),
+        ),
       ]);
 
   Widget _routeCard() => DriverCard(

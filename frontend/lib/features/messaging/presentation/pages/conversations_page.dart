@@ -13,6 +13,15 @@ class ConversationsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final conversations = ref.watch(conversationsProvider);
+    final items = conversations.valueOrNull;
+    if (items != null && items.isNotEmpty) {
+      ref.listen(
+        conversationListEventsProvider(conversationListSocketKey(items)),
+        (_, next) {
+          if (next.hasValue) ref.invalidate(conversationsProvider);
+        },
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -84,7 +93,40 @@ class _ConversationTile extends StatelessWidget {
             Text(_timeLabel(context, conversation.updatedAt),
                 style: AppTypography.caption),
             const SizedBox(height: 5),
-            Icon(Icons.chevron_right_rounded, color: AppColors.outline),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (conversation.unreadCount > 0) ...[
+                  Semantics(
+                    label: '${conversation.unreadCount} unread messages',
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 22),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        conversation.unreadCount > 99
+                            ? '99+'
+                            : '${conversation.unreadCount}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.onPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Icon(Icons.chevron_right_rounded, color: AppColors.outline),
+              ],
+            ),
           ],
         ),
       ),
