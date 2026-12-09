@@ -8,9 +8,7 @@ import '../../../onboarding/presentation/pages/onboarding_page.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
 import '../../../driver/presentation/pages/driver_home_page.dart';
-import '../../../vehicles/domain/vehicle.dart';
-import '../../../vehicles/presentation/vehicle_form_page.dart';
-import '../../../vehicles/presentation/vehicle_provider.dart';
+import '../../../reservations/presentation/pages/passenger_dashboard_view.dart';
 import '../widgets/smartcar_sidebar.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -22,7 +20,6 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   bool _gateDialogOpen = false;
-  bool _openingDriver = false;
 
   @override
   void initState() {
@@ -44,10 +41,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _checkVerificationGate() async {
     final user = ref.read(authProvider).user;
-    if (!mounted ||
-        user == null ||
-        user.isUniversityVerified ||
-        _gateDialogOpen) {
+    if (!mounted || user == null || user.isUniversityVerified || _gateDialogOpen) {
       return;
     }
     _gateDialogOpen = true;
@@ -102,9 +96,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   _gateDialogOpen = false;
                   if (mounted) _checkVerificationGate();
                 },
-                child: Text(isRejected
-                    ? 'Corriger mes informations'
-                    : 'Vérifier mon compte'),
+                child: Text(isRejected ? 'Corriger mes informations' : 'Vérifier mon compte'),
               ),
           ],
         ),
@@ -121,26 +113,19 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Future<void> _applyMode(String mode, String successMessage) async {
-    final success = await ref.read(authProvider.notifier).switchMode(mode);
-    if (!mounted) return;
-    final message = success
-        ? successMessage
-        : ref.read(authProvider).errorMessage ?? 'Unable to switch mode.';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: success ? null : AppColors.error,
-      ),
-    );
-  }
-
   Future<void> _switchMode() async {
     final user = ref.read(authProvider).user;
-    if (user == null || _openingDriver) return;
+    if (user == null) return;
 
     if (user.activeMode == 'DRIVER') {
-      await _applyMode('PASSENGER', 'Passenger Mode activated');
+      final success =
+          await ref.read(authProvider.notifier).switchMode('PASSENGER');
+      if (!mounted) return;
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Passenger Mode activated')),
+        );
+      }
       return;
     }
 
@@ -170,40 +155,26 @@ class _HomePageState extends ConsumerState<HomePage> {
       return;
     }
 
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    bool sameAccount() => mounted && ref.read(authProvider).user?.id == user.id;
-    setState(() => _openingDriver = true);
-    try {
-      final vehicles = await ref.read(vehicleRepositoryProvider).list();
-      if (!sameAccount()) return;
-      final vehicle = vehicles.firstOrNull ??
-          await navigator.push<Vehicle>(MaterialPageRoute(
-            builder: (_) => VehicleFormPage(documentAccountCheck: sameAccount),
-          ));
-      if (!sameAccount() || vehicle == null) return;
-      if (user.role == 'DRIVER' && user.driverProfile != null) {
-        await _applyMode('DRIVER', 'Driver Mode activated');
-        return;
+    if (user.role == 'DRIVER' && user.driverProfile != null) {
+      final success =
+          await ref.read(authProvider.notifier).switchMode('DRIVER');
+      if (!mounted) return;
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Driver Mode activated')),
+        );
       }
-      final success = await ref.read(authProvider.notifier).activateDriver({
-        'vehicleId': vehicle.id,
-      });
-      if (sameAccount() && !success) {
-        messenger.showSnackBar(SnackBar(
-          content: Text(ref.read(authProvider).errorMessage ??
-              'Activation impossible. Réessayez.'),
-        ));
-      }
-    } catch (_) {
-      if (sameAccount()) {
-        messenger.showSnackBar(const SnackBar(
-          content: Text('Impossible de vérifier vos véhicules. Réessayez.'),
-        ));
-      }
-    } finally {
-      if (mounted) setState(() => _openingDriver = false);
+      return;
     }
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => _DriverActivationDialog(
+        onSubmit: () async {
+          Navigator.of(dialogContext).pop();
+        },
+      ),
+    );
   }
 
   @override
@@ -225,8 +196,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.lock_outline_rounded,
-                            size: 48, color: AppColors.primary),
+                        const Icon(Icons.lock_outline_rounded, size: 48, color: AppColors.primary),
                         const SizedBox(height: 16),
                         Text(
                           user?.verificationStatus == 'PENDING'
@@ -269,11 +239,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                 driverName: user.displayName,
                 driverPhotoUrl: user.photoUrl,
               )
-            : const _PassengerDashboard();
+            : const PassengerDashboardView();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF090710),
-      extendBodyBehindAppBar: true,
+      backgroundColor: AppColors.background,
       drawer: (!isVerified || isWideScreen)
           ? null
           : SmartCarSidebar(
@@ -281,90 +250,193 @@ class _HomePageState extends ConsumerState<HomePage> {
               onSwitchMode: _switchMode,
             ),
       appBar: AppBar(
-        bottom: _openingDriver
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(),
-              )
-            : null,
         automaticallyImplyLeading: !isWideScreen,
-        centerTitle: true,
-        foregroundColor: Colors.white,
-        title: Text(
-          isDriver ? 'Driver Dashboard' : 'Passenger Dashboard',
-          style: AppTypography.headlineSm.copyWith(color: Colors.white),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SmartCarLogo(
+              variant: SmartCarLogoVariant.iconOnly,
+              symbolSize: 28,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                isDriver ? 'Driver Dashboard' : 'Passenger Dashboard',
+                style: AppTypography.headlineSm,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF241142),
-              Color(0xFF090710),
-              Color(0xFF090710),
-              Color(0xFF2E1459),
-            ],
-            stops: [0.0, 0.28, 0.72, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: isWideScreen
-              ? Row(
-                  children: [
-                    SmartCarSidebar(
-                      selectedLabel: 'profile',
-                      isPersistent: true,
-                      onSwitchMode: _switchMode,
-                    ),
-                    Expanded(child: bodyContent),
-                  ],
-                )
-              : bodyContent,
-        ),
-      ),
+      body: isWideScreen
+          ? Row(
+              children: [
+                SmartCarSidebar(
+                  selectedLabel: 'profile',
+                  isPersistent: true,
+                  onSwitchMode: _switchMode,
+                ),
+                Expanded(child: bodyContent),
+              ],
+            )
+          : bodyContent,
     );
   }
 }
 
-class _PassengerDashboard extends StatelessWidget {
-  const _PassengerDashboard();
+class _DriverActivationDialog extends ConsumerStatefulWidget {
+  const _DriverActivationDialog({required this.onSubmit});
+
+  final VoidCallback onSubmit;
+
+  @override
+  ConsumerState<_DriverActivationDialog> createState() =>
+      _DriverActivationDialogState();
+}
+
+class _DriverActivationDialogState
+    extends ConsumerState<_DriverActivationDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _licenseController = TextEditingController();
+  final _brandController = TextEditingController();
+  final _modelController = TextEditingController();
+  final _registrationController = TextEditingController();
+  final _seatsController = TextEditingController(text: '3');
+
+  @override
+  void dispose() {
+    _licenseController.dispose();
+    _brandController.dispose();
+    _modelController.dispose();
+    _registrationController.dispose();
+    _seatsController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final success =
+        await ref.read(authProvider.notifier).activateDriver({
+      'drivingLicense': _licenseController.text,
+      'vehicleBrand': _brandController.text,
+      'vehicleModel': _modelController.text,
+      'vehicleRegistration': _registrationController.text,
+      'availableSeats': int.parse(_seatsController.text),
+    });
+    if (!mounted) return;
+    if (success) {
+      widget.onSubmit();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Driver Mode activated')),
+      );
+    } else {
+      final message = ref.read(authProvider).errorMessage ??
+          'Driver information could not be saved.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AppColors.error),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text('Find a campus ride', style: AppTypography.headlineLg),
-        const SizedBox(height: 8),
-        Text(
-          'Browse trips, reserve seats and manage your ride history.',
-          style: AppTypography.bodyMd,
-        ),
-        const SizedBox(height: 20),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final isLoading = ref.watch(authProvider).isLoading;
+    return AlertDialog(
+      title: const Text('Activate Driver Mode'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.route_rounded, color: AppColors.brandIndigo),
-              SizedBox(height: 12),
-              Text('No trips available yet'),
+              _DriverField(
+                controller: _licenseController,
+                label: 'Driving license',
+              ),
+              _DriverField(
+                controller: _brandController,
+                label: 'Vehicle brand',
+              ),
+              _DriverField(
+                controller: _modelController,
+                label: 'Vehicle model',
+              ),
+              _DriverField(
+                controller: _registrationController,
+                label: 'Vehicle registration',
+              ),
+              _DriverField(
+                controller: _seatsController,
+                label: 'Available seats',
+                keyboardType: TextInputType.number,
+              ),
             ],
           ),
         ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: isLoading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: isLoading ? null : _submit,
+          child: isLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Activate'),
+        ),
       ],
+    );
+  }
+}
+
+class _DriverField extends StatelessWidget {
+  const _DriverField({
+    required this.controller,
+    required this.label,
+    this.keyboardType,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final TextInputType? keyboardType;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        validator: (value) {
+          if (value == null || value.trim().isEmpty) {
+            return 'Required';
+          }
+          if (keyboardType == TextInputType.number) {
+            final seats = int.tryParse(value);
+            if (seats == null || seats < 1 || seats > 8) {
+              return 'Enter 1 to 8 seats';
+            }
+          }
+          return null;
+        },
+        decoration: InputDecoration(
+          labelText: label,
+          filled: true,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
     );
   }
 }

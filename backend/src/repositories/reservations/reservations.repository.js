@@ -1,0 +1,234 @@
+const { Op } = require('sequelize');
+const sequelize = require('../../config/database');
+const Booking = require('../../models/booking');
+const Trip = require('../../models/trip');
+const Vehicle = require('../../models/vehicle');
+const Review = require('../../models/review');
+const { User } = require('../../services/authentication/authentication.service');
+const { findOwnerId, requireOwnerId } = require('../driver-owner');
+
+function serializeReservation(booking, { reviewedTripIds = new Set() } = {}) {
+  const trip = booking.trip || null;
+  const driver = trip?.driver || null;
+  const vehicle = trip?.vehicle || null;
+  const passenger = booking.passenger || null;
+  const hasReviewed = trip ? reviewedTripIds.has(trip.id) : false;
+  const isCompletedTrip = trip?.status === 'completed';
+  const effectiveStatus = (booking.status === 'CONFIRMED' && isCompletedTrip)
+    ? 'COMPLETED'
+    : booking.status;
+
+  return {
+    id: booking.id,
+    tripId: booking.tripId,
+    passengerId: booking.passengerId,
+    seatsBooked: Number(booking.seatsBooked),
+    status: effectiveStatus,
+    rawStatus: booking.status,
+    createdAt: booking.createdAt instanceof Date ? booking.createdAt.toISOString() : booking.createdAt,
+    updatedAt: booking.updatedAt instanceof Date ? booking.updatedAt.toISOString() : booking.updatedAt,
+    paymentInfo: {
+      method: 'CASH',
+      note: 'Cash payment directly to the driver outside the app. No electronic payment.',
+    },
+    canCancel: ['PENDING', 'CONFIRMED'].includes(booking.status) && trip?.status === 'published',
+    hasReviewed,
+    canReview: ['CONFIRMED', 'COMPLETED'].includes(effectiveStatus) && isCompletedTrip && !hasReviewed,
+    passenger: passenger ? {
+      id: passenger.id,
+      fullName: passenger.fullName,
+      university: passenger.university,
+      universityVerified: Boolean(passenger.universityVerified),
+    } : undefined,
+    trip: trip ? {
+      id: trip.id,
+      driverId: trip.driverId,
+      origin: trip.origin,
+      destination: trip.destination,
+      departureAt: trip.departureAt instanceof Date ? trip.departureAt.toISOString() : trip.departureAt,
+      availableSeats: Number(trip.seats),
+      contributionDh: trip.contributionDh === null || trip.contributionDh === undefined
+        ? null
+        : Number(trip.contributionDh),
+      status: trip.status,
+      driver: driver ? {
+        id: driver.id,
+        fullName: driver.fullName,
+        university: driver.university,
+        universityVerified: Boolean(driver.universityVerified),
+      } : undefined,
+      vehicle: vehicle ? {
+        id: vehicle.id,
+        make: vehicle.make,
+        model: vehicle.model,
+        color: vehicle.color,
+        year: vehicle.year,
+        passengerCapacity: Number(vehicle.passengerCapacity),
+      } : undefined,
+    } : undefined,
+  };
+}
+
+function transaction(operation) {
+  return sequelize.transaction(operation);
+}
+
+async function resolveUserId(firebaseUid, transactionHandle) {
+  return requireOwnerId(firebaseUid, transactionHandle);
+}
+
+async function findOptionalUserId(firebaseUid, transactionHandle) {
+  return findOwnerId(firebaseUid, transactionHandle);
+}
+
+async function findTripForUpdate(tripId, transactionHandle) {
+  return Trip.findByPk(tripId, {
+    transaction: transactionHandle,
+    lock: transactionHandle?.LOCK.UPDATE,
+  });
+}
+
+async function findBookingForUpdate(bookingId, transactionHandle) {
+  return Booking.findByPk(bookingId, {
+    transaction: transactionHandle,
+    lock: transactionHandle?.LOCK.UPDATE,
+  });
+}
+
+async function findActiveBookingForPassenger(tripId, passengerId, transactionHandle) {
+  return Booking.findOne({
+    where: {
+      tripId,
+      passengerId,
+      status: { [Op.in]: ['PENDING', 'CONFIRMED'] },
+    },
+    transaction: transactionHandle,
+    lock: transactionHandle?.LOCK.UPDATE,
+  });
+}
+
+async function createBooking({ tripId, passengerId, seatsBooked }, transactionHandle) {
+  const created = await Booking.create({
+    tripId,
+    passengerId,
+    seatsBooked,
+    status: 'PENDING',
+  }, { transaction: transactionHandle });
+
+  const full = await Booking.findByPk(created.id, {
+    transaction: transactionHandle,
+    include: [
+      {
+        model: Trip,
+        as: 'trip',
+        include: [
+          { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+        ],
+      },
+    ],
+  });
+  return serializeReservation(full);
+}
+
+async function updateBookingStatus(booking, status, transactionHandle) {
+  await booking.update({ status }, { transaction: transactionHandle });
+  const full = await Booking.findByPk(booking.id, {
+    transaction: transactionHandle,
+    include: [
+      {
+        model: Trip,
+        as: 'trip',
+        include: [
+          { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+        ],
+      },
+      {
+        model: User,
+        as: 'passenger',
+        attributes: ['id', 'fullName', 'university', 'universityVerified'],
+      },
+    ],
+  });
+  return serializeReservation(full);
+}
+
+async function listForPassenger(firebaseUid, scope = 'all') {
+  const passengerId = await findOptionalUserId(firebaseUid);
+  if (!passengerId) return [];
+
+  const bookings = await Booking.findAll({
+    where: { passengerId },
+    include: [
+      {
+        model: Trip,
+        as: 'trip',
+        include: [
+          { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+        ],
+      },
+    ],
+    order: [['createdAt', 'DESC']],
+  });
+
+  const reviews = await Review.findAll({
+    where: { reviewerId: passengerId },
+    attributes: ['tripId'],
+    raw: true,
+  });
+  const reviewedTripIds = new Set(reviews.map((r) => r.tripId));
+
+  const serialized = bookings.map((b) => serializeReservation(b, { reviewedTripIds }));
+  if (scope === 'upcoming') {
+    return serialized.filter((r) => ['PENDING', 'CONFIRMED'].includes(r.status) && ['published', 'in_progress'].includes(r.trip?.status));
+  }
+  if (scope === 'history') {
+    return serialized.filter((r) => ['CANCELLED', 'REJECTED', 'COMPLETED'].includes(r.status) || ['completed', 'cancelled'].includes(r.trip?.status));
+  }
+  return serialized;
+}
+
+async function listForDriver(firebaseUid, { status, tripId } = {}) {
+  const driverId = await findOptionalUserId(firebaseUid);
+  if (!driverId) return [];
+
+  const bookingWhere = {};
+  if (status) bookingWhere.status = status;
+  if (tripId) bookingWhere.tripId = tripId;
+
+  const bookings = await Booking.findAll({
+    where: bookingWhere,
+    include: [
+      {
+        model: Trip,
+        as: 'trip',
+        where: { driverId },
+        include: [
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+        ],
+      },
+      {
+        model: User,
+        as: 'passenger',
+        attributes: ['id', 'fullName', 'university', 'universityVerified'],
+      },
+    ],
+    order: [['createdAt', 'DESC']],
+  });
+
+  return bookings.map((b) => serializeReservation(b));
+}
+
+module.exports = {
+  transaction,
+  resolveUserId,
+  findTripForUpdate,
+  findBookingForUpdate,
+  findActiveBookingForPassenger,
+  createBooking,
+  updateBookingStatus,
+  listForPassenger,
+  listForDriver,
+};

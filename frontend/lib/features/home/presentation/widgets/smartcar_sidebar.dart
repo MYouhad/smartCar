@@ -8,6 +8,7 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../authentication/presentation/pages/login_page.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/pages/edit_profile_page.dart';
+import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../../../trips/presentation/pages/my_trips_page.dart';
 import '../../../trips/presentation/providers/trip_provider.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
@@ -17,12 +18,12 @@ class SmartCarSidebar extends ConsumerStatefulWidget {
     super.key,
     required this.selectedLabel,
     this.isPersistent = false,
-    required this.onSwitchMode,
+    this.onSwitchMode,
   });
 
   final String selectedLabel;
   final bool isPersistent;
-  final VoidCallback onSwitchMode;
+  final VoidCallback? onSwitchMode;
 
   @override
   ConsumerState<SmartCarSidebar> createState() => _SmartCarSidebarState();
@@ -33,6 +34,7 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
 
   bool get isPersistent => widget.isPersistent;
   String get selectedLabel => _hoveredLabel ?? widget.selectedLabel;
+  VoidCallback? get onSwitchMode => widget.onSwitchMode;
 
   void _navigateTo(BuildContext context, Widget page) {
     if (!isPersistent) {
@@ -239,6 +241,11 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
                       _navigateTo(context, const MyTripsPage(
                         showHistory: true,
                       ));
+                    } else if (!isDriver && user?.isUniversityVerified == true) {
+                      _navigateTo(
+                        context,
+                        const ReservationPage(initialTabIndex: 1),
+                      );
                     } else {
                       _showPlaceholder(context, 'History');
                     }
@@ -296,7 +303,13 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
                         if (!isPersistent) {
                           Navigator.of(context).pop();
                         }
-                        widget.onSwitchMode();
+                        if (onSwitchMode != null) {
+                          onSwitchMode!();
+                        } else {
+                          ref.read(authProvider.notifier).switchMode(
+                                isDriver ? 'PASSENGER' : 'DRIVER',
+                              );
+                        }
                       },
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
