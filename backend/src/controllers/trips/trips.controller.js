@@ -22,6 +22,16 @@ async function get(req, res) {
   return res.json(tripResponse(trip));
 }
 
+async function search(req, res) {
+  return res.json(await tripsRepository.search(req.query));
+}
+
+async function searchDetails(req, res) {
+  const trip = await tripsRepository.findPassengerTrip(req.params.id);
+  if (!trip) return res.status(404).json({ error: 'Trip not found' });
+  return res.json(trip);
+}
+
 async function create(req, res) {
   const trip = await service.publish(req.user.uid, req.body);
   return res.status(201).json(tripResponse(trip));
@@ -47,4 +57,4 @@ async function complete(req, res) {
   return res.status(200).json(tripResponse(trip));
 }
 
-module.exports = { list, get, create, update, cancel, start, complete };
+module.exports = { list, get, search, searchDetails, create, update, cancel, start, complete };

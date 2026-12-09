@@ -11,6 +11,7 @@ import '../../../driver/presentation/pages/driver_home_page.dart';
 import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_form_page.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
+import '../../../trip_search/presentation/pages/trip_search_page.dart';
 import '../widgets/smartcar_sidebar.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -102,9 +103,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   _gateDialogOpen = false;
                   if (mounted) _checkVerificationGate();
                 },
-                child: Text(isRejected
-                    ? 'Update my information'
-                    : 'Verify my account'),
+                child: Text(
+                    isRejected ? 'Update my information' : 'Verify my account'),
               ),
           ],
         ),
@@ -355,12 +355,24 @@ class _PassengerDashboard extends StatelessWidget {
             color: AppColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.route_rounded, color: AppColors.brandIndigo),
-              SizedBox(height: 12),
-              Text('No trips available yet'),
+              const Icon(Icons.route_rounded, color: AppColors.brandIndigo),
+              const SizedBox(height: 12),
+              const Text(
+                  'Search published campus trips by route, date, time and seats.'),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const TripSearchPage()),
+                  );
+                },
+                icon: const Icon(Icons.search_rounded),
+                label: const Text('Find a trip'),
+              ),
             ],
           ),
         ),

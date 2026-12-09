@@ -27,4 +27,33 @@ const update = fields.min(1);
 
 const emptyAction = Joi.object({}).unknown(false);
 
-module.exports = { create, update, emptyAction };
+const search = Joi.object({
+  departure: Joi.string().trim().max(255).allow(''),
+  origin: Joi.string().trim().max(255).allow(''),
+  destination: Joi.string().trim().max(255).allow(''),
+  date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      return helpers.message({ custom: 'date must be a valid YYYY-MM-DD value' });
+    }
+    return value;
+  }),
+  time: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/),
+  minPrice: Joi.number().integer().min(0),
+  maxPrice: Joi.number().integer().min(0),
+  minSeats: Joi.number().integer().min(1).max(4294967295),
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(50).default(20),
+}).unknown(false).custom((value, helpers) => {
+  const departure = (value.departure || value.origin || '').trim().toLowerCase();
+  const destination = (value.destination || '').trim().toLowerCase();
+  if (departure && destination && departure === destination) {
+    return helpers.message({ custom: 'departure and destination must be different' });
+  }
+  if (value.minPrice != null && value.maxPrice != null && value.minPrice > value.maxPrice) {
+    return helpers.message({ custom: 'minPrice cannot exceed maxPrice' });
+  }
+  return value;
+});
+
+module.exports = { create, update, emptyAction, search };
