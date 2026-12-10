@@ -1,0 +1,87 @@
+enum ReservationStatus { pending, confirmed, cancelled, rejected, completed }
+
+class Reservation {
+  const Reservation({
+    required this.id,
+    required this.tripId,
+    required this.seatsBooked,
+    required this.status,
+    required this.createdAt,
+    required this.updatedAt,
+    this.rejectionReason,
+    this.trip,
+    this.passenger,
+  });
+
+  final String id;
+  final String tripId;
+  final int seatsBooked;
+  final ReservationStatus status;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final String? rejectionReason;
+  final ReservationTrip? trip;
+  final ReservationPerson? passenger;
+}
+
+class ReservationTrip {
+  const ReservationTrip({
+    required this.id,
+    required this.origin,
+    required this.destination,
+    required this.departureAt,
+    required this.seats,
+    required this.status,
+    required this.contributionDh,
+    required this.paymentMethod,
+    required this.paymentTiming,
+    this.driver,
+    this.vehicle,
+  });
+
+  final String id;
+  final String origin;
+  final String destination;
+  final DateTime? departureAt;
+  final int seats;
+  final String status;
+  final int? contributionDh;
+  final String paymentMethod;
+  final String paymentTiming;
+  final ReservationPerson? driver;
+  final ReservationVehicle? vehicle;
+}
+
+class ReservationPerson {
+  const ReservationPerson({
+    required this.id,
+    required this.fullName,
+    required this.university,
+    required this.universityVerified,
+  });
+
+  final String id;
+  final String? fullName;
+  final String? university;
+  final bool universityVerified;
+}
+
+class ReservationVehicle {
+  const ReservationVehicle({
+    required this.id,
+    required this.make,
+    required this.model,
+    required this.color,
+    required this.year,
+    required this.passengerCapacity,
+    required this.verificationStatus,
+  });
+
+  final String id;
+  final String make;
+  final String model;
+  final String? color;
+  final int? year;
+  final int passengerCapacity;
+  final String verificationStatus;
+}
