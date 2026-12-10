@@ -14,6 +14,7 @@ import '../trip_api_error.dart';
 import '../widgets/trip_publish_controls.dart';
 import 'active_trip_page.dart';
 import 'publish_trip_page.dart';
+import '../../../reviews/presentation/pages/reviews_page.dart';
 
 String tripDateLabel(DateTime departure) {
   return DateFormat('EEE, MMM d, y · h:mm a', 'en_US')
@@ -22,7 +23,8 @@ String tripDateLabel(DateTime departure) {
 
 String tripStatusLabel(Trip trip, DateTime now) {
   return switch (trip.status) {
-    TripStatus.published => trip.isUpcoming(now) ? 'Published' : 'Ready to start',
+    TripStatus.published =>
+      trip.isUpcoming(now) ? 'Published' : 'Ready to start',
     TripStatus.cancelled => 'Cancelled',
     TripStatus.inProgress => 'In progress',
     TripStatus.completed => 'Completed',
@@ -31,7 +33,8 @@ String tripStatusLabel(Trip trip, DateTime now) {
 
 String tripContributionLabel(Trip trip) {
   final amount = trip.details.contributionDh;
-  final formattedAmount = NumberFormat.decimalPattern('en_US').format(amount ?? 0);
+  final formattedAmount =
+      NumberFormat.decimalPattern('en_US').format(amount ?? 0);
   return amount == null || amount == 0 ? 'Free' : '$formattedAmount DH';
 }
 
@@ -295,8 +298,8 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                               ),
                               const Expanded(
                                   child: Center(
-                                      child: DriverSectionHeader(
-                                          'Trip details'))),
+                                      child:
+                                          DriverSectionHeader('Trip details'))),
                               const SizedBox(width: 44),
                             ]),
                             DriverCard(
@@ -320,6 +323,20 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                       ),
                                     ),
                                   ]),
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceContainerLow,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Text(
+                                      'Payment: Cash. Pay the driver directly outside SmartCar. SmartCar does not process this payment.',
+                                      style: TextStyle(
+                                          color: AppColors.onSurfaceVariant),
+                                    ),
+                                  ),
                                   const SizedBox(height: 10),
                                   Row(
                                       crossAxisAlignment:
@@ -404,6 +421,21 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                 ],
                               ),
                             ),
+                            if (trip.status == TripStatus.completed) ...[
+                              const SizedBox(height: driverSectionGap),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  Navigator.of(context).push<void>(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          ReviewsPage(tripId: trip.id),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.rate_review_outlined),
+                                label: const Text('View reviews'),
+                              ),
+                            ],
                             if (trip.isUpcoming(now)) ...[
                               const SizedBox(height: driverSectionGap),
                               Column(
@@ -439,8 +471,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                     : () => _confirmStatusChange(
                                           context,
                                           action: 'Start trip',
-                                          confirmation:
-                                              'Confirm trip start',
+                                          confirmation: 'Confirm trip start',
                                           changeStatus: ref
                                               .read(tripRepositoryProvider)
                                               .start,
