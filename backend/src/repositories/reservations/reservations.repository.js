@@ -1,4 +1,4 @@
-const { Op } = require('sequelize');
+const { Op, Transaction } = require('sequelize');
 const sequelize = require('../../config/database');
 const Booking = require('../../models/booking');
 const Trip = require('../../models/trip');
@@ -6,8 +6,9 @@ const Vehicle = require('../../models/vehicle');
 const Review = require('../../models/review');
 const { User } = require('../../services/authentication/authentication.service');
 const { findOwnerId, requireOwnerId } = require('../driver-owner');
+const { remainingSeats, confirmedSeatCount, findConfirmedBookings } = require('../trips/trip-capacity');
 
-function serializeReservation(booking, { reviewedTripIds = new Set() } = {}) {
+function serializeReservation(booking, { reviewedTripIds = new Set(), confirmedSeats = 0 } = {}) {
   const trip = booking.trip || null;
   const driver = trip?.driver || null;
   const vehicle = trip?.vehicle || null;
@@ -49,7 +50,7 @@ function serializeReservation(booking, { reviewedTripIds = new Set() } = {}) {
       origin: trip.origin,
       destination: trip.destination,
       departureAt: trip.departureAt instanceof Date ? trip.departureAt.toISOString() : trip.departureAt,
-      availableSeats: Number(trip.seats),
+      availableSeats: remainingSeats(trip.seats, confirmedSeats),
       contributionDh: trip.contributionDh === null || trip.contributionDh === undefined
         ? null
         : Number(trip.contributionDh),
@@ -72,8 +73,17 @@ function serializeReservation(booking, { reviewedTripIds = new Set() } = {}) {
   };
 }
 
+async function serializeReservations(bookings, transactionHandle, reviewedTripIds = new Set()) {
+  const tripIds = [...new Set(bookings.map((booking) => booking.tripId))];
+  const confirmed = tripIds.length ? await findConfirmedBookings(tripIds, transactionHandle) : [];
+  return bookings.map((booking) => serializeReservation(booking, {
+    reviewedTripIds,
+    confirmedSeats: confirmedSeatCount(confirmed.filter((row) => row.tripId === booking.tripId)),
+  }));
+}
+
 function transaction(operation) {
-  return sequelize.transaction(operation);
+  return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, operation);
 }
 
 async function resolveUserId(firebaseUid, transactionHandle) {
@@ -91,11 +101,20 @@ async function findTripForUpdate(tripId, transactionHandle) {
   });
 }
 
-async function findBookingForUpdate(bookingId, transactionHandle) {
-  return Booking.findByPk(bookingId, {
+async function findTripAndBookingForUpdate(bookingId, transactionHandle) {
+  // The trip ID is immutable. Discover it without taking a booking lock.
+  const candidate = await Booking.findByPk(bookingId, {
+    attributes: ['tripId'],
     transaction: transactionHandle,
-    lock: transactionHandle?.LOCK.UPDATE,
   });
+  if (!candidate) return {};
+  const trip = await findTripForUpdate(candidate.tripId, transactionHandle);
+  if (!trip) return {};
+  const booking = await Booking.findByPk(bookingId, {
+    transaction: transactionHandle,
+    lock: transactionHandle.LOCK.UPDATE,
+  });
+  return { trip, booking };
 }
 
 async function findActiveBookingForPassenger(tripId, passengerId, transactionHandle) {
@@ -141,9 +160,12 @@ async function findByIdForParticipant(firebaseUid, reservationId) {
     attributes: ['tripId'],
     raw: true,
   });
-  return serializeReservation(booking, {
-    reviewedTripIds: reviewed ? new Set([reviewed.tripId]) : new Set(),
-  });
+  const [reservation] = await serializeReservations(
+    [booking],
+    undefined,
+    reviewed ? new Set([reviewed.tripId]) : new Set(),
+  );
+  return reservation;
 }
 
 async function createBooking({ tripId, passengerId, seatsBooked }, transactionHandle) {
@@ -167,11 +189,12 @@ async function createBooking({ tripId, passengerId, seatsBooked }, transactionHa
       },
     ],
   });
-  return serializeReservation(full);
+  const [reservation] = await serializeReservations([full], transactionHandle);
+  return reservation;
 }
 
-async function updateBookingStatus(booking, status, transactionHandle) {
-  await booking.update({ status }, { transaction: transactionHandle });
+async function updateBookingStatus(booking, status, transactionHandle, extraFields) {
+  await booking.update({ status, ...extraFields }, { transaction: transactionHandle });
   const full = await Booking.findByPk(booking.id, {
     transaction: transactionHandle,
     include: [
@@ -190,7 +213,8 @@ async function updateBookingStatus(booking, status, transactionHandle) {
       },
     ],
   });
-  return serializeReservation(full);
+  const [reservation] = await serializeReservations([full], transactionHandle);
+  return reservation;
 }
 
 async function listForPassenger(firebaseUid, scope = 'all') {
@@ -219,7 +243,7 @@ async function listForPassenger(firebaseUid, scope = 'all') {
   });
   const reviewedTripIds = new Set(reviews.map((r) => r.tripId));
 
-  const serialized = bookings.map((b) => serializeReservation(b, { reviewedTripIds }));
+  const serialized = await serializeReservations(bookings, undefined, reviewedTripIds);
   if (scope === 'upcoming') {
     return serialized.filter((r) => ['PENDING', 'CONFIRMED'].includes(r.status) && ['published', 'in_progress'].includes(r.trip?.status));
   }
@@ -257,14 +281,14 @@ async function listForDriver(firebaseUid, { status, tripId } = {}) {
     order: [['createdAt', 'DESC']],
   });
 
-  return bookings.map((b) => serializeReservation(b));
+  return serializeReservations(bookings);
 }
 
 module.exports = {
   transaction,
   resolveUserId,
   findTripForUpdate,
-  findBookingForUpdate,
+  findTripAndBookingForUpdate,
   findActiveBookingForPassenger,
   findByIdForParticipant,
   createBooking,

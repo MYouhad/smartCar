@@ -1,4 +1,5 @@
 const service = require('../../services/reservations/reservations.service');
+const schemas = require('../../validators/reservations/reservations.validator');
 
 async function create(req, res) {
   const reservation = await service.create(req.user.uid, req.body);
@@ -6,11 +7,27 @@ async function create(req, res) {
 }
 
 async function listMine(req, res) {
-  return res.json(await service.listMine(req.user.uid));
+  const { error, value } = schemas.listPassengerQuery.validate(req.query, { abortEarly: false });
+  if (error) {
+    return res.status(400).json({ error: error.details.map((detail) => detail.message) });
+  }
+  return res.json(await service.listMine(req.user.uid, value.scope));
+}
+
+async function listDriverRequests(req, res) {
+  const { error, value } = schemas.listDriverQuery.validate(req.query, { abortEarly: false });
+  if (error) {
+    return res.status(400).json({ error: error.details.map((detail) => detail.message) });
+  }
+  return res.json(await service.listDriverRequests(req.user.uid, value));
 }
 
 async function listIncoming(req, res) {
-  return res.json(await service.listIncoming(req.user.uid));
+  const { error, value } = schemas.listDriverQuery.validate(req.query, { abortEarly: false });
+  if (error) {
+    return res.status(400).json({ error: error.details.map((detail) => detail.message) });
+  }
+  return res.json(await service.listIncoming(req.user.uid, value));
 }
 
 async function get(req, res) {
@@ -28,7 +45,17 @@ async function accept(req, res) {
 }
 
 async function reject(req, res) {
-  return res.json(await service.reject(req.user.uid, req.params.id, req.body.reason));
+  return res.json(await service.reject(req.user.uid, req.params.id, req.body?.reason ?? ''));
 }
 
-module.exports = { create, listMine, listIncoming, get, cancel, accept, reject };
+module.exports = {
+  create,
+  listMine,
+  listIncoming,
+  listDriverRequests,
+  get,
+  getById: get,
+  cancel,
+  accept,
+  reject,
+};
