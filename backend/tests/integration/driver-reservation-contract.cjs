@@ -92,7 +92,7 @@ async function run() {
     const listPath = '/reservations/driver/requests?status=PENDING';
     await request(listPath, { uid: null, status: 401 });
     assert.deepEqual((await request(listPath, { uid: 'outsider', status: 200 })).body, []);
-    const first = await book(trip, firstPassenger, 1);
+    const first = await book(trip, firstPassenger, 2);
     const second = await book(trip, secondPassenger, 1);
     assert.equal(first.status, 201);
     assert.equal(second.status, 201);
@@ -100,14 +100,17 @@ async function run() {
     await decide(first.body.id, 'accept', { uid: 'outsider', status: 404 });
     const accepted = await decide(first.body.id, 'accept', { status: 200 });
     assert.equal(accepted.body.status, 'CONFIRMED');
-    assert.equal(accepted.body.trip.availableSeats, 2);
+    assert.equal(accepted.body.trip.availableSeats, 1);
+    assert.equal(accepted.body.paymentInfo.method, 'CASH');
+    assert.equal(accepted.body.trip.contributionDh, 15);
+    assert.equal(accepted.body.seatsBooked, 2);
     const pendingAfterDecision = (await request(listPath, { status: 200 })).body;
     assert.equal(pendingAfterDecision.length, 1);
-    assert.equal(pendingAfterDecision[0].trip.availableSeats, 2);
+    assert.equal(pendingAfterDecision[0].trip.availableSeats, 1);
     await decide(first.body.id, 'accept', { status: 409 });
     assert.equal((await decide(second.body.id, 'reject', { status: 200 })).body.status, 'REJECTED');
     assert.deepEqual((await request(listPath, { status: 200 })).body, []);
-    await verifySeats(trip, 3, 2);
+    await verifySeats(trip, 3, 1);
     await decide(first.body.id, 'cancel', { uid: firstPassenger.firebaseUid, status: 200 });
     await verifySeats(trip, 3, 3);
 
