@@ -5,6 +5,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../domain/entities/search_trips.dart';
 import '../../domain/entities/trip_search_filter.dart';
+import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../providers/trip_search_provider.dart';
 
 class TripSearchPage extends ConsumerStatefulWidget {
@@ -237,7 +238,7 @@ class _TripCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${trip.origin} -> ${trip.destination}',
-                style: AppTypography.titleSm),
+                style: AppTypography.headlineSm),
             const SizedBox(height: 6),
             Text(trip.departureAt.toLocal().toString()),
             const SizedBox(height: 6),
@@ -247,6 +248,28 @@ class _TripCard extends StatelessWidget {
               Text('Driver: ${trip.driver.fullName}'),
             if (trip.vehicle != null)
               Text('${trip.vehicle!.make} ${trip.vehicle!.model}'),
+            const SizedBox(height: 8),
+            Text(
+              'Payment: Cash. Pay the driver directly outside SmartCar.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: trip.availableSeats > 0
+                  ? () {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ReservationPage(
+                            tripId: trip.id,
+                            routeLabel: '${trip.origin} -> ${trip.destination}',
+                            maximumSeats: trip.availableSeats,
+                          ),
+                        ),
+                      );
+                    }
+                  : null,
+              child: const Text('Request reservation'),
+            ),
           ],
         ),
       ),
