@@ -54,13 +54,16 @@ class DriverHomePage extends ConsumerWidget {
     return DriverDashboardPage(
       onRequests: isPreview && requests == null
           ? null
-          : () => Navigator.of(context).push<void>(MaterialPageRoute(
+          : () async {
+              await Navigator.of(context).push<void>(MaterialPageRoute(
                 builder: (_) => DriverReservationRequestsPage(
                   repository: requests,
                   isPreview:
                       isPreview || requests is DemoDriverReservationRepository,
                 ),
-              )),
+              ));
+              if (context.mounted) ref.invalidate(myTripsProvider);
+            },
       driverName: driverName?.trim().isNotEmpty == true
           ? driverName!.trim()
           : 'Driver',
