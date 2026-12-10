@@ -1,3 +1,9 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/dio_client.dart';
+import '../../../core/services/firebase_auth_service.dart';
+
 enum DriverReservationStatus { pending, accepted, rejected }
 
 class DriverReservationRequest {
@@ -31,6 +37,72 @@ abstract interface class DriverReservationRepository {
   Future<List<DriverReservationRequest>> listPending();
   Future<void> decide(String requestId, DriverReservationStatus decision);
 }
+
+class ApiDriverReservationRepository implements DriverReservationRepository {
+  ApiDriverReservationRepository(this._dio, FirebaseAuthService auth)
+      : _getIdToken = auth.getIdToken;
+
+  final Dio _dio;
+  final Future<String?> Function() _getIdToken;
+
+  Future<Options> _authorization() async {
+    final token = await _getIdToken();
+    if (token == null || token.isEmpty) {
+      throw StateError('Sign in again to manage reservation requests.');
+    }
+    return Options(headers: {'Authorization': 'Bearer $token'});
+  }
+
+  @override
+  Future<List<DriverReservationRequest>> listPending() async {
+    final response = await _dio.get<List<dynamic>>(
+      '/reservations/driver/incoming',
+      options: await _authorization(),
+    );
+
+    return response.data!.map((value) {
+      final map = value as Map<String, dynamic>;
+      final trip = map['trip'] as Map<String, dynamic>?;
+      final passenger = map['passenger'] as Map<String, dynamic>?;
+      final departureAt =
+          DateTime.tryParse(trip?['departureAt'] as String? ?? '');
+      final contribution = trip?['contributionDh'];
+      return DriverReservationRequest(
+        id: map['id'] as String,
+        passengerName: passenger?['fullName'] as String? ?? 'Passenger',
+        pickup: trip?['origin'] as String? ?? 'Trip origin',
+        departureAt: departureAt ?? DateTime.now(),
+        seats: (map['seatsBooked'] as num).toInt(),
+        contributionDh:
+            contribution == null ? null : (contribution as num).toInt(),
+        isUniversityVerified: passenger?['universityVerified'] == true,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<void> decide(
+      String requestId, DriverReservationStatus decision) async {
+    if (decision == DriverReservationStatus.pending) {
+      throw ArgumentError.value(decision, 'decision', 'A decision is required');
+    }
+    final action =
+        decision == DriverReservationStatus.accepted ? 'accept' : 'reject';
+    await _dio.patch<Map<String, dynamic>>(
+      '/reservations/${Uri.encodeComponent(requestId)}/$action',
+      data: const <String, dynamic>{},
+      options: await _authorization(),
+    );
+  }
+}
+
+final apiDriverReservationRepositoryProvider =
+    Provider<DriverReservationRepository>((ref) {
+  return ApiDriverReservationRepository(
+    ref.watch(driverApiDioProvider),
+    FirebaseAuthService(),
+  );
+});
 
 /// Demo data is kept only for the current session.
 class DemoDriverReservationRepository implements DriverReservationRepository {
