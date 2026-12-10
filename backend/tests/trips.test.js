@@ -160,6 +160,8 @@ test('returns the trip status and details to its owner', async () => {
         vehicleId: 'vehicle-a',
         seats: 2,
         contributionDh: 15,
+        paymentMethod: 'CASH',
+        paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
       },
     },
   });
@@ -295,7 +297,12 @@ test('patches all editable fields and retains the id and published status', asyn
   expect(result.data).toEqual({
     id: original.id,
     status: 'published',
-    details: { ...changes, origin: 'Université' },
+    details: {
+      ...changes,
+      origin: 'Université',
+      paymentMethod: 'CASH',
+      paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+    },
   });
   expect((await get('/' + original.id)).data).toEqual(result.data);
   expect((await get()).data).toContainEqual(result.data);
