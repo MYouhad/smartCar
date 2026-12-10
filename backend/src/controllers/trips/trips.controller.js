@@ -7,7 +7,16 @@ function tripResponse(trip) {
   return {
     id: trip.id,
     status: trip.status,
-    details: { origin, destination, departureAt, vehicleId, seats, contributionDh: contributionDh ?? null },
+    details: {
+      origin,
+      destination,
+      departureAt,
+      vehicleId,
+      seats,
+      contributionDh: contributionDh ?? null,
+      paymentMethod: 'CASH',
+      paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+    },
   };
 }
 
