@@ -69,7 +69,7 @@ void main() {
         details: details,
         verificationStatus: VehicleVerificationStatus.rejected);
     await open(tester, [pending, rejected], isPreview: false);
-    expect(find.text('Aucun véhicule approuvé disponible'), findsOneWidget);
+    expect(find.text('No approved vehicles available'), findsOneWidget);
     expect(find.text('Dacia Logan'), findsNothing);
   });
 
@@ -77,37 +77,37 @@ void main() {
       (tester) async {
     final repository =
         await open(tester, [...DemoVehicleRepository.samples, compact]);
-    final publish = find.text('Publier le trajet');
-    final origin = find.byKey(const ValueKey('Départ'));
+    final publish = find.text('Publish trip');
+    final origin = find.byKey(const ValueKey('Departure'));
     final destination = find.byKey(const ValueKey('Destination'));
 
     await tap(tester, publish);
-    expect(find.text('Départ obligatoire'), findsOneWidget);
+    expect(find.text('Departure is required.'), findsOneWidget);
     expect(repository.publishedTrips, isEmpty);
     await tester.ensureVisible(origin);
     await tester.enterText(origin, 'Campus');
     await tester.enterText(destination, 'campus');
     await tap(tester, publish);
-    expect(find.text('Choisissez une autre destination'), findsOneWidget);
+    expect(find.text('Choose a different destination.'), findsOneWidget);
     expect(repository.publishedTrips, isEmpty);
 
     await tester.ensureVisible(destination);
     await tester.enterText(destination, 'Gare');
-    await tap(tester, find.byTooltip('Inverser les lieux'));
+    await tap(tester, find.byTooltip('Swap locations'));
     expect(tester.widget<TextFormField>(origin).controller?.text, 'Gare');
-    await tap(tester, find.byTooltip('Ajouter 15 minutes'));
+    await tap(tester, find.byTooltip('Add 15 minutes'));
     expect(find.text('08:15'), findsOneWidget);
-    await tap(tester, find.byTooltip('Choisir une date'));
+    await tap(tester, find.byTooltip('Choose a date'));
     expect(find.byType(DatePickerDialog), findsOneWidget);
-    await tap(tester, find.text('Annuler'));
+    await tap(tester, find.text('Cancel'));
 
     await tap(tester, find.text('Changer ⇄'));
     await tap(tester, find.text('Renault Clio'));
-    expect(find.text('Jusqu’à 30 DH pour ce trajet'), findsOneWidget);
+    expect(find.text('Up to 30 DH for this trip'), findsOneWidget);
     final slider = find.byType(Slider);
     tester.widget<Slider>(slider).onChanged!(0);
     await tester.pumpAndSettle();
-    expect(find.text('Gratuit'), findsOneWidget);
+    expect(find.text('Free'), findsOneWidget);
     await tap(tester, publish);
 
     final saved = repository.publishedTrips.single.details;
@@ -118,7 +118,7 @@ void main() {
     expect(saved.departureAt.hour, 8);
     expect(saved.departureAt.minute, 15);
     expect(saved.contributionDh, isNull);
-    expect(find.text('Enregistré dans le Preview local'), findsOneWidget);
+    expect(find.text('Saved to the local preview'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -134,38 +134,38 @@ void main() {
     );
     await tester.enterText(inputs.at(0), '14');
     await tester.enterText(inputs.at(1), '37');
-    await tap(tester, find.text('Choisir'));
+    await tap(tester, find.text('Select'));
     expect(find.text('14:37'), findsOneWidget);
 
-    await tap(tester, find.byTooltip('Ajouter 15 minutes'));
+    await tap(tester, find.byTooltip('Add 15 minutes'));
     expect(find.text('14:52'), findsOneWidget);
-    await tap(tester, find.byTooltip('Retirer 15 minutes'));
+    await tap(tester, find.byTooltip('Subtract 15 minutes'));
     expect(find.text('14:37'), findsOneWidget);
     await tap(tester, find.text('14:37'));
-    await tap(tester, find.text('Annuler'));
+    await tap(tester, find.text('Cancel'));
     expect(find.text('14:37'), findsOneWidget);
 
-    await tap(tester, find.text('Auj.'));
+    await tap(tester, find.text('Today'));
     await tap(tester, find.text('14:37'));
     await tap(tester, find.byIcon(Icons.keyboard_outlined));
     await tester.enterText(inputs.at(0), '00');
     await tester.enterText(inputs.at(1), '00');
-    await tap(tester, find.text('Choisir'));
-    const invalid = 'Choisissez une date et une heure de départ futures.';
+    await tap(tester, find.text('Select'));
+    const invalid = 'Choose a future departure date and time.';
     expect(find.text(invalid), findsOneWidget);
-    await tap(tester, find.text('Demain'));
+    await tap(tester, find.text('Tomorrow'));
     expect(find.text(invalid), findsNothing);
   });
   testWidgets('requires a vehicle and opens its management in the preview',
       (tester) async {
     final repository = await open(tester, []);
-    await tester.enterText(find.byKey(const ValueKey('Départ')), 'Gare');
+    await tester.enterText(find.byKey(const ValueKey('Departure')), 'Gare');
     await tester.enterText(find.byKey(const ValueKey('Destination')), 'Campus');
-    await tap(tester, find.text('Publier le trajet'));
-    expect(find.text('Sélectionnez un véhicule disposant de places.'),
+    await tap(tester, find.text('Publish trip'));
+    expect(find.text('Select a vehicle with available seats.'),
         findsOneWidget);
     expect(repository.publishedTrips, isEmpty);
-    await tap(tester, find.text('Ajouter'));
-    expect(find.text('Mes véhicules'), findsOneWidget);
+    await tap(tester, find.text('Add'));
+    expect(find.text('My Vehicles'), findsOneWidget);
   });
 }
