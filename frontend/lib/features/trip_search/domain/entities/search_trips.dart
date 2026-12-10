@@ -8,6 +8,8 @@ class SearchTripResult {
     required this.availableSeats,
     required this.capacity,
     required this.contributionDh,
+    this.paymentMethod = 'CASH',
+    this.paymentTiming = 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     required this.driver,
     required this.vehicle,
   });
@@ -20,6 +22,8 @@ class SearchTripResult {
   final int availableSeats;
   final int capacity;
   final int? contributionDh;
+  final String paymentMethod;
+  final String paymentTiming;
   final SearchTripDriver driver;
   final SearchTripVehicle? vehicle;
 }
