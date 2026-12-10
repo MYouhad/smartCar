@@ -8,8 +8,9 @@ const Booking = sequelize.models.Booking || sequelize.define('Booking', {
   tripId: { type: DataTypes.UUID, allowNull: false },
   passengerId: { type: DataTypes.UUID, allowNull: false },
   seatsBooked: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+  rejectionReason: { type: DataTypes.TEXT, allowNull: true },
   status: {
-    type: DataTypes.ENUM('PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED'),
+    type: DataTypes.ENUM('PENDING', 'CONFIRMED', 'CANCELLED', 'REJECTED', 'COMPLETED'),
     allowNull: false,
     defaultValue: 'PENDING',
   },
