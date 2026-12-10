@@ -33,6 +33,7 @@ void main() {
     Trip trip(String id, TripStatus status, Duration offset) => Trip(
           id: id,
           status: status,
+          availableSeats: 1,
           details: PublishTrip(
             origin: 'Départ $id',
             destination: 'Campus',
@@ -62,26 +63,27 @@ void main() {
       ),
     ));
     await tester.pump();
-    expect(find.text('Chargement des véhicules…'), findsOneWidget);
+    expect(find.text('Loading vehicles…'), findsOneWidget);
     vehicles.firstAttempt.completeError(StateError('API indisponible'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Salam,'), findsNothing);
     expect(find.text('Départ actif'), findsOneWidget);
-    expect(find.textContaining('Prochain départ dans'), findsOneWidget);
-    expect(find.text('Terminés'), findsOneWidget);
-    expect(find.text('Données de démonstration'), findsNothing);
-    final retry = find.text('Véhicules indisponibles · Réessayer');
+    expect(find.text('1 seat available'), findsOneWidget);
+    expect(find.textContaining('Next departure in'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('Demo data'), findsNothing);
+    final retry = find.text('Vehicles unavailable · Try again');
     await tester.ensureVisible(retry);
     await tester.tap(retry);
     await tester.pumpAndSettle();
-    expect(find.text('1 véhicule'), findsOneWidget);
+    expect(find.text('1 vehicle'), findsOneWidget);
 
     final container =
         ProviderScope.containerOf(tester.element(find.byType(DriverHomePage)));
     await container.read(vehiclesProvider.notifier).delete('dacia');
     await tester.pumpAndSettle();
-    expect(find.text('0 véhicules'), findsOneWidget);
+    expect(find.text('0 vehicles'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
