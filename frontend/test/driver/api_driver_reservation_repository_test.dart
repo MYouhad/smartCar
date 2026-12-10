@@ -38,6 +38,7 @@ void main() {
     expect(pending.passengerName, 'Salma');
     expect(pending.seats, 2);
     expect(pending.contributionDh, 15);
+    expect(pending.totalContributionDh, 30);
     await repository.decide(pending.id, DriverReservationStatus.accepted);
     await repository.decide('booking-2', DriverReservationStatus.rejected);
 

@@ -30,6 +30,11 @@ class DriverReservationRequest {
   final double? rating;
   final bool isUniversityVerified;
   final DriverReservationStatus status;
+
+  int? get totalContributionDh {
+    final rate = contributionDh;
+    return rate == null ? null : rate * seats;
+  }
 }
 
 /// Integration point for the reservations API.

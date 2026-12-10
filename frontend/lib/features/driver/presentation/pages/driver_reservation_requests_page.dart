@@ -430,6 +430,7 @@ class _RequestCard extends StatelessWidget {
         TimeOfDay.fromDateTime(departure),
         alwaysUse24HourFormat: true);
     final contribution = request.contributionDh;
+    final totalContribution = request.totalContributionDh;
     final name = request.passengerName.trim();
     final rating = request.rating;
     return _CardSurface(
@@ -483,12 +484,12 @@ class _RequestCard extends StatelessWidget {
                     const SizedBox(width: 14),
                     Expanded(
                       child: _RequestField(
-                        'Contribution',
-                        contribution == null
-                            ? 'Not provided'
-                            : contribution == 0
-                                ? 'Free'
-                                : '$contribution DH',
+                        'Cash contribution total',
+                        switch (totalContribution) {
+                          null => 'Not provided',
+                          0 => 'Free',
+                          _ => '$totalContribution DH\n$contribution DH / seat',
+                        },
                       ),
                     ),
                   ],
