@@ -11,7 +11,16 @@ function serialize(trip) {
   return {
     id,
     status,
-    details: { origin, destination, departureAt: departureAt.toISOString(), vehicleId, seats, contributionDh },
+    details: {
+      origin,
+      destination,
+      departureAt: departureAt.toISOString(),
+      vehicleId,
+      seats,
+      contributionDh,
+      paymentMethod: 'CASH',
+      paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+    },
   };
 }
 
@@ -87,6 +96,8 @@ function publicTripResponse(trip) {
       seats: calculateAvailableSeats(trip),
       capacity: Number(trip.seats),
       contributionDh: contribution,
+      paymentMethod: 'CASH',
+      paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     },
     driver: {
       id: driver?.id,
