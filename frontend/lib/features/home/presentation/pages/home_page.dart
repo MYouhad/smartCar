@@ -13,6 +13,7 @@ import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_form_page.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
 import '../../../trip_search/presentation/pages/trip_search_page.dart';
+import '../../../driver/data/driver_reservation_repository.dart';
 import '../widgets/smartcar_sidebar.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -269,6 +270,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                 key: ValueKey(user!.id),
                 driverName: user.displayName,
                 driverPhotoUrl: user.photoUrl,
+                reservationRepository:
+                    ref.watch(apiDriverReservationRepositoryProvider),
               )
             : const _PassengerDashboard();
 
