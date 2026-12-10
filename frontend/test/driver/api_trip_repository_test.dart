@@ -27,6 +27,7 @@ void main() {
       requests.add(options);
       final json = {
         'id': '123',
+        'confirmedPassengerNames': ['Salma'],
         'status': switch (options.path.split('/').last) {
           'start' => 'in_progress',
           'complete' => 'completed',
@@ -39,6 +40,7 @@ void main() {
           'departureAt': '2026-12-03T09:30:00.000Z',
           'vehicleId': input.vehicleId,
           'seats': input.seats,
+          'availableSeats': 2,
           'contributionDh': '15.00',
         },
       };
@@ -60,7 +62,8 @@ void main() {
     expect(listed.id, detail.id);
     expect(detail.details.departureAt, departure);
     expect(detail.details.contributionDh, 15);
-    expect(detail.confirmedPassengerNames, isNull);
+    expect(detail.confirmedPassengerNames, ['Salma']);
+    expect(detail.availableSeats, 2);
     expect(requests.map((request) => request.uri.path),
         ['/api/v1/trips', '/api/v1$endpoint']);
     expect(
@@ -114,7 +117,7 @@ void main() {
             statusCode: 409, requestOptions: request, response: response),
         'Erreur',
       ),
-      contains('cette action n’est plus possible'),
+      contains('This trip has changed'),
     );
   });
 }

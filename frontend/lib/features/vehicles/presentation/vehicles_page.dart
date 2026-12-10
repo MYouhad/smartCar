@@ -6,7 +6,6 @@ import '../../../core/presentation/api_error_message.dart';
 import '../data/demo_vehicle_repository.dart';
 import '../domain/vehicle.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../shared/widgets/smartcar_logo.dart';
 import 'vehicle_form_page.dart';
 import 'vehicle_images.dart';
 import 'vehicle_provider.dart';

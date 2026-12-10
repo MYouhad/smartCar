@@ -30,6 +30,11 @@ class DriverReservationRequest {
   final double? rating;
   final bool isUniversityVerified;
   final DriverReservationStatus status;
+
+  int? get totalContributionDh {
+    final rate = contributionDh;
+    return rate == null ? null : rate * seats;
+  }
 }
 
 /// Integration point for the reservations API.
@@ -41,6 +46,8 @@ abstract interface class DriverReservationRepository {
 class ApiDriverReservationRepository implements DriverReservationRepository {
   ApiDriverReservationRepository(this._dio, FirebaseAuthService auth)
       : _getIdToken = auth.getIdToken;
+
+  ApiDriverReservationRepository.withToken(this._dio, this._getIdToken);
 
   final Dio _dio;
   final Future<String?> Function() _getIdToken;
@@ -56,25 +63,24 @@ class ApiDriverReservationRepository implements DriverReservationRepository {
   @override
   Future<List<DriverReservationRequest>> listPending() async {
     final response = await _dio.get<List<dynamic>>(
-      '/reservations/driver/incoming',
+      '/reservations/driver/requests',
+      queryParameters: {'status': 'PENDING'},
       options: await _authorization(),
     );
 
     return response.data!.map((value) {
       final map = value as Map<String, dynamic>;
-      final trip = map['trip'] as Map<String, dynamic>?;
+      final trip = map['trip'] as Map<String, dynamic>;
       final passenger = map['passenger'] as Map<String, dynamic>?;
-      final departureAt =
-          DateTime.tryParse(trip?['departureAt'] as String? ?? '');
-      final contribution = trip?['contributionDh'];
+      final contribution = trip['contributionDh'];
       return DriverReservationRequest(
         id: map['id'] as String,
         passengerName: passenger?['fullName'] as String? ?? 'Passenger',
-        pickup: trip?['origin'] as String? ?? 'Trip origin',
-        departureAt: departureAt ?? DateTime.now(),
+        pickup: trip['origin'] as String,
+        departureAt: DateTime.parse(trip['departureAt'] as String),
         seats: (map['seatsBooked'] as num).toInt(),
         contributionDh:
-            contribution == null ? null : (contribution as num).toInt(),
+            contribution == null ? null : num.parse('$contribution').toInt(),
         isUniversityVerified: passenger?['universityVerified'] == true,
       );
     }).toList();

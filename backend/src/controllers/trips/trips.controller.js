@@ -7,12 +7,14 @@ function tripResponse(trip) {
   return {
     id: trip.id,
     status: trip.status,
+    confirmedPassengerNames: trip.confirmedPassengerNames,
     details: {
       origin,
       destination,
       departureAt,
       vehicleId,
       seats,
+      availableSeats: trip.details.availableSeats,
       contributionDh: contributionDh ?? null,
       paymentMethod: 'CASH',
       paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',

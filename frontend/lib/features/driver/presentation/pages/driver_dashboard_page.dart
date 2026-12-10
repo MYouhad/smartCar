@@ -160,6 +160,14 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                     final overview = widget.tripOverview;
                     final featured = overview?.featured;
                     final details = featured?.details;
+                    final availableSeats = featured?.availableSeats;
+                    final seatsLabel = switch ((availableSeats, details)) {
+                      (final int seats, _) =>
+                        '$seats seat${seats == 1 ? '' : 's'} available',
+                      (_, final details?) =>
+                        '${details.seats} seat${details.seats == 1 ? '' : 's'} offered',
+                      _ => '$_availableSeats seats available',
+                    };
                     final contribution = details?.contributionDh;
                     final price = overview == null
                         ? '$_fare DH / seat'
@@ -386,10 +394,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                                                 .secondRiderPhotoUrl)),
                                                   ]),
                                                 ),
-                                              Text(
-                                                  details == null
-                                                      ? '$_availableSeats seats available'
-                                                      : '${details.seats} seat${details.seats == 1 ? '' : 's'} offered',
+                                              Text(seatsLabel,
                                                   style: text.bodySmall),
                                               if (widget.onTripDetails
                                                   case final openDetails?)

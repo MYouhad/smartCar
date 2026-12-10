@@ -84,8 +84,15 @@ function update(ownerId, id, changes) {
     const details = { ...trip.details, ...changes };
     if (details.vehicleId !== trip.details.vehicleId) requireApprovedVehicle(vehicle);
     validateTripDetails(details, vehicle);
+    if (details.seats < trip.details.confirmedSeats) {
+      throw tripError(409, 'Seats cannot be lower than the confirmed reservations');
+    }
     return tripsRepository.update(ownerId, id, {
-      ...details,
+      origin: details.origin,
+      destination: details.destination,
+      departureAt: details.departureAt,
+      vehicleId: details.vehicleId,
+      seats: details.seats,
       contributionDh: details.contributionDh || null,
     }, transaction);
   });

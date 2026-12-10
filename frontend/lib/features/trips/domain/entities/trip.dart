@@ -8,6 +8,7 @@ class Trip {
     required this.details,
     this.status = TripStatus.published,
     this.confirmedPassengerNames,
+    this.availableSeats,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class Trip {
 
   /// Null when no reservation data is available.
   final List<String>? confirmedPassengerNames;
+  final int? availableSeats;
 
   bool isUpcoming(DateTime now) =>
       status == TripStatus.published && details.departureAt.isAfter(now);

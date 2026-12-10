@@ -5,23 +5,45 @@ const Vehicle = require('../../models/vehicle');
 const Booking = require('../../models/booking');
 const { User } = require('../../services/authentication/authentication.service');
 const { findOwnerId, requireOwnerId } = require('../driver-owner');
+const { confirmedSeatCount, remainingSeats, findConfirmedBookings } = require('./trip-capacity');
 
-function serialize(trip) {
+function serialize(trip, confirmedBookings = [], passengerNames = new Map()) {
   const { id, status, origin, destination, departureAt, vehicleId, seats, contributionDh } = trip;
+  const confirmedSeats = confirmedSeatCount(confirmedBookings);
   return {
     id,
     status,
+    confirmedPassengerNames: confirmedBookings
+      .map((booking) => passengerNames.get(booking.passengerId))
+      .filter(Boolean),
     details: {
       origin,
       destination,
       departureAt: departureAt.toISOString(),
       vehicleId,
       seats,
+      availableSeats: remainingSeats(seats, confirmedSeats),
+      confirmedSeats,
       contributionDh,
       paymentMethod: 'CASH',
       paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     },
   };
+}
+
+async function findPassengerNames(bookings, transaction) {
+  if (!bookings.length) return new Map();
+  const passengers = await User.findAll({
+    where: { id: [...new Set(bookings.map((booking) => booking.passengerId))] },
+    attributes: ['id', 'fullName'],
+    transaction,
+  });
+  return new Map(passengers.map((passenger) => [passenger.id, passenger.fullName]));
+}
+
+async function serializeWithBookings(trip, transaction) {
+  const bookings = await findConfirmedBookings([trip.id], transaction);
+  return serialize(trip, bookings, await findPassengerNames(bookings, transaction));
 }
 
 async function findRow(firebaseUid, id, transaction) {
@@ -38,12 +60,19 @@ async function list(firebaseUid) {
   const driverId = await findOwnerId(firebaseUid);
   if (!driverId) return [];
   const trips = await Trip.findAll({ where: { driverId } });
-  return trips.map(serialize);
+  if (!trips.length) return [];
+  const bookings = await findConfirmedBookings(trips.map((trip) => trip.id));
+  const passengerNames = await findPassengerNames(bookings);
+  return trips.map((trip) => serialize(
+    trip,
+    bookings.filter((booking) => booking.tripId === trip.id),
+    passengerNames,
+  ));
 }
 
 async function find(firebaseUid, id, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
-  return trip ? serialize(trip) : undefined;
+  return trip ? serializeWithBookings(trip, transaction) : undefined;
 }
 
 async function create(firebaseUid, details, transaction) {
@@ -53,12 +82,21 @@ async function create(firebaseUid, details, transaction) {
 
 async function update(firebaseUid, id, details, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
-  return trip ? serialize(await trip.update(details, { transaction })) : undefined;
+  return trip
+    ? serializeWithBookings(await trip.update(details, { transaction }), transaction)
+    : undefined;
 }
 
 async function setStatus(firebaseUid, id, status, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
-  return trip ? serialize(await trip.update({ status }, { transaction })) : undefined;
+  if (!trip) return undefined;
+  if (status === 'cancelled') {
+    await Booking.update({ status: 'CANCELLED' }, {
+      where: { tripId: id, status: { [Op.in]: ['PENDING', 'CONFIRMED'] } },
+      transaction,
+    });
+  }
+  return serializeWithBookings(await trip.update({ status }, { transaction }), transaction);
 }
 
 function transaction(operation) {
@@ -75,10 +113,7 @@ function containsLike(value) {
 }
 
 function calculateAvailableSeats(trip) {
-  const confirmedSeats = (trip.bookings || [])
-    .filter((booking) => booking.status === 'CONFIRMED')
-    .reduce((total, booking) => total + Number(booking.seatsBooked || 0), 0);
-  return Math.max(0, Number(trip.seats) - confirmedSeats);
+  return remainingSeats(trip.seats, confirmedSeatCount(trip.bookings || []));
 }
 
 function publicTripResponse(trip) {

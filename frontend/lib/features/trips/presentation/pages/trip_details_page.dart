@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/theme/app_colors.dart';
 import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
 import '../../../vehicles/presentation/vehicle_theme.dart';
@@ -14,7 +15,6 @@ import '../trip_api_error.dart';
 import '../widgets/trip_publish_controls.dart';
 import 'active_trip_page.dart';
 import 'publish_trip_page.dart';
-import '../../../reviews/presentation/pages/reviews_page.dart';
 
 String tripDateLabel(DateTime departure) {
   return DateFormat('EEE, MMM d, y · h:mm a', 'en_US')
@@ -235,6 +235,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
     final vehicles =
         ref.watch(vehiclesProvider).valueOrNull ?? const <Vehicle>[];
     final details = trip.details;
+    final hasContribution = (details.contributionDh ?? 0) > 0;
     final originCoordinates = details.origin == widget.trip.details.origin
         ? widget.originCoordinates
         : null;
@@ -317,26 +318,31 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 10, vertical: 4),
-                                        child: Text(tripContributionLabel(trip),
+                                        child: Text(
+                                            hasContribution
+                                                ? '${tripContributionLabel(trip)} / seat'
+                                                : tripContributionLabel(trip),
                                             style: const TextStyle(
                                                 color: driverOnAccent)),
                                       ),
                                     ),
                                   ]),
-                                  const SizedBox(height: 10),
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surfaceContainerLow,
-                                      borderRadius: BorderRadius.circular(8),
+                                  if (hasContribution) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surfaceContainerLow,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'Collect the contribution directly from passengers in cash.',
+                                        style: TextStyle(
+                                            color: AppColors.onSurfaceVariant),
+                                      ),
                                     ),
-                                    child: const Text(
-                                      'Payment: Cash. Pay the driver directly outside SmartCar. SmartCar does not process this payment.',
-                                      style: TextStyle(
-                                          color: AppColors.onSurfaceVariant),
-                                    ),
-                                  ),
+                                  ],
                                   const SizedBox(height: 10),
                                   Row(
                                       crossAxisAlignment:
@@ -410,32 +416,20 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                     const Icon(Icons.event_seat_outlined,
                                         color: driverAccent, size: 18),
                                     const SizedBox(width: 8),
-                                    const Expanded(
-                                        child: Text('Seats offered',
-                                            style: TextStyle(
+                                    Expanded(
+                                        child: Text(
+                                            trip.availableSeats == null
+                                                ? 'Seats offered'
+                                                : 'Seats available',
+                                            style: const TextStyle(
                                                 fontWeight: FontWeight.w800))),
-                                    Text('${details.seats}',
+                                    Text('${trip.availableSeats ?? details.seats}',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.w800)),
                                   ]),
                                 ],
                               ),
                             ),
-                            if (trip.status == TripStatus.completed) ...[
-                              const SizedBox(height: driverSectionGap),
-                              OutlinedButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push<void>(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          ReviewsPage(tripId: trip.id),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.rate_review_outlined),
-                                label: const Text('View reviews'),
-                              ),
-                            ],
                             if (trip.isUpcoming(now)) ...[
                               const SizedBox(height: driverSectionGap),
                               Column(

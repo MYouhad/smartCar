@@ -31,6 +31,8 @@ async function run() {
     const { User } = require('../../src/services/authentication/authentication.service');
     const Vehicle = require('../../src/models/vehicle');
     const Trip = require('../../src/models/trip');
+    const Booking = require('../../src/models/booking');
+    const { tripsRepository } = require('../../src/repositories/trips/trips.repository');
     const { VerificationAudit } = require('../../src/modules/university-verification/verification.service');
     const trips = require('../../src/services/trips/trips.service');
     const { decideVehicle } = require('../../src/modules/admin/admin.service');
@@ -65,6 +67,27 @@ async function run() {
     const start = (trip) => trips.start(owner.firebaseUid, trip.id);
     const readStatus = async (trip) => (await Trip.findByPk(trip.id)).status;
     const approvalConflict = { statusCode: 409, message: 'Vehicle must be approved' };
+
+    const passenger = await User.create({
+      firebaseUid: 'driver-rules-passenger', fullName: 'Passenger test',
+      email: 'passenger@example.test', accountType: 'STUDENT', university: 'Test',
+    });
+    const reservedTrip = await publish(await makeVehicle());
+    const booking = await Booking.create({
+      tripId: reservedTrip.id, passengerId: passenger.id,
+      seatsBooked: 2, status: 'CONFIRMED',
+    });
+    const listed = await tripsRepository.find(owner.firebaseUid, reservedTrip.id);
+    assert.deepEqual(listed.confirmedPassengerNames, ['Passenger test']);
+    assert.equal(listed.details.availableSeats, 0);
+    assert.equal(await tripsRepository.find(passenger.firebaseUid, reservedTrip.id), undefined);
+    await assert.rejects(trips.update(owner.firebaseUid, reservedTrip.id, { seats: 1 }), {
+      statusCode: 409, message: 'Seats cannot be lower than the confirmed reservations',
+    });
+    const resized = await trips.update(owner.firebaseUid, reservedTrip.id, { seats: 3 });
+    assert.equal(resized.details.availableSeats, 1);
+    await trips.cancel(owner.firebaseUid, reservedTrip.id);
+    assert.equal((await booking.reload()).status, 'CANCELLED');
 
     const migration = require('../../migrations/20261201000001-add-vehicle-document-keys');
     const queryInterface = sequelize.getQueryInterface();
