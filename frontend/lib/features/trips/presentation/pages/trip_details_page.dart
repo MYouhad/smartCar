@@ -235,6 +235,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
     final vehicles =
         ref.watch(vehiclesProvider).valueOrNull ?? const <Vehicle>[];
     final details = trip.details;
+    final hasContribution = (details.contributionDh ?? 0) > 0;
     final originCoordinates = details.origin == widget.trip.details.origin
         ? widget.originCoordinates
         : null;
@@ -317,26 +318,31 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 10, vertical: 4),
-                                        child: Text(tripContributionLabel(trip),
+                                        child: Text(
+                                            hasContribution
+                                                ? '${tripContributionLabel(trip)} / seat'
+                                                : tripContributionLabel(trip),
                                             style: const TextStyle(
                                                 color: driverOnAccent)),
                                       ),
                                     ),
                                   ]),
-                                  const SizedBox(height: 10),
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surfaceContainerLow,
-                                      borderRadius: BorderRadius.circular(8),
+                                  if (hasContribution) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surfaceContainerLow,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'Collect the contribution directly from passengers in cash.',
+                                        style: TextStyle(
+                                            color: AppColors.onSurfaceVariant),
+                                      ),
                                     ),
-                                    child: const Text(
-                                      'Payment: Cash. Pay the driver directly outside SmartCar. SmartCar does not process this payment.',
-                                      style: TextStyle(
-                                          color: AppColors.onSurfaceVariant),
-                                    ),
-                                  ),
+                                  ],
                                   const SizedBox(height: 10),
                                   Row(
                                       crossAxisAlignment:

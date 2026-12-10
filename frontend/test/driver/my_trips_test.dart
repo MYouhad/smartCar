@@ -101,6 +101,11 @@ void main() {
     expect(find.text('Gare'), findsNothing);
     expect(find.text('Campus'), findsNothing);
     expect(find.text('Seats offered'), findsOneWidget);
+    expect(find.text('15 DH / seat'), findsOneWidget);
+    expect(
+      find.text('Collect the contribution directly from passengers in cash.'),
+      findsOneWidget,
+    );
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Cancel trip'), findsOneWidget);
     expect(find.text('12 km'), findsNothing);
@@ -108,6 +113,15 @@ void main() {
     expect(tester.takeException(), isNull);
     await tap(tester, find.byTooltip('Back to trips'));
     expect(find.text('My trips'), findsOneWidget);
+  });
+
+  testWidgets('a free trip has no cash collection instruction', (tester) async {
+    final trip = savedTrip('Gare', DateTime.now().add(const Duration(days: 1)));
+    await openTrips(tester, DemoTripRepository(initialTrips: [trip]));
+    await tap(tester, find.text('Gare'));
+
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.textContaining('Collect the contribution'), findsNothing);
   });
 
   testWidgets('filters upcoming, past, and cancelled trips independently',
