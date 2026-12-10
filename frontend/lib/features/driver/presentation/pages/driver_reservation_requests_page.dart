@@ -141,6 +141,7 @@ class _RequestsScreenState extends State<_RequestsScreen> {
             ? '${request.passengerName} · request accepted ✓'
             : '${request.passengerName} · request declined';
       });
+      await _load();
     } catch (_) {
       if (mounted) {
         setState(() => _message = 'Could not complete the action. Please try again.');

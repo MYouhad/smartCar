@@ -61,19 +61,19 @@ void main() {
 
     await tester.drag(find.text('Omar'), const Offset(-145, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Refuser cette demande ?'), findsOneWidget);
+    expect(find.text('Decline this request?'), findsOneWidget);
     expect(repository.requests.last.status, DriverReservationStatus.pending);
-    await tester.tap(find.text('Retour'));
+    await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Omar'), findsOneWidget);
 
     await tester.drag(find.text('Omar'), const Offset(-145, 0));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirmer le refus'));
+    await tester.tap(find.text('Confirm decline'));
     await tester.pumpAndSettle();
     expect(repository.requests.last.status, DriverReservationStatus.rejected);
     expect(repository.requests, hasLength(2));
-    expect(find.text('Aucune demande en attente'), findsOneWidget);
+    expect(find.text('No pending requests'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -84,27 +84,27 @@ void main() {
     await openRequests(tester, repository, fromDashboard: true);
     await tester.tap(find.text('Demandes').last);
     await tester.pumpAndSettle();
-    final details = find.text('Voir les détails');
+    final details = find.text('View details');
     await tester.ensureVisible(details);
     await tester.tap(details);
     await tester.pumpAndSettle();
-    expect(find.text('Prise en charge').last.hitTestable(), findsOneWidget);
-    await tester.tap(find.byTooltip('Fermer les détails'));
+    expect(find.text('Pickup').last.hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Close details'));
     await tester.pumpAndSettle();
-    final accept = find.byTooltip('Accepter la demande');
+    final accept = find.byTooltip('Accept request');
     await tester.ensureVisible(accept);
     await tester.tap(accept);
     await tester.pumpAndSettle();
     expect(repository.requests.first.status, DriverReservationStatus.accepted);
 
-    await tester.ensureVisible(find.byTooltip('Refuser la demande'));
-    await tester.tap(find.byTooltip('Refuser la demande'));
+    await tester.ensureVisible(find.byTooltip('Decline request'));
+    await tester.tap(find.byTooltip('Decline request'));
     await tester.pumpAndSettle();
     expect(repository.requests.last.status, DriverReservationStatus.pending);
-    await tester.tap(find.text('Confirmer le refus'));
+    await tester.tap(find.text('Confirm decline'));
     await tester.pumpAndSettle();
     expect(await repository.listPending(), isEmpty);
-    expect(find.byTooltip('Accepter la demande'), findsNothing);
+    expect(find.byTooltip('Accept request'), findsNothing);
   });
 
   test('repository rejects a second decision and keeps the accepted request',
