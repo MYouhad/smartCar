@@ -6,22 +6,42 @@ const Booking = require('../../models/booking');
 const { User } = require('../../services/authentication/authentication.service');
 const { findOwnerId, requireOwnerId } = require('../driver-owner');
 
-function serialize(trip) {
+function serialize(trip, confirmedBookings = []) {
   const { id, status, origin, destination, departureAt, vehicleId, seats, contributionDh } = trip;
+  const confirmedSeats = countSeats(confirmedBookings);
   return {
     id,
     status,
+    confirmedPassengerNames: confirmedBookings
+      .map((booking) => booking.passenger?.fullName)
+      .filter(Boolean),
     details: {
       origin,
       destination,
       departureAt: departureAt.toISOString(),
       vehicleId,
       seats,
+      availableSeats: Math.max(0, seats - confirmedSeats),
+      confirmedSeats,
       contributionDh,
       paymentMethod: 'CASH',
       paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     },
   };
+}
+
+function countSeats(bookings) {
+  return bookings.reduce((total, booking) => total + Number(booking.seatsBooked), 0);
+}
+
+function findConfirmedBookings(tripIds, transaction) {
+  return Booking.findAll({
+    where: { tripId: tripIds, status: 'CONFIRMED' },
+    attributes: ['tripId', 'seatsBooked'],
+    include: [{ model: User, as: 'passenger', attributes: ['fullName'] }],
+    transaction,
+    lock: transaction ? { level: transaction.LOCK.UPDATE, of: Booking } : undefined,
+  });
 }
 
 async function findRow(firebaseUid, id, transaction) {
@@ -38,12 +58,17 @@ async function list(firebaseUid) {
   const driverId = await findOwnerId(firebaseUid);
   if (!driverId) return [];
   const trips = await Trip.findAll({ where: { driverId } });
-  return trips.map(serialize);
+  if (!trips.length) return [];
+  const bookings = await findConfirmedBookings(trips.map((trip) => trip.id));
+  return trips.map((trip) => serialize(
+    trip,
+    bookings.filter((booking) => booking.tripId === trip.id),
+  ));
 }
 
 async function find(firebaseUid, id, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
-  return trip ? serialize(trip) : undefined;
+  return trip ? serialize(trip, await findConfirmedBookings([id], transaction)) : undefined;
 }
 
 async function create(firebaseUid, details, transaction) {
@@ -53,12 +78,21 @@ async function create(firebaseUid, details, transaction) {
 
 async function update(firebaseUid, id, details, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
-  return trip ? serialize(await trip.update(details, { transaction })) : undefined;
+  return trip
+    ? serialize(await trip.update(details, { transaction }), await findConfirmedBookings([id], transaction))
+    : undefined;
 }
 
 async function setStatus(firebaseUid, id, status, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
-  return trip ? serialize(await trip.update({ status }, { transaction })) : undefined;
+  if (!trip) return undefined;
+  if (status === 'cancelled') {
+    await Booking.update({ status: 'CANCELLED' }, {
+      where: { tripId: id, status: { [Op.in]: ['PENDING', 'CONFIRMED'] } },
+      transaction,
+    });
+  }
+  return serialize(await trip.update({ status }, { transaction }), await findConfirmedBookings([id], transaction));
 }
 
 function transaction(operation) {
@@ -75,9 +109,9 @@ function containsLike(value) {
 }
 
 function calculateAvailableSeats(trip) {
-  const confirmedSeats = (trip.bookings || [])
-    .filter((booking) => booking.status === 'CONFIRMED')
-    .reduce((total, booking) => total + Number(booking.seatsBooked || 0), 0);
+  const confirmedSeats = countSeats(
+    (trip.bookings || []).filter((booking) => booking.status === 'CONFIRMED'),
+  );
   return Math.max(0, Number(trip.seats) - confirmedSeats);
 }
 
