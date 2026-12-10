@@ -15,6 +15,11 @@ async function listMine(req, res) {
   return res.json(reservations);
 }
 
+async function getById(req, res) {
+  const reservation = await service.getById(req.user.uid, req.params.id);
+  return res.json(reservation);
+}
+
 async function listDriverRequests(req, res) {
   const { error, value } = schemas.listDriverQuery.validate(req.query, { abortEarly: false });
   if (error) {
@@ -42,6 +47,7 @@ async function cancel(req, res) {
 module.exports = {
   create,
   listMine,
+  getById,
   listDriverRequests,
   accept,
   reject,

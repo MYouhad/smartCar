@@ -44,6 +44,17 @@ async function listMine(firebaseUid, scope) {
   return reservationsRepository.listForPassenger(firebaseUid, scope);
 }
 
+async function getById(firebaseUid, reservationId) {
+  const reservation = await reservationsRepository.findByIdForParticipant(
+    firebaseUid,
+    reservationId,
+  );
+  if (!reservation) {
+    throw reservationError(404, 'Reservation not found');
+  }
+  return reservation;
+}
+
 async function listDriverRequests(firebaseUid, filters) {
   return reservationsRepository.listForDriver(firebaseUid, filters);
 }
@@ -138,6 +149,7 @@ async function cancel(firebaseUid, reservationId) {
 module.exports = {
   create,
   listMine,
+  getById,
   listDriverRequests,
   accept,
   reject,

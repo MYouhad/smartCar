@@ -10,6 +10,16 @@ async function listByDriver(req, res) {
   return res.json(summary);
 }
 
+async function listByUser(req, res) {
+  const summary = await service.listByDriver(req.params.userId);
+  return res.json(summary);
+}
+
+async function getMySummary(req, res) {
+  const summary = await service.getMySummary(req.user.uid);
+  return res.json(summary);
+}
+
 async function listByTrip(req, res) {
   const reviews = await service.listByTrip(req.params.tripId);
   return res.json(reviews);
@@ -23,6 +33,8 @@ async function listMine(req, res) {
 module.exports = {
   create,
   listByDriver,
+  listByUser,
+  getMySummary,
   listByTrip,
   listMine,
 };

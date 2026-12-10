@@ -16,6 +16,8 @@ router.use(authenticate);
 router.post('/', validate(schemas.create), asyncHandler(controller.create));
 router.get('/me', asyncHandler(controller.listMine));
 router.get('/driver/requests', asyncHandler(controller.listDriverRequests));
+router.get('/driver/incoming', asyncHandler(controller.listDriverRequests));
+router.get('/:id', asyncHandler(controller.getById));
 router.patch('/:id/accept', validate(schemas.emptyAction), asyncHandler(controller.accept));
 router.patch('/:id/reject', validate(schemas.emptyAction), asyncHandler(controller.reject));
 router.patch('/:id/cancel', validate(schemas.emptyAction), asyncHandler(controller.cancel));

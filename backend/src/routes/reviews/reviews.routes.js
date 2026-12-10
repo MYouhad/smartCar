@@ -15,7 +15,10 @@ router.use(authenticate);
 
 router.post('/', validate(schemas.create), asyncHandler(controller.create));
 router.get('/me', asyncHandler(controller.listMine));
+router.get('/me/summary', asyncHandler(controller.getMySummary));
 router.get('/driver/:driverId', asyncHandler(controller.listByDriver));
+router.get('/user/:userId', asyncHandler(controller.listByUser));
+router.get('/user/:userId/summary', asyncHandler(controller.listByUser));
 router.get('/trip/:tripId', asyncHandler(controller.listByTrip));
 
 module.exports = router;

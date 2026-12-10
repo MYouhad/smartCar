@@ -27,9 +27,12 @@ function serializeReservation(booking, { reviewedTripIds = new Set() } = {}) {
     rawStatus: booking.status,
     createdAt: booking.createdAt instanceof Date ? booking.createdAt.toISOString() : booking.createdAt,
     updatedAt: booking.updatedAt instanceof Date ? booking.updatedAt.toISOString() : booking.updatedAt,
+    paymentMethod: 'CASH',
+    paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     paymentInfo: {
       method: 'CASH',
-      note: 'Cash payment directly to the driver outside the app. No electronic payment.',
+      timing: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+      note: 'Payment is made directly to the driver in cash. SmartCar does not process this payment.',
     },
     canCancel: ['PENDING', 'CONFIRMED'].includes(booking.status) && trip?.status === 'published',
     hasReviewed,
@@ -104,6 +107,42 @@ async function findActiveBookingForPassenger(tripId, passengerId, transactionHan
     },
     transaction: transactionHandle,
     lock: transactionHandle?.LOCK.UPDATE,
+  });
+}
+
+async function findByIdForParticipant(firebaseUid, reservationId) {
+  const userId = await findOptionalUserId(firebaseUid);
+  if (!userId) return null;
+
+  const booking = await Booking.findByPk(reservationId, {
+    include: [
+      {
+        model: Trip,
+        as: 'trip',
+        include: [
+          { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+        ],
+      },
+      {
+        model: User,
+        as: 'passenger',
+        attributes: ['id', 'fullName', 'university', 'universityVerified'],
+      },
+    ],
+  });
+
+  if (!booking) return null;
+  const isParticipant = booking.passengerId === userId || booking.trip?.driverId === userId;
+  if (!isParticipant) return null;
+
+  const reviewed = await Review.findOne({
+    where: { tripId: booking.tripId, reviewerId: userId },
+    attributes: ['tripId'],
+    raw: true,
+  });
+  return serializeReservation(booking, {
+    reviewedTripIds: reviewed ? new Set([reviewed.tripId]) : new Set(),
   });
 }
 
@@ -227,6 +266,7 @@ module.exports = {
   findTripForUpdate,
   findBookingForUpdate,
   findActiveBookingForPassenger,
+  findByIdForParticipant,
   createBooking,
   updateBookingStatus,
   listForPassenger,

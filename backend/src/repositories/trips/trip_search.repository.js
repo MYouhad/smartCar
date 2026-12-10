@@ -43,6 +43,7 @@ function serializeSearchTrip(trip, currentUserId, ratingStats) {
       ? null
       : Number(trip.contributionDh),
     paymentMethod: 'CASH',
+    paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     isOwnTrip: Boolean(currentUserId && trip.driverId === currentUserId),
     driver: driver ? {
       id: driver.id,
@@ -116,7 +117,6 @@ async function searchPublishedTrips(firebaseUid, filters) {
     order: [['departureAt', 'ASC']],
   });
 
-  // Time-of-day filtering (HH:mm) applied cleanly in UTC
   const filteredTrips = trips.filter((trip) => {
     if (!filters.timeFrom && !filters.timeTo) return true;
     const d = trip.departureAt instanceof Date ? trip.departureAt : new Date(trip.departureAt);
@@ -191,7 +191,8 @@ async function getPassengerTripDetails(firebaseUid, tripId) {
     ...serializeSearchTrip(trip, currentUserId, ratingStats),
     paymentInfo: {
       method: 'CASH',
-      note: 'Cash payment directly to the driver outside the app. No electronic payment.',
+      timing: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+      note: 'Payment is made directly to the driver in cash. SmartCar does not process this payment.',
     },
     recentReviews: recentReviews.map((r) => ({
       id: r.id,

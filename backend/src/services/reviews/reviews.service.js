@@ -41,6 +41,11 @@ async function listByDriver(driverId) {
   return reviewsRepository.listByDriver(driverId);
 }
 
+async function getMySummary(firebaseUid) {
+  const userId = await reviewsRepository.resolveUserId(firebaseUid);
+  return reviewsRepository.listByDriver(userId);
+}
+
 async function listByTrip(tripId) {
   return reviewsRepository.listByTrip(tripId);
 }
@@ -52,6 +57,7 @@ async function listMine(firebaseUid) {
 module.exports = {
   create,
   listByDriver,
+  getMySummary,
   listByTrip,
   listMine,
 };
