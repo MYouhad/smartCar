@@ -43,7 +43,7 @@ class _VehicleScanFrameState extends State<VehicleScanFrame>
           child: child,
         ),
         child: const Center(
-          child: Text('Préparation de l’image…', textAlign: TextAlign.center),
+          child: Text('Preparing image…', textAlign: TextAlign.center),
         ),
       );
 }

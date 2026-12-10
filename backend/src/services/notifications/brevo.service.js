@@ -5,11 +5,11 @@ const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 function buildOtpEmailHtml({ otp, expirationMinutes = 5 }) {
   return `
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SmartCar – Code de vérification universitaire</title>
+  <title>SmartCar – University Email Verification</title>
 </head>
 <body style="margin:0;padding:0;background:#F7F5FD;font-family:Arial,Helvetica,sans-serif;color:#0D0D12;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;">
@@ -19,19 +19,19 @@ function buildOtpEmailHtml({ otp, expirationMinutes = 5 }) {
           <tr>
             <td>
               <h1 style="margin:0 0 8px;font-size:22px;color:#1F1FD1;">SmartCar</h1>
-              <h2 style="margin:0 0 16px;font-size:18px;color:#0D0D12;">Code de vérification de votre e-mail universitaire</h2>
+              <h2 style="margin:0 0 16px;font-size:18px;color:#0D0D12;">Verify your university email address</h2>
               <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#6B6B7B;">
-                Bonjour,<br/>
-                Vous avez demandé la vérification de votre adresse e-mail universitaire sur SmartCar. Veuillez saisir le code à 6 chiffres ci-dessous :
+                Hello,<br/>
+                You requested verification of your university email address on SmartCar. Enter the six-digit code below:
               </p>
               <div style="margin:24px 0;padding:18px;background:#F7F5FD;border:1px solid #C9C9F7;border-radius:14px;text-align:center;">
                 <span style="font-size:32px;font-weight:700;letter-spacing:8px;color:#1F1FD1;">${otp}</span>
               </div>
               <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6B6B7B;">
-                Ce code expire dans <strong>${expirationMinutes} minutes</strong>. Ne le partagez avec personne.
+                This code expires in <strong>${expirationMinutes} minutes</strong>. Do not share it with anyone.
               </p>
               <p style="margin:0;font-size:12px;line-height:1.5;color:#9A9AAA;">
-                Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail en toute sécurité.
+                If you did not request this code, you can safely ignore this email.
               </p>
             </td>
           </tr>

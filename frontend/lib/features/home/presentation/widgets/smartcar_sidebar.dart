@@ -8,9 +8,9 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../authentication/presentation/pages/login_page.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/pages/edit_profile_page.dart';
-import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../../../trips/presentation/pages/my_trips_page.dart';
 import '../../../trips/presentation/providers/trip_provider.dart';
+import '../../../messaging/presentation/pages/conversations_page.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
 
 class SmartCarSidebar extends ConsumerStatefulWidget {
@@ -18,12 +18,12 @@ class SmartCarSidebar extends ConsumerStatefulWidget {
     super.key,
     required this.selectedLabel,
     this.isPersistent = false,
-    this.onSwitchMode,
+    required this.onSwitchMode,
   });
 
   final String selectedLabel;
   final bool isPersistent;
-  final VoidCallback? onSwitchMode;
+  final VoidCallback onSwitchMode;
 
   @override
   ConsumerState<SmartCarSidebar> createState() => _SmartCarSidebarState();
@@ -34,7 +34,6 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
 
   bool get isPersistent => widget.isPersistent;
   String get selectedLabel => _hoveredLabel ?? widget.selectedLabel;
-  VoidCallback? get onSwitchMode => widget.onSwitchMode;
 
   void _navigateTo(BuildContext context, Widget page) {
     if (!isPersistent) {
@@ -62,7 +61,7 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         actionsAlignment: MainAxisAlignment.center,
-        title: const Text('Disconnect'),
+        title: const Text('Sign out'),
         content: const Text(
           'Are you sure you want to disconnect from your SmartCar account?',
         ),
@@ -140,16 +139,16 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
                               radius: 22,
                               backgroundColor:
                                   AppColors.primary.withValues(alpha: 0.12),
-                              backgroundImage: (photoUrl != null &&
-                                      photoUrl.isNotEmpty)
-                                  ? (photoUrl.startsWith('data:')
-                                      ? MemoryImage(
-                                          base64Decode(
-                                            photoUrl.split(',').last,
-                                          ),
-                                        ) as ImageProvider
-                                      : NetworkImage(photoUrl))
-                                  : null,
+                              backgroundImage:
+                                  (photoUrl != null && photoUrl.isNotEmpty)
+                                      ? (photoUrl.startsWith('data:')
+                                          ? MemoryImage(
+                                              base64Decode(
+                                                photoUrl.split(',').last,
+                                              ),
+                                            ) as ImageProvider
+                                          : NetworkImage(photoUrl))
+                                      : null,
                               child: (photoUrl == null || photoUrl.isEmpty)
                                   ? Text(
                                       firstName.isNotEmpty
@@ -238,18 +237,23 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
                   onTap: () {
                     if (isDriver && user?.isUniversityVerified == true) {
                       ref.invalidate(myTripsProvider);
-                      _navigateTo(context, const MyTripsPage(
-                        showHistory: true,
-                      ));
-                    } else if (!isDriver && user?.isUniversityVerified == true) {
                       _navigateTo(
-                        context,
-                        const ReservationPage(initialTabIndex: 1),
-                      );
+                          context,
+                          const MyTripsPage(
+                            showHistory: true,
+                          ));
                     } else {
                       _showPlaceholder(context, 'History');
                     }
                   },
+                ),
+                _SidebarItem(
+                  icon: Icons.forum_outlined,
+                  label: 'Messages',
+                  selected: selectedLabel == 'Messages',
+                  onHoverChanged: (h) =>
+                      setState(() => _hoveredLabel = h ? 'Messages' : null),
+                  onTap: () => _navigateTo(context, const ConversationsPage()),
                 ),
                 _SidebarItem(
                   icon: Icons.support_agent_rounded,
@@ -303,13 +307,7 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
                         if (!isPersistent) {
                           Navigator.of(context).pop();
                         }
-                        if (onSwitchMode != null) {
-                          onSwitchMode!();
-                        } else {
-                          ref.read(authProvider.notifier).switchMode(
-                                isDriver ? 'PASSENGER' : 'DRIVER',
-                              );
-                        }
+                        widget.onSwitchMode();
                       },
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,

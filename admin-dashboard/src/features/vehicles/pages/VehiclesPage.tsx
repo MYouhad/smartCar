@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../../services/api';
 import PaginationControls, { type PaginationMetadata } from '../../../components/PaginationControls';
 import '../../../styles/admin-pages.css';
+import { formatDisplayLabel } from '../../../utils/display';
 
 type VehicleRow = {
   id: string;
@@ -70,7 +71,10 @@ export default function VehiclesPage() {
     setToast(null);
     try {
       await api.post(`/admin/vehicles/${vehicle.id}/decision`, { decision, reason });
-      setToast({ type: 'ok', text: `Vehicle ${vehicle.registrationNumber} marked ${decision}.` });
+      setToast({
+        type: 'ok',
+        text: `Vehicle ${vehicle.registrationNumber} marked ${formatDisplayLabel(decision).toLowerCase()}.`,
+      });
       await loadVehicles();
     } catch {
       setToast({ type: 'err', text: 'Unable to update vehicle.' });
@@ -104,7 +108,7 @@ export default function VehiclesPage() {
                 setStatusFilter(st);
               }}
             >
-              {st}
+              {formatDisplayLabel(st)}
             </button>
           ))}
         </div>
@@ -160,7 +164,7 @@ export default function VehiclesPage() {
                           : 'warn'
                       }`}
                     >
-                      {v.verificationStatus}
+                      {formatDisplayLabel(v.verificationStatus)}
                     </span>
                     {v.rejectionReason && <div className="adm-sub">{v.rejectionReason}</div>}
                   </td>

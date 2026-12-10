@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/presentation/api_error_message.dart';
 import '../../../../shared/widgets/smartcar_logo.dart';
 import '../../../onboarding/presentation/pages/onboarding_page.dart';
 import '../../../home/presentation/pages/home_page.dart';
@@ -37,6 +38,23 @@ class _UniversityVerificationPageState
     'École Nationale de Commerce et de Gestion d’Agadir',
     'École Supérieure de l’Éducation et de la Formation d’Agadir',
   ];
+  static const Map<String, String> _uizFacultyLabels = {
+    'Faculté des Sciences d’Agadir': 'Faculty of Sciences of Agadir',
+    'Faculté des Lettres et des Sciences Humaines d’Agadir':
+        'Faculty of Arts and Humanities of Agadir',
+    'Faculté des Sciences Juridiques, Économiques et Sociales d’Agadir':
+        'Faculty of Law, Economics, and Social Sciences of Agadir',
+    'Faculté de Médecine et de Pharmacie d’Agadir':
+        'Faculty of Medicine and Pharmacy of Agadir',
+    'École Supérieure de Technologie d’Agadir':
+        'Higher School of Technology of Agadir',
+    'École Nationale des Sciences Appliquées d’Agadir':
+        'National School of Applied Sciences of Agadir',
+    'École Nationale de Commerce et de Gestion d’Agadir':
+        'National School of Business and Management of Agadir',
+    'École Supérieure de l’Éducation et de la Formation d’Agadir':
+        'Higher School of Education and Training of Agadir',
+  };
 
   String _accountType = 'student';
   String _selectedFaculty = _uizFaculties.first;
@@ -58,7 +76,7 @@ class _UniversityVerificationPageState
         'API_BASE_URL',
         defaultValue: kIsWeb
             ? 'http://127.0.0.1:3000/api/v1'
-            : 'http://10.0.2.2:3000/api/v1',
+            : 'http://192.168.11.100:3000/api/v1',
       );
 
   @override
@@ -144,9 +162,16 @@ class _UniversityVerificationPageState
         }
         _error = null;
       });
-    } catch (_) {
+    } catch (error) {
       if (!silent && mounted) {
-        setState(() => _error = 'Impossible de charger votre profil.');
+        final responseData =
+            error is DioException ? error.response?.data : null;
+        setState(() => _error = apiErrorMessage(
+              responseData,
+              statusCode:
+                  error is DioException ? error.response?.statusCode : null,
+              fallback: 'Could not load your profile. Please try again.',
+            ));
       }
     } finally {
       if (!silent && mounted) setState(() => _loading = false);
@@ -173,7 +198,7 @@ class _UniversityVerificationPageState
     if (file == null) return;
     final bytes = await file.readAsBytes();
     if (bytes.lengthInBytes > 5 * 1024 * 1024) {
-      setState(() => _error = 'Le fichier doit faire moins de 5 Mo.');
+      setState(() => _error = 'The file must be smaller than 5 MB.');
       return;
     }
     setState(() {
@@ -191,7 +216,7 @@ class _UniversityVerificationPageState
   Future<void> _sendUniversityEmailCode() async {
     final email = _universityEmailController.text.trim();
     if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
-      setState(() => _error = 'Veuillez saisir une adresse e-mail universitaire valide.');
+      setState(() => _error = 'Enter a valid university email address.');
       return;
     }
     setState(() {
@@ -208,16 +233,18 @@ class _UniversityVerificationPageState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Code de vérification envoyé à votre e-mail universitaire.'),
+            content: Text('Verification code sent to your university email.'),
           ),
         );
       }
     } on DioException catch (e) {
       final data = e.response?.data;
       setState(() {
-        _error = data is Map && data['error'] is String
-            ? data['error'] as String
-            : 'Impossible d\'envoyer le code de vérification.';
+        _error = apiErrorMessage(
+          data,
+          statusCode: e.response?.statusCode,
+          fallback: 'Could not send the verification code. Please try again.',
+        );
       });
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -227,7 +254,7 @@ class _UniversityVerificationPageState
   Future<void> _confirmUniversityEmailCode() async {
     final code = _verificationCodeController.text.trim();
     if (code.isEmpty) {
-      setState(() => _error = 'Veuillez saisir le code de vérification.');
+      setState(() => _error = 'Enter the verification code.');
       return;
     }
     setState(() {
@@ -245,9 +272,11 @@ class _UniversityVerificationPageState
     } on DioException catch (e) {
       final data = e.response?.data;
       setState(() {
-        _error = data is Map && data['error'] is String
-            ? data['error'] as String
-            : 'Code de vérification invalide.';
+        _error = apiErrorMessage(
+          data,
+          statusCode: e.response?.statusCode,
+          fallback: 'The verification code is invalid. Check it and try again.',
+        );
       });
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -305,9 +334,11 @@ class _UniversityVerificationPageState
     } on DioException catch (error) {
       final data = error.response?.data;
       setState(() {
-        _error = data is Map && data['error'] is String
-            ? data['error'] as String
-            : 'Impossible d\'envoyer la demande de vérification.';
+        _error = apiErrorMessage(
+          data,
+          statusCode: error.response?.statusCode,
+          fallback: 'Could not submit your verification request. Please try again.',
+        );
       });
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -400,10 +431,10 @@ class _UniversityVerificationPageState
             children: [
               const Icon(Icons.alternate_email_rounded, color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text('E-mail universitaire', style: AppTypography.headlineSm)),
+              Expanded(child: Text('University email', style: AppTypography.headlineSm)),
               if (isVerified)
                 const Chip(
-                  label: Text('Vérifié', style: TextStyle(color: Colors.white, fontSize: 12)),
+                  label: Text('Verified', style: TextStyle(color: Colors.white, fontSize: 12)),
                   backgroundColor: Colors.green,
                   padding: EdgeInsets.zero,
                 ),
@@ -413,9 +444,9 @@ class _UniversityVerificationPageState
           Text(
             isPrimaryUni
                 ? (isVerified
-                    ? 'Votre adresse e-mail universitaire d\'inscription est vérifiée.'
-                    : 'Veuillez vérifier votre adresse e-mail à l\'aide du lien envoyé par Firebase, puis actualisez.')
-                : 'Saisissez votre adresse e-mail universitaire officielle. Nous vous enverrons un code de vérification pour confirmer votre appartenance.',
+                    ? 'Your university email address has been verified.'
+                    : 'Verify your email address using the link sent by Firebase, then refresh.')
+                : 'Enter your official university email address. We’ll send you a verification code to confirm your affiliation.',
             style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
@@ -424,7 +455,7 @@ class _UniversityVerificationPageState
             enabled: !isPrimaryUni && !_universityEmailVerified,
             keyboardType: TextInputType.emailAddress,
             decoration: _kineticInputDecoration(
-              hint: 'prenom.nom@university.edu',
+              hint: 'first.last@university.edu',
               icon: Icons.school_outlined,
             ),
           ),
@@ -439,7 +470,7 @@ class _UniversityVerificationPageState
                     },
               style: _primaryPillStyle,
               icon: const Icon(Icons.refresh),
-              label: const Text('Actualiser la vérification'),
+              label: const Text('Refresh verification'),
             ),
           ] else if (!isPrimaryUni && !_universityEmailVerified) ...[
             const SizedBox(height: 12),
@@ -452,14 +483,14 @@ class _UniversityVerificationPageState
                 onPressed: _loading ? null : _sendUniversityEmailCode,
                 style: _primaryPillStyle,
                 icon: const Icon(Icons.send_rounded),
-                label: const Text('Vérifier l\'e-mail universitaire'),
+                label: const Text('Verify university email'),
               )
             else ...[
               TextFormField(
                 controller: _verificationCodeController,
                 keyboardType: TextInputType.number,
                 decoration: _kineticInputDecoration(
-                  label: 'Code de vérification',
+                  label: 'Verification code',
                   hint: '123456',
                   icon: Icons.pin_outlined,
                 ),
@@ -471,7 +502,7 @@ class _UniversityVerificationPageState
                     child: FilledButton(
                       onPressed: _loading ? null : _confirmUniversityEmailCode,
                       style: _primaryPillStyle,
-                      child: const Text('Confirmer le code'),
+                      child: const Text('Confirm code'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -505,7 +536,7 @@ class _UniversityVerificationPageState
             children: [
               const Icon(Icons.badge_outlined, color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text('Carte d\'étudiant', style: AppTypography.headlineSm)),
+              Expanded(child: Text('Student ID', style: AppTypography.headlineSm)),
               if (_card != null)
                 IconButton(
                   onPressed: () => setState(() {
@@ -513,13 +544,13 @@ class _UniversityVerificationPageState
                     _cardBytes = null;
                   }),
                   icon: const Icon(Icons.delete_outline, color: AppColors.error),
-                  tooltip: 'Supprimer',
+                  tooltip: 'Remove',
                 ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'Importez une photo claire de votre carte d\'étudiant valide (JPG, PNG, WEBP - max 5 Mo).',
+            'Upload a clear photo of your valid student ID (JPG, PNG, or WebP, up to 5 MB).',
             style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
@@ -540,7 +571,7 @@ class _UniversityVerificationPageState
                       ? null
                       : () => _pickImage(isProfilePhoto: false, source: ImageSource.gallery),
                   icon: const Icon(Icons.upload_rounded),
-                  label: Text(_card == null ? 'Importer la carte' : 'Remplacer'),
+                  label: Text(_card == null ? 'Upload ID' : 'Replace'),
                 ),
               ),
               if (!kIsWeb) ...[
@@ -551,7 +582,7 @@ class _UniversityVerificationPageState
                         ? null
                         : () => _pickImage(isProfilePhoto: false, source: ImageSource.camera),
                     icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Caméra'),
+                    label: const Text('Camera'),
                   ),
                 ),
               ],
@@ -573,7 +604,7 @@ class _UniversityVerificationPageState
             children: [
               const Icon(Icons.account_circle_outlined, color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text('Photo de profil', style: AppTypography.headlineSm)),
+              Expanded(child: Text('Profile photo', style: AppTypography.headlineSm)),
               if (_profilePhoto != null)
                 IconButton(
                   onPressed: () => setState(() {
@@ -581,13 +612,13 @@ class _UniversityVerificationPageState
                     _profilePhotoBytes = null;
                   }),
                   icon: const Icon(Icons.delete_outline, color: AppColors.error),
-                  tooltip: 'Supprimer',
+                  tooltip: 'Remove',
                 ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'Ajoutez une photo de profil pour que les autres membres universitaires vérifiés puissent vous reconnaître.',
+            'Add a profile photo so other verified university members can recognize you.',
             style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
@@ -612,7 +643,7 @@ class _UniversityVerificationPageState
                       ? null
                       : () => _pickImage(isProfilePhoto: true, source: ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(_profilePhoto == null ? 'Choisir une photo' : 'Remplacer'),
+                  label: Text(_profilePhoto == null ? 'Choose a photo' : 'Replace'),
                 ),
               ),
               if (!kIsWeb) ...[
@@ -623,7 +654,7 @@ class _UniversityVerificationPageState
                         ? null
                         : () => _pickImage(isProfilePhoto: true, source: ImageSource.camera),
                     icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Caméra'),
+                    label: const Text('Camera'),
                   ),
                 ),
               ],
@@ -644,7 +675,7 @@ class _UniversityVerificationPageState
           Text('Complete Your Profile', style: AppTypography.headlineMd),
           const SizedBox(height: 6),
           Text(
-            'Quelques étapes supplémentaires pour vérifier votre identité universitaire et rejoindre la communauté SmartCar.',
+            'Complete a few more steps to verify your university identity and join the SmartCar community.',
             style: AppTypography.bodyMd.copyWith(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
@@ -670,13 +701,13 @@ class _UniversityVerificationPageState
                 _buildAccountTypePill(
                   value: 'student',
                   icon: Icons.school_rounded,
-                  title: 'Étudiant',
+                  title: 'Student',
                   subtitle: '(Student)',
                 ),
                 _buildAccountTypePill(
                   value: 'staff',
                   icon: Icons.badge_rounded,
-                  title: 'Personnel',
+                  title: 'Staff',
                   subtitle: '(Staff)',
                 ),
               ],
@@ -697,7 +728,7 @@ class _UniversityVerificationPageState
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Établissement — Université Ibn Zohr',
+                        'Institution — Ibn Zohr University',
                         style: AppTypography.headlineSm,
                       ),
                     ),
@@ -705,7 +736,7 @@ class _UniversityVerificationPageState
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Sélectionnez votre faculté ou école au sein de l’Université Ibn Zohr.',
+                  'Choose your faculty or school at Ibn Zohr University.',
                   style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 12),
@@ -713,14 +744,17 @@ class _UniversityVerificationPageState
                   value: _selectedFaculty,
                   isExpanded: true,
                   decoration: _kineticInputDecoration(
-                    hint: 'Choisir votre établissement',
+                    hint: 'Choose your institution',
                     icon: Icons.school_outlined,
                   ),
                   items: _uizFaculties
                       .map(
                         (f) => DropdownMenuItem<String>(
                           value: f,
-                          child: Text(f, overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            _uizFacultyLabels[f] ?? f,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
@@ -750,7 +784,7 @@ class _UniversityVerificationPageState
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Vos informations et documents universitaires sont privés et seront uniquement consultés par l\'équipe de vérification SmartCar.',
+                    'Your information and university documents are private and will only be reviewed by the SmartCar verification team.',
                     style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
                   ),
                 ),
@@ -771,13 +805,13 @@ class _UniversityVerificationPageState
                     width: 20,
                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                   )
-                : const Text('Soumettre la vérification'),
+                : const Text('Submit verification'),
           ),
           const SizedBox(height: 10),
           TextButton.icon(
             onPressed: _logout,
             icon: const Icon(Icons.logout),
-            label: const Text('Se déconnecter'),
+            label: const Text('Sign out'),
           ),
         ],
       ),
@@ -893,20 +927,20 @@ class _UniversityVerificationPageState
                   borderRadius: BorderRadius.circular(9999),
                 ),
                 child: Text(
-                  'En attente d’examen',
+                  'Awaiting review',
                   style: AppTypography.labelSm.copyWith(color: const Color(0xFF1F1FD1)),
                 ),
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              'Vérification en cours',
+              'Verification in progress',
               style: AppTypography.headlineMd.copyWith(color: const Color(0xFF0D0D12)),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'Votre profil a été complété avec succès. Notre équipe Support examine actuellement vos informations et vos documents universitaires.',
+              'Your profile is complete. Our support team is reviewing your information and university documents.',
               style: AppTypography.bodyMd.copyWith(color: const Color(0xFF6B6B7B)),
               textAlign: TextAlign.center,
             ),
@@ -923,19 +957,19 @@ class _UniversityVerificationPageState
                   _timelineRow(
                     icon: Icons.check_circle_rounded,
                     color: Colors.green,
-                    label: 'Adresse e-mail universitaire vérifiée',
+                    label: 'University email verified',
                   ),
                   const SizedBox(height: 10),
                   _timelineRow(
                     icon: Icons.check_circle_rounded,
                     color: Colors.green,
-                    label: 'Carte & photo de profil envoyées',
+                    label: 'Student ID and profile photo submitted',
                   ),
                   const SizedBox(height: 10),
                   _timelineRow(
                     icon: Icons.radio_button_checked_rounded,
                     color: const Color(0xFF8C8CF5),
-                    label: 'Validation manuelle par le Support',
+                    label: 'Manual review by Support',
                   ),
                 ],
               ),
@@ -945,14 +979,14 @@ class _UniversityVerificationPageState
               onPressed: _loading ? null : _loadInitialData,
               style: _primaryPillStyle,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Actualiser le statut'),
+              label: const Text('Refresh status'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: _logout,
               style: _secondaryPillStyle,
               icon: const Icon(Icons.logout_rounded),
-              label: const Text('Se déconnecter'),
+              label: const Text('Sign out'),
             ),
           ],
         ),
@@ -970,12 +1004,12 @@ class _UniversityVerificationPageState
               children: [
                 const Icon(Icons.verified_rounded, color: Colors.green, size: 30),
                 const SizedBox(width: 12),
-                Expanded(child: Text('Identité vérifiée', style: AppTypography.headlineSm)),
+                Expanded(child: Text('Identity verified', style: AppTypography.headlineSm)),
               ],
             ),
             const SizedBox(height: 12),
             Text(
-              'Félicitations ! Votre identité universitaire a été vérifiée. Vous pouvez maintenant accéder à toutes les fonctionnalités de SmartCar.',
+              'Congratulations! Your university identity has been verified. You can now access all SmartCar features.',
               style: AppTypography.bodyMd,
             ),
             const SizedBox(height: 20),
@@ -986,14 +1020,17 @@ class _UniversityVerificationPageState
               ),
               style: _primaryPillStyle,
               icon: const Icon(Icons.arrow_forward_rounded),
-              label: const Text('Accéder à SmartCar'),
+              label: const Text('Continue to SmartCar'),
             ),
           ],
         ),
       );
     }
 
-    final reason = _status?['rejectionReason']?.toString() ?? 'Document non conforme.';
+    final reason = apiDisplayText(
+      _status?['rejectionReason'],
+      fallback: 'The submitted information did not meet the requirements.',
+    );
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: _cardDecoration,
@@ -1004,12 +1041,12 @@ class _UniversityVerificationPageState
             children: [
               const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 30),
               const SizedBox(width: 12),
-              Expanded(child: Text('Demande refusée', style: AppTypography.headlineSm)),
+              Expanded(child: Text('Request declined', style: AppTypography.headlineSm)),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            'Votre demande de vérification n\'a pas été acceptée. Consultez le motif du refus, corrigez vos informations et soumettez une nouvelle demande.',
+            'Your verification request was declined. Review the reason, update your information, and submit a new request.',
             style: AppTypography.bodyMd,
           ),
           const SizedBox(height: 12),
@@ -1020,7 +1057,7 @@ class _UniversityVerificationPageState
               color: AppColors.errorContainer.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Text('Motif : $reason', style: AppTypography.bodyMd.copyWith(color: AppColors.error)),
+            child: Text('Reason: $reason', style: AppTypography.bodyMd.copyWith(color: AppColors.error)),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -1032,12 +1069,12 @@ class _UniversityVerificationPageState
                 onPressed: () => setState(() => _isEditingDeclined = true),
                 style: _primaryPillStyle,
                 icon: const Icon(Icons.edit),
-                label: const Text('Corriger mes informations'),
+                label: const Text('Update my information'),
               ),
               TextButton.icon(
                 onPressed: _logout,
                 icon: const Icon(Icons.logout),
-                label: const Text('Se déconnecter'),
+                label: const Text('Sign out'),
               ),
             ],
           ),
@@ -1089,7 +1126,7 @@ class _UniversityVerificationPageState
                               IconButton(
                                 onPressed: _logout,
                                 icon: const Icon(Icons.logout),
-                                tooltip: 'Se déconnecter',
+                                tooltip: 'Sign out',
                               ),
                             ],
                           ),

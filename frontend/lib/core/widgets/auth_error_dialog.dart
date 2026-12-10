@@ -6,7 +6,7 @@ import '../../app/theme/app_typography.dart';
 Future<void> showAuthErrorDialog(
   BuildContext context,
   String message, {
-  String title = 'Une erreur est survenue',
+  String title = 'Something went wrong',
 }) {
   return showDialog<void>(
     context: context,

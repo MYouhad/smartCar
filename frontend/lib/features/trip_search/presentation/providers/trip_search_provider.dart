@@ -9,27 +9,15 @@ import '../../domain/entities/trip_search_filter.dart';
 import '../../domain/repositories/trip_search_repository.dart';
 
 final tripSearchRepositoryProvider = Provider<TripSearchRepository>((ref) {
-  return TripSearchRepositoryImpl(
-    TripSearchRemoteDatasource(
-      ref.watch(driverApiDioProvider),
-      FirebaseAuthService().getIdToken,
-    ),
+  final dataSource = TripSearchRemoteDataSource(
+    ref.watch(driverApiDioProvider),
+    FirebaseAuthService(),
   );
+  return ApiTripSearchRepository(dataSource);
 });
 
-final tripSearchFilterProvider = StateProvider<TripSearchFilter>((ref) {
-  return const TripSearchFilter();
+final tripSearchProvider =
+    FutureProvider.family<TripSearchPageResult, TripSearchFilter>(
+        (ref, filter) {
+  return ref.watch(tripSearchRepositoryProvider).search(filter);
 });
-
-final tripSearchResultsProvider =
-    FutureProvider.autoDispose<List<SearchTripItem>>((ref) {
-  final filter = ref.watch(tripSearchFilterProvider);
-  return ref.watch(tripSearchRepositoryProvider).searchTrips(filter);
-});
-
-final tripDetailsProvider =
-    FutureProvider.autoDispose.family<PassengerTripDetails, String>(
-  (ref, tripId) {
-    return ref.watch(tripSearchRepositoryProvider).getTripDetails(tripId);
-  },
-);

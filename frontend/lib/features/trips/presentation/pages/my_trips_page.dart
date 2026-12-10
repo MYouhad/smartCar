@@ -142,7 +142,7 @@ class _MyTripsPageState extends ConsumerState<MyTripsPage> {
                                           width: 44,
                                           child: Navigator.canPop(context)
                                               ? TripCircleButton(
-                                                  tooltip: 'Retour',
+                                                  tooltip: 'Back',
                                                   onPressed: () =>
                                                       Navigator.maybePop(
                                                           context),
@@ -155,18 +155,18 @@ class _MyTripsPageState extends ConsumerState<MyTripsPage> {
                                             child: Center(
                                                 child: DriverSectionHeader(
                                           widget.showHistory
-                                              ? 'Historique'
-                                              : 'Mes trajets',
+                                              ? 'History'
+                                              : 'My trips',
                                         ))),
                                         const SizedBox(width: 44),
                                       ]),
                                       if (!widget.showHistory && count != null)
                                         Align(
                                             alignment: Alignment.centerRight,
-                                            child: TripPill('$count à venir')),
+                                            child: TripPill('$count upcoming')),
                                       if (widget.isPreview) ...[
                                         const SizedBox(height: 4),
-                                        const TripNote('Aperçu local'),
+                                        const TripNote('Local preview'),
                                       ],
                                       const SizedBox(height: 14),
                                       _TripsTabs(
@@ -194,7 +194,7 @@ class _MyTripsPageState extends ConsumerState<MyTripsPage> {
                                         onPressed: () =>
                                             ref.invalidate(myTripsProvider),
                                         child: const Text(
-                                            'Impossible de charger les trajets. Réessayer'),
+                                            'Could not load trips. Try again.'),
                                       ),
                                     ),
                                     data: (allTrips) {
@@ -254,7 +254,7 @@ class _MyTripsPageState extends ConsumerState<MyTripsPage> {
                                                   tripStatusLabel(trip, now),
                                               vehicle: vehicleNames[
                                                       trip.details.vehicleId] ??
-                                                  'Véhicule indisponible',
+                                                  'Vehicle unavailable',
                                               onTap: () =>
                                                   _openDetails(context, trip),
                                             ),
@@ -285,7 +285,7 @@ class _MyTripsPageState extends ConsumerState<MyTripsPage> {
                                     child: FilledButton(
                                       onPressed: () =>
                                           _openPublication(context),
-                                      child: const Text('Publier un trajet'),
+                                      child: const Text('Publish a trip'),
                                     ),
                                   ),
                                 ),
@@ -315,13 +315,13 @@ class _TripsTabs extends StatelessWidget {
     final tabs = history
         ? [
             (_TripFilter.allHistory, 'Tous'),
-            (_TripFilter.past, 'Terminés'),
-            (_TripFilter.cancelled, 'Annulés')
+            (_TripFilter.past, 'Completed'),
+            (_TripFilter.cancelled, 'Cancelled')
           ]
         : [
-            (_TripFilter.upcoming, 'À venir'),
-            (_TripFilter.past, 'Passés'),
-            (_TripFilter.cancelled, 'Annulés')
+            (_TripFilter.upcoming, 'Upcoming'),
+            (_TripFilter.past, 'Past'),
+            (_TripFilter.cancelled, 'Cancelled')
           ];
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
@@ -397,7 +397,7 @@ class _TripsEmpty extends StatelessWidget {
                   .textTheme
                   .displaySmall
                   ?.copyWith(fontSize: 30)),
-          const TripNote('Aucun trajet dans cette catégorie'),
+          const TripNote('No trips in this category'),
         ]),
       );
 }
@@ -478,7 +478,9 @@ class _TripCard extends StatelessWidget {
                   if (date.contains(' · '))
                     _TripMeta(Icons.schedule_outlined, date.split(' · ').last),
                   _TripMeta(Icons.event_seat_outlined,
-                      '${trip.details.seats} places proposées'),
+                      trip.availableSeats == null
+                          ? '${trip.details.seats} seats offered'
+                          : '${trip.availableSeats} seats available'),
                   TripNote(tripContributionLabel(trip)),
                 ]),
                 if (onEdit != null && onCancel != null) ...[
@@ -486,7 +488,7 @@ class _TripCard extends StatelessWidget {
                   Row(children: [
                     Expanded(
                         child: OutlinedButton(
-                            onPressed: onEdit, child: const Text('Modifier'))),
+                            onPressed: onEdit, child: const Text('Edit'))),
                     const SizedBox(width: 8),
                     Expanded(
                         child: OutlinedButton(
@@ -495,7 +497,7 @@ class _TripCard extends StatelessWidget {
                         side: const BorderSide(color: driverError),
                       ),
                       onPressed: onCancel,
-                      child: const Text('Annuler'),
+                      child: const Text('Cancel'),
                     )),
                   ]),
                 ],

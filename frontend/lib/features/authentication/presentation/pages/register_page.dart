@@ -63,8 +63,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     if (!_acceptedTerms) {
       await showAuthErrorDialog(
         context,
-        'Vous devez accepter les règles de covoiturage avant de créer votre compte.',
-        title: 'Conditions requises',
+        'Accept the carpooling guidelines before creating your account.',
+        title: 'Action required',
       );
       return;
     }
@@ -109,7 +109,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       );
     } else {
       final message =
-          ref.read(authProvider).errorMessage ?? 'Échec de la connexion Google.';
+          ref.read(authProvider).errorMessage ?? 'Google sign-in failed.';
       await showAuthErrorDialog(
         context,
         message,
@@ -342,7 +342,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                            _fieldLabel('Prénom'),
+                            _fieldLabel('First name'),
                             const SizedBox(height: 5),
                             Container(
                               height: 52,
@@ -355,7 +355,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                 ),
                                 validator: (value) =>
                                     value == null || value.trim().isEmpty
-                                        ? 'Veuillez saisir votre prénom'
+                                        ? 'Enter your first name.'
                                         : null,
                                 decoration: _inputDecoration(
                                   hint: 'ex. Youssef',
@@ -364,7 +364,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            _fieldLabel('Nom'),
+                            _fieldLabel('Last name'),
                             const SizedBox(height: 5),
                             Container(
                               height: 52,
@@ -377,7 +377,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                 ),
                                 validator: (value) =>
                                     value == null || value.trim().isEmpty
-                                        ? 'Veuillez saisir votre nom'
+                                        ? 'Enter your last name.'
                                         : null,
                                 decoration: _inputDecoration(
                                   hint: 'ex. El Amrani',
@@ -386,7 +386,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            _fieldLabel('Adresse e-mail', trailing: 'requis'),
+                            _fieldLabel('Email address', trailing: 'required'),
                             const SizedBox(height: 5),
                             Container(
                               height: 52,
@@ -400,17 +400,17 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                 validator: (value) {
                                   final v = (value ?? '').trim();
                                   if (v.isEmpty) {
-                                    return 'Veuillez saisir votre adresse e-mail';
+                                    return 'Enter your email address.';
                                   }
                                   final regex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
                                   if (!regex.hasMatch(v)) {
-                                    return 'Adresse e-mail invalide';
+                                    return 'Enter a valid email address.';
                                   }
                                   return null;
                                 },
                                 keyboardType: TextInputType.emailAddress,
                                 decoration: _inputDecoration(
-                                  hint: 'nom@gmail.com ou @univ.ma',
+                                  hint: 'name@gmail.com or @univ.ma',
                                   icon: Icons.alternate_email_rounded,
                                 ),
                               ),

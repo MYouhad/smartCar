@@ -17,7 +17,7 @@ void main() {
     DriverReservationRequest(
       id: 'preview-salma',
       passengerName: 'Salma E.',
-      pickup: 'Gare Marrakech',
+      pickup: 'Marrakech Train Station',
       departureAt: departure,
       seats: 1,
       contributionDh: 15,
@@ -41,8 +41,8 @@ void main() {
         Trip(
           id: 'preview-ready',
           details: PublishTrip(
-            origin: 'Gare Marrakech (démo)',
-            destination: 'Campus universitaire',
+            origin: 'Marrakech Train Station (demo)',
+            destination: 'University campus',
             departureAt: departure,
             vehicleId: 'dacia',
             seats: 2,

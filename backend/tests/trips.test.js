@@ -122,6 +122,13 @@ test.each(['', '/trip-a'])('requires valid authentication on GET /trips%s', asyn
   expect((await get(path, 'invalid')).status).toBe(401);
 });
 
+test('validates passenger trip search query parameters', async () => {
+  expect((await get('/search?limit=0')).status).toBe(400);
+  expect((await get('/search?date=2026-99-99')).status).toBe(400);
+  expect((await get('/search?origin=Gare&destination=Gare')).status).toBe(400);
+  expect((await get('/search?minPrice=40&maxPrice=20')).status).toBe(400);
+});
+
 test('lists only trips owned by the identity from the Firebase token', async () => {
   const first = await get('?ownerId=driver-b');
   expect(first.status).toBe(200);
@@ -153,6 +160,8 @@ test('returns the trip status and details to its owner', async () => {
         vehicleId: 'vehicle-a',
         seats: 2,
         contributionDh: 15,
+        paymentMethod: 'CASH',
+        paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
       },
     },
   });
@@ -288,7 +297,12 @@ test('patches all editable fields and retains the id and published status', asyn
   expect(result.data).toEqual({
     id: original.id,
     status: 'published',
-    details: { ...changes, origin: 'Université' },
+    details: {
+      ...changes,
+      origin: 'Université',
+      paymentMethod: 'CASH',
+      paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+    },
   });
   expect((await get('/' + original.id)).data).toEqual(result.data);
   expect((await get()).data).toContainEqual(result.data);

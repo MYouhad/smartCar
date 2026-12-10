@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../../services/api';
 import PaginationControls, { type PaginationMetadata } from '../../../components/PaginationControls';
 import '../../../styles/admin-pages.css';
+import { formatDisplayLabel, formatUniversityName } from '../../../utils/display';
 
 type UserRow = {
   id: string;
@@ -75,7 +76,10 @@ export default function UsersPage() {
         status: nextStatus,
         reason,
       });
-      setToast({ type: 'ok', text: `${user.fullName} updated to ${nextStatus}.` });
+      setToast({
+        type: 'ok',
+        text: `${user.fullName}'s account is now ${formatDisplayLabel(nextStatus).toLowerCase()}.`,
+      });
       await loadUsers();
     } catch {
       setToast({ type: 'err', text: 'Unable to update user status.' });
@@ -109,7 +113,7 @@ export default function UsersPage() {
                 setStatusFilter(st);
               }}
             >
-              {st}
+              {formatDisplayLabel(st)}
             </button>
           ))}
         </div>
@@ -150,9 +154,9 @@ export default function UsersPage() {
                     <div className="adm-sub">{u.email}</div>
                     {u.universityEmail && <div className="adm-sub">EDU: {u.universityEmail}</div>}
                   </td>
-                  <td>{u.university || '-'}</td>
+                  <td>{u.university ? formatUniversityName(u.university) : '-'}</td>
                   <td>
-                    {u.accountType} • {u.role}
+                    {formatDisplayLabel(u.accountType)} • {formatDisplayLabel(u.role)}
                   </td>
                   <td>
                     <span
@@ -164,7 +168,7 @@ export default function UsersPage() {
                           : 'warn'
                       }`}
                     >
-                      {u.verificationStatus}
+                      {formatDisplayLabel(u.verificationStatus)}
                     </span>
                   </td>
                   <td>
@@ -173,7 +177,7 @@ export default function UsersPage() {
                         u.status === 'ACTIVE' ? 'ok' : u.status === 'SUSPENDED' ? 'err' : 'warn'
                       }`}
                     >
-                      {u.status}
+                      {formatDisplayLabel(u.status)}
                     </span>
                   </td>
                   <td>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../../services/api';
 import '../../../styles/admin-pages.css';
+import { formatDisplayLabel, formatUniversityName } from '../../../utils/display';
 
 type UniversityRow = {
   id: string;
@@ -117,11 +118,11 @@ export default function UniversitiesPage() {
             <tbody>
               {universities.map((u) => (
                 <tr key={u.id}>
-                  <td><strong>{u.name}</strong></td>
+                  <td><strong>{formatUniversityName(u.name)}</strong></td>
                   <td>{u.emailDomains.join(', ') || '-'}</td>
                   <td>
                     <span className={`adm-badge ${u.isActive ? 'ok' : 'err'}`}>
-                      {u.isActive ? 'ACTIVE' : 'INACTIVE'}
+                      {formatDisplayLabel(u.isActive ? 'ACTIVE' : 'INACTIVE')}
                     </span>
                   </td>
                   <td>

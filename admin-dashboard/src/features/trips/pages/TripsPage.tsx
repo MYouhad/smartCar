@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../../services/api';
 import PaginationControls, { type PaginationMetadata } from '../../../components/PaginationControls';
 import '../../../styles/admin-pages.css';
+import { formatDateTime, formatDisplayLabel } from '../../../utils/display';
 
 type TripRow = {
   id: string;
@@ -97,7 +98,7 @@ export default function TripsPage() {
                 setStatusFilter(st);
               }}
             >
-              {st}
+              {formatDisplayLabel(st)}
             </button>
           ))}
         </div>
@@ -142,7 +143,7 @@ export default function TripsPage() {
                       {t.vehicle ? `${t.vehicle.make} ${t.vehicle.model} (${t.vehicle.registrationNumber})` : '-'}
                     </div>
                   </td>
-                  <td>{new Date(t.departureAt).toLocaleString()}</td>
+                  <td>{formatDateTime(t.departureAt)}</td>
                   <td>
                     {t.seats} seats • {t.contributionDh ?? 0} MAD
                   </td>
@@ -156,7 +157,7 @@ export default function TripsPage() {
                           : 'info'
                       }`}
                     >
-                      {t.status}
+                      {formatDisplayLabel(t.status)}
                     </span>
                   </td>
                   <td>

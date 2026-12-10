@@ -1,37 +1,33 @@
-class ReviewItem {
-  const ReviewItem({
+class Review {
+  const Review({
     required this.id,
     required this.tripId,
     required this.reviewerId,
-    required this.driverId,
+    required this.revieweeId,
     required this.rating,
-    required this.reviewerName,
+    required this.comment,
     required this.createdAt,
-    this.bookingId,
-    this.comment,
+    this.reviewerName,
+    this.revieweeName,
   });
 
   final String id;
   final String tripId;
-  final String? bookingId;
   final String reviewerId;
-  final String driverId;
+  final String revieweeId;
   final int rating;
   final String? comment;
-  final String reviewerName;
-  final DateTime createdAt;
+  final DateTime? createdAt;
+  final String? reviewerName;
+  final String? revieweeName;
 }
 
-class DriverReviewsSummary {
-  const DriverReviewsSummary({
-    required this.driverId,
+class ReviewSummary {
+  const ReviewSummary({
+    required this.averageRating,
     required this.reviewCount,
-    required this.reviews,
-    this.averageRating,
   });
 
-  final String driverId;
-  final double? averageRating;
+  final double averageRating;
   final int reviewCount;
-  final List<ReviewItem> reviews;
 }

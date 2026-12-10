@@ -19,17 +19,17 @@ class TripPublishConfirmation extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const VehicleSaveCheck(),
             const SizedBox(height: 14),
-            Text('Trajet publié',
+            Text('Trip published',
                 style: Theme.of(context)
                     .textTheme
                     .titleLarge
                     ?.copyWith(fontSize: 30)),
             const SizedBox(height: 8),
             if (isPreview)
-              const Text('Enregistré dans le Preview local',
+              const Text('Saved to the local preview',
                   textAlign: TextAlign.center),
             const SizedBox(height: 14),
-            FilledButton(onPressed: onDone, child: const Text('Terminer')),
+            FilledButton(onPressed: onDone, child: const Text('Done')),
           ]),
         ),
       );

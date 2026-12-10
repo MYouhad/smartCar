@@ -41,7 +41,7 @@ class ActiveTripPage extends StatelessWidget {
                   child: FilledButton(
                     onPressed:
                         onComplete == null ? null : () => onComplete!(context),
-                    child: const Text('Terminer le trajet'),
+                    child: const Text('Complete trip'),
                   ),
                 ),
               ),
@@ -66,14 +66,14 @@ class ActiveTripPage extends StatelessWidget {
                         ),
                         const Expanded(
                             child: Center(
-                                child: DriverSectionHeader('Trajet en cours'))),
+                                child: DriverSectionHeader('Active trip'))),
                         const SizedBox(width: 44),
                       ],
                     ),
                     const SizedBox(height: driverSectionGap),
                     const Align(
                         alignment: Alignment.center,
-                        child: TripPill('En cours')),
+                        child: TripPill('In progress')),
                     const SizedBox(height: driverSectionGap),
                     DriverCard(
                       padding: 12,
@@ -82,7 +82,7 @@ class ActiveTripPage extends StatelessWidget {
                         children: [
                           _ActiveTripStop(
                             icon: Icons.radio_button_checked,
-                            label: 'Départ',
+                            label: 'Departure',
                             value: trip.details.origin,
                           ),
                           const SizedBox(height: 10),
@@ -92,10 +92,10 @@ class ActiveTripPage extends StatelessWidget {
                             value: trip.details.destination,
                           ),
                           const Divider(height: 16),
-                          const TripNote('Date et heure prévues'),
+                          const TripNote('Scheduled date and time'),
                           Text(departureLabel),
                           const SizedBox(height: 8),
-                          const TripNote('Véhicule utilisé'),
+                          const TripNote('Vehicle'),
                           Text(vehicleLabel),
                         ],
                       ),
@@ -105,13 +105,13 @@ class ActiveTripPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Passagers confirmés',
+                          Text('Confirmed passengers',
                               style: Theme.of(context).textTheme.titleSmall),
                           const SizedBox(height: 6),
                           if (passengers == null)
-                            const TripNote('Liste des passagers indisponible')
+                            const TripNote('Passenger list unavailable')
                           else if (passengers.isEmpty)
-                            const TripNote('Aucun passager confirmé')
+                            const TripNote('No confirmed passengers')
                           else
                             for (final name in passengers)
                               Padding(

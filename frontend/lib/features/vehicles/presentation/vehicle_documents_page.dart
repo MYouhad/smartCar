@@ -43,20 +43,20 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
           maxDimension: 2000);
       if (bytes == null || !mounted) return;
       if (bytes.lengthInBytes > 2 * 1024 * 1024) {
-        setState(() => _error = 'Choisissez une image de 2 Mio maximum.');
+        setState(() => _error = 'Choose an image that is 2 MiB or smaller.');
       } else {
         setState(() => _documents[kind] = bytes);
       }
     } on PlatformException catch (error) {
       if (mounted) {
         setState(() => _error = error.code.toLowerCase().contains('access')
-            ? 'Autorisez l’accès à la caméra ou à vos photos dans les réglages.'
-            : 'Impossible de récupérer cette image. Réessayez.');
+            ? 'Allow camera or photo access in your device settings.'
+            : 'Could not load this image. Please try again.');
       }
     } catch (_) {
       if (mounted) {
         setState(
-            () => _error = 'Impossible de récupérer cette image. Réessayez.');
+            () => _error = 'Could not load this image. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _picking = null);
@@ -66,13 +66,13 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
   Future<void> _send() async {
     if (_busy) return;
     if (!widget.isCurrentAccount()) {
-      setState(() => _error = 'Le compte a changé. Revenez à l’accueil.');
+      setState(() => _error = 'Your account changed. Return to the home screen.');
       return;
     }
     if (VehicleDocumentKind.values.any((kind) =>
         kind.requiredForSubmission && !_documents.containsKey(kind))) {
       setState(() =>
-          _error = 'Ajoutez tous les documents obligatoires avant l’envoi.');
+          _error = 'Add all required documents before submitting.');
       return;
     }
     setState(() {
@@ -87,12 +87,12 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
       if (mounted && widget.isCurrentAccount()) {
         Navigator.pop(context, saved);
       } else if (mounted) {
-        setState(() => _error = 'Le compte a changé. Revenez à l’accueil.');
+        setState(() => _error = 'Your account changed. Return to the home screen.');
       }
     } catch (_) {
       if (mounted) {
         setState(() => _error =
-            'Envoi impossible. Vos images sont conservées ici. Réessayez.');
+            'Could not upload the documents. Your images are still here; please try again.');
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -138,10 +138,10 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
           const SizedBox(height: 2),
           Text(
               bytes != null
-                  ? 'Document ajouté'
+                  ? 'Document added'
                   : kind.requiredForSubmission
-                      ? 'Manquant · obligatoire'
-                      : 'Si applicable',
+                      ? 'Missing · required'
+                      : 'If applicable',
               style: AppTypography.caption),
           if (_picking == kind) const LinearProgressIndicator(),
           if (bytes != null)
@@ -156,7 +156,7 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
           Wrap(
             children: [
               IconButton(
-                tooltip: 'Caméra · ${kind.label}',
+                tooltip: 'Camera · ${kind.label}',
                 visualDensity: VisualDensity.compact,
                 onPressed: _busy ? null : () => _pick(kind, ImageSource.camera),
                 icon: const Column(
@@ -164,14 +164,14 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
                   children: [
                     Icon(Icons.photo_camera_outlined,
                         color: driverAccent, size: 18),
-                    Text('Caméra', style: TextStyle(fontSize: 10))
+                    Text('Camera', style: TextStyle(fontSize: 10))
                   ],
                 ),
               ),
               IconButton(
                 tooltip: bytes == null
-                    ? 'Importer · ${kind.label}'
-                    : 'Remplacer · ${kind.label}',
+                    ? 'Upload · ${kind.label}'
+                    : 'Replace · ${kind.label}',
                 visualDensity: VisualDensity.compact,
                 onPressed:
                     _busy ? null : () => _pick(kind, ImageSource.gallery),
@@ -180,14 +180,14 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
                   children: [
                     const Icon(Icons.photo_library_outlined,
                         color: driverAccent, size: 18),
-                    Text(bytes == null ? 'Importer' : 'Remplacer',
+                    Text(bytes == null ? 'Upload' : 'Replace',
                         style: const TextStyle(fontSize: 10))
                   ],
                 ),
               ),
               if (bytes != null)
                 IconButton(
-                  tooltip: 'Supprimer · ${kind.label}',
+                  tooltip: 'Remove · ${kind.label}',
                   visualDensity: VisualDensity.compact,
                   onPressed: _busy
                       ? null
@@ -209,25 +209,25 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
       child: Theme(
         data: driverTheme(),
         child: Scaffold(
-          appBar: AppBar(title: const Text('Documents du véhicule')),
+          appBar: AppBar(title: const Text('Vehicle documents')),
           body: SafeArea(
             child: ListView(
               padding: const EdgeInsets.all(driverPageMargin),
               children: [
-                Text('Étape 2 sur 2 · Justificatifs',
+                Text('Step 2 of 2 · Documents',
                     style: AppTypography.headlineSm),
                 const SizedBox(height: 4),
                 Text(
-                    'Photographiez ou importez une image lisible pour chaque document.',
+                    'Take or upload a clear photo of each document.',
                     style: AppTypography.bodySm),
                 const SizedBox(height: driverSectionGap),
                 _documentPair(
-                    'Carte grise',
+                    'Vehicle registration',
                     VehicleDocumentKind.registrationFront,
                     VehicleDocumentKind.registrationBack),
                 const SizedBox(height: driverSectionGap),
                 _documentPair(
-                    'Permis de conduire',
+                    'Driver’s license',
                     VehicleDocumentKind.licenseFront,
                     VehicleDocumentKind.licenseBack),
                 const SizedBox(height: driverSectionGap),
@@ -255,10 +255,10 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
                   ),
                 if (_sending)
                   const LinearProgressIndicator(
-                      semanticsLabel: 'Envoi du dossier'),
+                      semanticsLabel: 'Submitting documents'),
                 FilledButton(
                   onPressed: _busy ? null : _send,
-                  child: const Text('Envoyer pour validation'),
+                  child: const Text('Submit for review'),
                 ),
               ],
             ),

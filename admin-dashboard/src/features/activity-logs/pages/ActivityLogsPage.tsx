@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../../services/api';
 import '../../../styles/admin-pages.css';
+import {
+  formatDateTime,
+  formatDisplayLabel,
+  formatUniversityName,
+} from '../../../utils/display';
 
 type TargetUserInfo = {
   id: string;
@@ -145,7 +150,7 @@ export default function ActivityLogsPage() {
                           : 'info'
                       }`}
                     >
-                      {l.action}
+                      {formatDisplayLabel(l.action)}
                     </span>
                   </td>
                   <td>
@@ -172,9 +177,10 @@ export default function ActivityLogsPage() {
                   <td>
                     {l.targetUser ? (
                       <div>
-                        <div>{l.targetUser.university}</div>
+                        <div>{formatUniversityName(l.targetUser.university)}</div>
                         <div className="adm-sub">
-                          {l.targetUser.accountType} · {l.targetUser.role}
+                          {formatDisplayLabel(l.targetUser.accountType)} ·{' '}
+                          {formatDisplayLabel(l.targetUser.role)}
                           {l.targetUser.faculty ? ` · ${l.targetUser.faculty}` : ''}
                         </div>
                         <div style={{ marginTop: 4, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -187,9 +193,11 @@ export default function ActivityLogsPage() {
                                 : 'warn'
                             }`}
                           >
-                            {l.targetUser.status}
+                            {formatDisplayLabel(l.targetUser.status)}
                           </span>
-                          <span className="adm-badge info">{l.targetUser.verificationStatus}</span>
+                          <span className="adm-badge info">
+                            {formatDisplayLabel(l.targetUser.verificationStatus)}
+                          </span>
                         </div>
                       </div>
                     ) : (
@@ -201,7 +209,9 @@ export default function ActivityLogsPage() {
                       <div>
                         <strong>{l.actorUser.fullName}</strong>
                         <div className="adm-sub">{l.actorUser.email}</div>
-                        <div className="adm-sub">Role: {l.actorUser.systemRole}</div>
+                        <div className="adm-sub">
+                          Role: {formatDisplayLabel(l.actorUser.systemRole)}
+                        </div>
                       </div>
                     ) : l.actorUid ? (
                       <code>{l.actorUid}</code>
@@ -210,7 +220,7 @@ export default function ActivityLogsPage() {
                     )}
                   </td>
                   <td>{l.reason || '-'}</td>
-                  <td>{new Date(l.createdAt).toLocaleString()}</td>
+                  <td>{formatDateTime(l.createdAt)}</td>
                 </tr>
               ))}
             </tbody>

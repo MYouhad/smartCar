@@ -25,7 +25,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
         DateTime.now().difference(_lastResendAt!) <
             const Duration(seconds: 60)) {
       setState(
-        () => _message = 'Veuillez patienter avant de demander un nouveau lien.',
+        () => _message = 'Please wait before requesting another link.',
       );
       return;
     }
@@ -36,14 +36,16 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
       _lastResendAt = DateTime.now();
       setState(
         () => _message =
-            'Lien de vérification renvoyé sur votre adresse e-mail.',
+            'Verification link sent to your email address.',
       );
     } on FirebaseAuthException catch (error) {
-      String message = error.message ?? 'Unable to resend verification link.';
-      if (error.code == 'too-many-requests') {
-        message =
-            'Too many requests. Please wait a few minutes before resending.';
-      }
+      final message = switch (error.code) {
+        'too-many-requests' =>
+          'Too many requests. Please wait a few minutes before trying again.',
+        'invalid-email' => 'Enter a valid email address.',
+        'user-not-found' => 'No account was found for this email address.',
+        _ => 'Could not resend the verification link. Please try again.',
+      };
       setState(() => _message = message);
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -65,7 +67,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                 'API_BASE_URL',
                 defaultValue: kIsWeb
                     ? 'http://127.0.0.1:3000/api/v1'
-                    : 'http://10.0.2.2:3000/api/v1',
+                    : 'http://192.168.11.100:3000/api/v1',
               ),
               headers: {'Authorization': 'Bearer $idToken'},
             ),
@@ -90,7 +92,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
       } else {
         setState(
           () => _message =
-              'Votre adresse e-mail n’est pas encore vérifiée.',
+              'Your email address has not been verified yet.',
         );
       }
     } finally {
@@ -131,13 +133,13 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Vérifiez votre adresse e-mail',
+                      'Verify your email address',
                       textAlign: TextAlign.center,
                       style: AppTypography.headlineLg,
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Nous avons envoyé un lien de vérification à $email.',
+                      'We sent a verification link to $email.',
                       textAlign: TextAlign.center,
                       style: AppTypography.bodyMd,
                     ),
@@ -156,7 +158,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                       height: 52,
                       child: ElevatedButton(
                         onPressed: _isLoading ? null : _checkVerification,
-                        child: const Text('J’ai vérifié mon adresse'),
+                        child: const Text('I’ve verified my email'),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -166,7 +168,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                         minimumSize: const Size.fromHeight(48),
                         shape: const StadiumBorder(),
                       ),
-                      child: const Text('Renvoyer le lien'),
+                      child: const Text('Resend link'),
                     ),
                     TextButton(
                       onPressed: () async {
@@ -175,7 +177,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                           Navigator.of(context).pop();
                         }
                       },
-                      child: const Text('Changer d’e-mail / Retour'),
+                      child: const Text('Change email / Back'),
                     ),
                   ],
                 ),

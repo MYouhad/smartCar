@@ -1,4 +1,4 @@
-import '../entities/message.dart';
+import '../entities/message_page.dart';
 import '../repositories/messaging_repository.dart';
 
 class GetMessages {
@@ -6,6 +6,10 @@ class GetMessages {
 
   final MessagingRepository _repository;
 
-  Future<List<Message>> call(String conversationId) =>
-      _repository.getMessages(conversationId);
+  Future<MessagePage> call(String conversationId,
+          {required String otherParticipantId,
+          String? cursor,
+          int limit = 30}) =>
+      _repository.getMessages(conversationId,
+          otherParticipantId: otherParticipantId, cursor: cursor, limit: limit);
 }

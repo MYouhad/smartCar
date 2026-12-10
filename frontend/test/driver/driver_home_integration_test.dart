@@ -9,6 +9,7 @@ import 'package:smartcar/features/authentication/presentation/providers/auth_pro
 import 'package:smartcar/core/network/dio_client.dart';
 import 'package:smartcar/features/trips/data/repositories/trip_repository_impl.dart';
 import 'package:smartcar/features/trips/presentation/providers/trip_provider.dart';
+import 'package:smartcar/features/driver/data/driver_reservation_repository.dart';
 import 'package:smartcar/features/driver/presentation/pages/driver_home_page.dart';
 import 'package:smartcar/features/driver/presentation/pages/driver_reservation_requests_page.dart';
 import 'package:smartcar/features/home/presentation/pages/home_page.dart';
@@ -103,6 +104,14 @@ void main() {
       'verificationStatus': 'APPROVED',
     };
     dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      if (options.path == '/reservations/driver/requests') {
+        handler.reject(DioException.badResponse(
+          statusCode: 404,
+          requestOptions: options,
+          response: Response(requestOptions: options, statusCode: 404),
+        ));
+        return;
+      }
       if (options.path == '/vehicles' && vehicleRequestFails) {
         handler.reject(DioException(requestOptions: options));
         return;
@@ -141,6 +150,9 @@ void main() {
             (source, {required maxDimension}) async => base64Decode(
                 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFFcAAAAASUVORK5CYII=')),
         driverApiDioProvider.overrideWithValue(dio),
+        apiDriverReservationRepositoryProvider.overrideWithValue(
+          ApiDriverReservationRepository.withToken(dio, () async => 'test-token'),
+        ),
         tripRepositoryProvider.overrideWithValue(
           ApiTripRepository(dio, () async => 'test-token'),
         ),
@@ -171,52 +183,52 @@ void main() {
     await switchMode('Switch to Driver Mode');
     expect(find.byType(DriverHomePage), findsOneWidget);
     expect(find.textContaining('Salam,'), findsNothing);
-    expect(find.text('Gare Marrakech'), findsNothing);
+    expect(find.text('Marrakech Train Station'), findsNothing);
 
-    final vehicleCount = find.text('1 véhicule');
+    final vehicleCount = find.text('1 vehicle');
     await tester.ensureVisible(vehicleCount);
     await tester.tap(vehicleCount);
     await tester.pumpAndSettle();
     expect(find.byType(VehiclesPage), findsOneWidget);
     expect(find.text('Dacia Logan'), findsNothing);
     expect(find.text('Renault Clio'), findsOneWidget);
-    expect(find.text('Démonstration · données temporaires'), findsNothing);
+    expect(find.text('Demo · temporary data'), findsNothing);
     Navigator.of(tester.element(find.byType(VehiclesPage))).pop();
     await tester.pumpAndSettle();
 
-    final activeMetric = find.text('En cours').first;
+    final activeMetric = find.text('In progress').first;
     await tester.ensureVisible(activeMetric);
     await tester.tap(activeMetric);
     await tester.pumpAndSettle();
     expect(find.byType(ActiveTripPage), findsOneWidget);
-    await tester.tap(find.byTooltip('Retour au Dashboard'));
+    await tester.tap(find.byTooltip('Back to dashboard'));
     await tester.pumpAndSettle();
 
-    final openTrip = find.text('Voir le trajet');
+    final openTrip = find.text('View trip');
     await tester.ensureVisible(openTrip);
     await tester.tap(openTrip);
     await tester.pumpAndSettle();
-    final completeTrip = find.text('Terminer le trajet');
+    final completeTrip = find.text('Complete trip');
     await tester.ensureVisible(completeTrip);
     await tester.tap(completeTrip);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmer la fin du trajet'));
     await tester.pumpAndSettle();
     expect(find.byType(ActiveTripPage), findsNothing);
-    await tester.tap(find.byTooltip('Retour au Dashboard'));
+    await tester.tap(find.byTooltip('Back to dashboard'));
     await tester.pumpAndSettle();
 
-    final historyMetric = find.text('Terminés');
+    final historyMetric = find.text('Completed');
     await tester.ensureVisible(historyMetric);
     await tester.tap(historyMetric);
     await tester.pumpAndSettle();
     expect(tester.widget<MyTripsPage>(find.byType(MyTripsPage)).showHistory,
         isTrue);
     expect(find.text('Gare de test'), findsOneWidget);
-    await tester.tap(find.byTooltip('Retour'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Accueil'));
+    await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     final dashboardScroll = tester.widget<SingleChildScrollView>(
       find
@@ -228,13 +240,13 @@ void main() {
     );
     expect(dashboardScroll.controller!.offset, 0);
 
-    await tester.tap(find.byTooltip('Publier un trajet'));
+    await tester.tap(find.byTooltip('Publish a trip'));
     await tester.pumpAndSettle();
     expect(find.byType(PublishTripPage), findsOneWidget);
     Navigator.of(tester.element(find.byType(PublishTripPage))).pop();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Trajets'));
+    await tester.tap(find.text('Trips'));
     await tester.pumpAndSettle();
     expect(find.byType(MyTripsPage), findsOneWidget);
     Navigator.of(tester.element(find.byType(MyTripsPage))).pop();
@@ -246,7 +258,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<MyTripsPage>(find.byType(MyTripsPage)).showHistory,
         isTrue);
-    expect(find.text('Publier un trajet'), findsNothing);
+    expect(find.text('Publish a trip'), findsNothing);
     expect(find.text('Tous'), findsOneWidget);
     Navigator.of(tester.element(find.byType(MyTripsPage))).pop();
     await tester.pumpAndSettle();
@@ -254,11 +266,8 @@ void main() {
     await tester.tap(find.text('Demandes'));
     await tester.pumpAndSettle();
     expect(find.byType(DriverReservationRequestsPage), findsOneWidget);
-    expect(
-        find.text(
-            'Les demandes seront disponibles après le raccordement des réservations.'),
-        findsOneWidget);
-    expect(find.text('Tout est traité'), findsNothing);
+    expect(find.text('Demandes indisponibles'), findsOneWidget);
+    expect(find.text('You’re all caught up'), findsNothing);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
@@ -290,7 +299,7 @@ void main() {
       await tester.ensureVisible(field);
       await tester.enterText(field, value);
     }
-    await tester.enterText(find.byKey(const ValueKey('Numéro')), '12345');
+    await tester.enterText(find.byKey(const ValueKey('Number')), '12345');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     final plateLetter = find.byKey(const ValueKey('plate-letter'));
@@ -300,39 +309,39 @@ void main() {
     await tester.tap(find.text('ب').last);
     await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
-    await tester.enterText(find.byKey(const ValueKey('Code province')), '33');
+    await tester.enterText(find.byKey(const ValueKey('Region code')), '33');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continuer vers les documents'));
+    await tester.tap(find.text('Continue to documents'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Envoyer pour validation'));
+    await tester.tap(find.text('Submit for review'));
     await tester.pumpAndSettle();
-    expect(find.text('Ajoutez tous les documents obligatoires avant l’envoi.'),
+    expect(find.text('Add all required documents before submitting.'),
         findsOneWidget);
     for (final kind in VehicleDocumentKind.values
         .where((kind) => kind.requiredForSubmission)) {
       final panel = find.byKey(ValueKey(kind));
       await tester.scrollUntilVisible(panel, 120);
-      final import = find.byTooltip('Importer · ${kind.label}');
+      final import = find.byTooltip('Upload · ${kind.label}');
       await tester.ensureVisible(import);
       await tester.tap(import);
       await tester.pumpAndSettle();
-      expect(find.descendant(of: panel, matching: find.text('Document ajouté')),
+      expect(find.descendant(of: panel, matching: find.text('Document added')),
           findsOneWidget);
     }
-    await tester.tap(find.text('Envoyer pour validation'));
+    await tester.tap(find.text('Submit for review'));
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Envoi impossible. Vos images sont conservées ici. Réessayez.'),
+            'Could not upload the documents. Your images are still here; please try again.'),
         findsOneWidget);
     expect(auth.activation, isNull);
 
     submissionFails = false;
-    await tester.tap(find.text('Envoyer pour validation'));
+    await tester.tap(find.text('Submit for review'));
     await tester.pumpAndSettle();
-    expect(find.text('Documents du véhicule'), findsNothing);
-    expect(find.text('Dossier envoyé pour validation.'), findsOneWidget);
+    expect(find.text('Vehicle documents'), findsNothing);
+    expect(find.text('Vehicle submitted for review.'), findsOneWidget);
     expect(auth.activation?['vehicleId'], 'vehicle');
     expect(find.byType(DriverHomePage), findsOneWidget);
     expect(tester.takeException(), isNull);

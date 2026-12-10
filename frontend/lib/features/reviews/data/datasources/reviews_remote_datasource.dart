@@ -1,11 +1,11 @@
 import 'package:dio/dio.dart';
 
-import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/services/firebase_auth_service.dart';
 import '../../domain/entities/review.dart';
-import '../models/review_model.dart';
 
-class ReviewsRemoteDatasource {
-  ReviewsRemoteDatasource(this._dio, this._getIdToken);
+class ReviewsRemoteDataSource {
+  ReviewsRemoteDataSource(this._dio, FirebaseAuthService auth)
+      : _getIdToken = auth.getIdToken;
 
   final Dio _dio;
   final Future<String?> Function() _getIdToken;
@@ -13,65 +13,88 @@ class ReviewsRemoteDatasource {
   Future<Options> _authorization() async {
     final token = await _getIdToken();
     if (token == null || token.isEmpty) {
-      throw StateError('Please sign in again to manage reviews.');
+      throw StateError('Sign in again to use reviews.');
     }
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
 
-  Future<ReviewItem> createReview({
+  Future<Review> create({
     required String tripId,
+    required String revieweeId,
     required int rating,
     String? comment,
   }) async {
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        ApiEndpoints.reviews,
-        data: {
-          'tripId': tripId,
-          'rating': rating,
-          'comment': comment?.trim().isEmpty == true ? null : comment?.trim(),
-        },
-        options: await _authorization(),
-      );
-      return ReviewModel.fromJson(response.data!);
-    } on DioException catch (error) {
-      throw StateError(_extractErrorMessage(error));
-    }
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/reviews',
+      data: {
+        'tripId': tripId,
+        'revieweeId': revieweeId,
+        'rating': rating,
+        'comment': comment?.trim() ?? '',
+      },
+      options: await _authorization(),
+    );
+    return _decode(response.data!);
   }
 
-  Future<DriverReviewsSummary> getDriverReviews(String driverId) async {
-    try {
-      final response = await _dio.get<Map<String, dynamic>>(
-        ApiEndpoints.driverReviews(driverId),
-        options: await _authorization(),
-      );
-      return ReviewModel.driverSummaryFromJson(response.data!);
-    } on DioException catch (error) {
-      throw StateError(_extractErrorMessage(error));
-    }
+  Future<List<Review>> listByTrip(String tripId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/reviews/trip/${Uri.encodeComponent(tripId)}',
+      options: await _authorization(),
+    );
+    final values = response.data?['reviews'] as List<dynamic>? ?? const [];
+    return values
+        .map((value) => _decode(value as Map<String, dynamic>))
+        .toList();
   }
 
-  Future<List<ReviewItem>> getMyReviews() async {
-    try {
-      final response = await _dio.get<List<dynamic>>(
-        ApiEndpoints.myReviews,
-        options: await _authorization(),
-      );
-      return (response.data ?? const [])
-          .map((item) => ReviewModel.fromJson(item as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (error) {
-      throw StateError(_extractErrorMessage(error));
-    }
+  Future<List<Review>> listByUser(String userId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/reviews/user/${Uri.encodeComponent(userId)}',
+      options: await _authorization(),
+    );
+    final values = response.data?['reviews'] as List<dynamic>? ?? const [];
+    return values
+        .map((value) => _decode(value as Map<String, dynamic>))
+        .toList();
   }
 
-  static String _extractErrorMessage(DioException error) {
-    final data = error.response?.data;
-    if (data is Map<String, dynamic>) {
-      final err = data['error'];
-      if (err is String && err.isNotEmpty) return err;
-      if (err is List && err.isNotEmpty) return err.first.toString();
-    }
-    return error.message ?? 'Unexpected network error.';
+  Future<ReviewSummary> summaryForUser(String userId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/reviews/user/${Uri.encodeComponent(userId)}/summary',
+      options: await _authorization(),
+    );
+    return _summary(response.data!);
+  }
+
+  Future<ReviewSummary> meSummary() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/reviews/me/summary',
+      options: await _authorization(),
+    );
+    return _summary(response.data!);
+  }
+
+  ReviewSummary _summary(Map<String, dynamic> value) {
+    return ReviewSummary(
+      averageRating: (value['averageRating'] as num? ?? 0).toDouble(),
+      reviewCount: (value['reviewCount'] as num? ?? 0).toInt(),
+    );
+  }
+
+  Review _decode(Map<String, dynamic> value) {
+    final reviewer = value['reviewer'] as Map<String, dynamic>?;
+    final reviewee = value['reviewee'] as Map<String, dynamic>?;
+    return Review(
+      id: value['id'] as String,
+      tripId: value['tripId'] as String,
+      reviewerId: value['reviewerId'] as String,
+      revieweeId: value['revieweeId'] as String,
+      rating: (value['rating'] as num).toInt(),
+      comment: value['comment'] as String?,
+      createdAt: DateTime.tryParse(value['createdAt']?.toString() ?? ''),
+      reviewerName: reviewer?['fullName'] as String?,
+      revieweeName: reviewee?['fullName'] as String?,
+    );
   }
 }

@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { api } from '../../../services/api';
+import {
+  formatDisplayLabel,
+  formatNumber,
+  formatUniversityName,
+} from '../../../utils/display';
 import ActivityChart, {
   type ActivityMetric,
   type ActivityPoint,
@@ -84,7 +89,7 @@ function formatDate(value: string | null) {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
   }).format(date);
 }
@@ -92,14 +97,14 @@ function formatDate(value: string | null) {
 function formatTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
 }
 
 function readableAction(action: string) {
-  return action.replace(/_/g, ' ').toLowerCase();
+  return formatDisplayLabel(action);
 }
 
 export default function OverviewPage() {
@@ -266,7 +271,7 @@ export default function OverviewPage() {
         <div className="ops-heading-tools">
           <span className="ops-updated">
             {lastUpdated
-              ? `Updated ${new Intl.DateTimeFormat(undefined, {
+              ? `Updated ${new Intl.DateTimeFormat('en-US', {
                   timeStyle: 'short',
                 }).format(lastUpdated)}`
               : 'Awaiting data'}
@@ -299,7 +304,7 @@ export default function OverviewPage() {
           <Link className="ops-metric" to={metric.to} key={metric.label}>
             <span className="ops-metric-label">{metric.label}</span>
             <strong className="ops-metric-value">
-              {metric.value === undefined ? '—' : metric.value.toLocaleString()}
+              {metric.value === undefined ? '—' : formatNumber(metric.value)}
             </strong>
             <span className="ops-metric-note">{metric.note}</span>
           </Link>
@@ -344,8 +349,8 @@ export default function OverviewPage() {
                       <span>{request.universityEmail || request.email}</span>
                     </span>
                     <span className="ops-review-campus">
-                      <strong>{request.university}</strong>
-                      <span>{request.faculty || request.accountType}</span>
+                      <strong>{formatUniversityName(request.university)}</strong>
+                      <span>{request.faculty || formatDisplayLabel(request.accountType)}</span>
                     </span>
                     <time className="ops-review-date" dateTime={request.submittedAt ?? undefined}>
                       {formatDate(request.submittedAt)}
@@ -365,7 +370,7 @@ export default function OverviewPage() {
 
             {pendingRequests && pendingRequests.length > 4 && (
               <Link to="/verification" className="ops-list-footer">
-                View all {pendingRequests.length.toLocaleString()} pending reviews
+                View all {formatNumber(pendingRequests.length)} pending reviews
               </Link>
             )}
           </section>
@@ -402,7 +407,7 @@ export default function OverviewPage() {
               </div>
             ) : summary ? (
               <div className="ops-fleet-count">
-                <strong>{summary.vehicles.pending.toLocaleString()}</strong>
+                <strong>{formatNumber(summary.vehicles.pending)}</strong>
                 <span>vehicles awaiting review</span>
               </div>
             ) : (
@@ -426,15 +431,15 @@ export default function OverviewPage() {
               <dl className="ops-trip-stats">
                 <div>
                   <dt>Published</dt>
-                  <dd>{summary.trips.published.toLocaleString()}</dd>
+                  <dd>{formatNumber(summary.trips.published)}</dd>
                 </div>
                 <div>
                   <dt>In progress</dt>
-                  <dd>{summary.trips.inProgress.toLocaleString()}</dd>
+                  <dd>{formatNumber(summary.trips.inProgress)}</dd>
                 </div>
                 <div>
                   <dt>Completed</dt>
-                  <dd>{summary.trips.completed.toLocaleString()}</dd>
+                  <dd>{formatNumber(summary.trips.completed)}</dd>
                 </div>
               </dl>
             ) : (

@@ -45,13 +45,13 @@ void main() {
     ]);
     await open(tester, repository);
     await tester.pumpAndSettle();
-    expect(find.text('En attente'), findsOneWidget);
-    expect(find.text('Approuvé'), findsOneWidget);
+    expect(find.text('Pending review'), findsOneWidget);
+    expect(find.text('Approved'), findsOneWidget);
     expect(find.text('Carte grise illisible'), findsNothing);
-    await tester.scrollUntilVisible(find.text('Refusé'), 150);
-    await tap(tester, find.text('Refusé'));
-    expect(find.text('Validation du véhicule'), findsOneWidget);
-    expect(find.text('Refusé'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Declined'), 150);
+    await tap(tester, find.text('Declined'));
+    expect(find.text('Vehicle verification'), findsOneWidget);
+    expect(find.text('Declined'), findsOneWidget);
     expect(find.text('Carte grise illisible'), findsOneWidget);
   });
 
@@ -64,11 +64,11 @@ void main() {
     final repository = DemoVehicleRepository(initialVehicles: []);
     await open(tester, repository);
     await tester.pumpAndSettle();
-    expect(find.text('Aucun véhicule'), findsOneWidget);
-    await tap(tester, find.text('Ajouter un véhicule'));
-    final submit = find.text('Ajouter le véhicule');
+    expect(find.text('No vehicles yet'), findsOneWidget);
+    await tap(tester, find.text('Add a vehicle'));
+    final submit = find.text('Add vehicle');
     await tap(tester, submit);
-    expect(find.text('Complétez le numéro, la lettre et le code province.'),
+    expect(find.text('Enter the registration number, letter, and region code.'),
         findsOneWidget);
     expect(await repository.list(), isEmpty);
 
@@ -78,31 +78,31 @@ void main() {
       await tester.enterText(field, value);
       await tester.pumpAndSettle();
     }
-    await tester.enterText(find.byKey(const ValueKey('Numéro')), '12345');
+    await tester.enterText(find.byKey(const ValueKey('Number')), '12345');
     await tap(tester, find.byKey(const ValueKey('plate-letter')));
     await tap(tester, find.text('ب').last);
-    await tester.enterText(find.byKey(const ValueKey('Code province')), '33');
+    await tester.enterText(find.byKey(const ValueKey('Region code')), '33');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await tap(tester, submit);
-    expect(find.text('Véhicule enregistré'), findsOneWidget);
+    expect(find.text('Vehicle saved'), findsOneWidget);
     expect((await repository.list()).single.details.registrationNumber,
         '12345 | ب | 33');
     expect((await repository.list()).single.details.year, 2021);
-    await tap(tester, find.text('Terminer'));
+    await tap(tester, find.text('Done'));
     await tap(tester, find.text('Renault Clio'));
     expect(find.text('4 places'), findsOneWidget);
-    expect(find.text('Capacité passagers'), findsOneWidget);
+    expect(find.text('Passenger capacity'), findsOneWidget);
     expect(find.text('Bleue'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tap(tester, find.text('Modifier'));
+    await tap(tester, find.text('Edit'));
     await tester.enterText(find.byType(TextFormField).at(1), 'Captur');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await tap(tester, find.byType(DropdownButton<int>));
     await tap(tester, find.text('5 places').last);
-    await tap(tester, find.text('Enregistrer'));
-    await tap(tester, find.text('Terminer'));
+    await tap(tester, find.text('Save'));
+    await tap(tester, find.text('Done'));
     expect((await repository.list()).single.details.passengerCapacity, 5);
     expect(find.text('Renault Captur'), findsOneWidget);
     await tester.pageBack();
@@ -140,22 +140,22 @@ void main() {
     await tester.pumpAndSettle();
 
     await tap(tester, find.text('Dacia Logan'));
-    await tap(tester, find.text('Modifier'));
-    final scanner = find.text('Scanner');
-    final gallery = find.text('Remplacer depuis la galerie');
+    await tap(tester, find.text('Edit'));
+    final scanner = find.text('Scan');
+    final gallery = find.text('Replace from gallery');
     expect(tester.getTopLeft(scanner).dy,
-        lessThan(tester.getTopLeft(find.text('Marque *')).dy));
+        lessThan(tester.getTopLeft(find.text('Make *')).dy));
     await tester.tap(scanner);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Préparation de l’image…'), findsOneWidget);
+    expect(find.text('Preparing image…'), findsOneWidget);
     scan.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Rescanner'), findsOneWidget);
+    expect(find.text('Scan again'), findsOneWidget);
     await tap(tester, gallery);
-    await tap(tester, find.text('Prendre une photo'));
-    await tap(tester, find.text('Enregistrer'));
-    await tap(tester, find.text('Terminer'));
+    await tap(tester, find.text('Take a photo'));
+    await tap(tester, find.text('Save'));
+    await tap(tester, find.text('Done'));
 
     expect(
         sources, [ImageSource.camera, ImageSource.gallery, ImageSource.camera]);
@@ -166,31 +166,31 @@ void main() {
     expect(saved.year, isNull);
     expect(saved.photo, same(car));
     expect(saved.registrationPhoto, same(replacement));
-    final enlarged = find.bySemanticsLabel('Agrandir : Carte grise');
+    final enlarged = find.bySemanticsLabel('Agrandir : Vehicle registration');
     await tap(tester, enlarged);
     expect(find.byType(InteractiveViewer), findsOneWidget);
-    await tap(tester, find.byTooltip('Fermer l’aperçu'));
+    await tap(tester, find.byTooltip('Close preview'));
 
-    await tap(tester, find.text('Modifier'));
-    await tap(tester, find.byTooltip('Retirer : Carte grise'));
-    await tap(tester, find.text('Enregistrer'));
-    await tap(tester, find.text('Terminer'));
+    await tap(tester, find.text('Edit'));
+    await tap(tester, find.byTooltip('Remove vehicle registration'));
+    await tap(tester, find.text('Save'));
+    await tap(tester, find.text('Done'));
     expect((await repository.list()).single.details.registrationPhoto, isNull);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Photo du véhicule'), findsOneWidget);
+    expect(find.bySemanticsLabel('Vehicle photo'), findsOneWidget);
   });
 
   testWidgets('deletes only after confirmation', (tester) async {
     await open(tester, DemoVehicleRepository());
     await tester.pumpAndSettle();
     await tap(tester, find.text('Dacia Logan'));
-    await tap(tester, find.text('Supprimer'));
-    await tap(tester, find.text('Annuler'));
+    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Cancel'));
     expect(find.text('Dacia Logan'), findsOneWidget);
-    await tap(tester, find.text('Supprimer'));
-    await tap(tester, find.text('Confirmer la suppression'));
-    expect(find.text('Aucun véhicule'), findsOneWidget);
+    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Confirm deletion'));
+    expect(find.text('No vehicles yet'), findsOneWidget);
   });
 
   testWidgets('shows loading, then error, and can retry', (tester) async {
@@ -199,8 +199,8 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     repository.firstRequest.completeError(StateError('Demo failure'));
     await tester.pumpAndSettle();
-    expect(find.text('Impossible de charger vos véhicules'), findsOneWidget);
-    await tap(tester, find.text('Réessayer'));
+    expect(find.text('Could not load your vehicles'), findsOneWidget);
+    await tap(tester, find.text('Try again'));
     expect(find.text('Dacia Logan'), findsOneWidget);
   });
 }

@@ -7,7 +7,18 @@ function tripResponse(trip) {
   return {
     id: trip.id,
     status: trip.status,
-    details: { origin, destination, departureAt, vehicleId, seats, contributionDh: contributionDh ?? null },
+    confirmedPassengerNames: trip.confirmedPassengerNames,
+    details: {
+      origin,
+      destination,
+      departureAt,
+      vehicleId,
+      seats,
+      availableSeats: trip.details.availableSeats,
+      contributionDh: contributionDh ?? null,
+      paymentMethod: 'CASH',
+      paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+    },
   };
 }
 
@@ -20,6 +31,16 @@ async function get(req, res) {
   const trip = await tripsRepository.find(req.user.uid, req.params.id);
   if (!trip) return res.status(404).json({ error: 'Trip not found' });
   return res.json(tripResponse(trip));
+}
+
+async function search(req, res) {
+  return res.json(await tripsRepository.search(req.query));
+}
+
+async function searchDetails(req, res) {
+  const trip = await tripsRepository.findPassengerTrip(req.params.id);
+  if (!trip) return res.status(404).json({ error: 'Trip not found' });
+  return res.json(trip);
 }
 
 async function create(req, res) {
@@ -47,4 +68,4 @@ async function complete(req, res) {
   return res.status(200).json(tripResponse(trip));
 }
 
-module.exports = { list, get, create, update, cancel, start, complete };
+module.exports = { list, get, search, searchDetails, create, update, cancel, start, complete };

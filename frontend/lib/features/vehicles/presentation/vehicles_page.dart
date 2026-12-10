@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../authentication/presentation/providers/auth_provider.dart';
+import '../../../core/presentation/api_error_message.dart';
 import '../data/demo_vehicle_repository.dart';
 import '../domain/vehicle.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../shared/widgets/smartcar_logo.dart';
 import 'vehicle_form_page.dart';
 import 'vehicle_images.dart';
 import 'vehicle_provider.dart';
@@ -40,7 +40,7 @@ class VehiclesPage extends ConsumerWidget {
                       const Padding(
                         padding: EdgeInsets.fromLTRB(
                             driverPageMargin, 0, driverPageMargin, 12),
-                        child: Text('Démonstration · données temporaires'),
+                        child: Text('Demo · temporary data'),
                       ),
                     Expanded(
                       child: AnimatedSwitcher(
@@ -51,25 +51,25 @@ class VehiclesPage extends ConsumerWidget {
                           loading: () => const Center(
                             key: ValueKey('loading'),
                             child: CircularProgressIndicator(
-                              semanticsLabel: 'Chargement des véhicules',
+                              semanticsLabel: 'Loading vehicles',
                             ),
                           ),
                           error: (error, stackTrace) => _ListMessage(
                             key: const ValueKey('error'),
                             icon: Icons.cloud_off_outlined,
-                            title: 'Impossible de charger vos véhicules',
+                            title: 'Could not load your vehicles',
                             action: TextButton(
                               onPressed: () => ref.invalidate(vehiclesProvider),
-                              child: const Text('Réessayer'),
+                              child: const Text('Try again'),
                             ),
                           ),
                           data: (items) => items.isEmpty
                               ? const _ListMessage(
                                   key: ValueKey('empty'),
                                   icon: Icons.directions_car_outlined,
-                                  title: 'Aucun véhicule',
+                                  title: 'No vehicles yet',
                                   description:
-                                      'Ajoutez un véhicule pour préparer votre prochain trajet.',
+                                      'Add a vehicle to get ready for your next trip.',
                                 )
                               : ListView.separated(
                                   key: const ValueKey('vehicles'),
@@ -121,7 +121,7 @@ class VehiclesPage extends ConsumerWidget {
                                     accountId);
                           },
                           icon: const Icon(Icons.add_rounded),
-                          label: const Text('Ajouter un véhicule'),
+                          label: const Text('Add a vehicle'),
                         ),
                       ),
                   ],
@@ -182,7 +182,7 @@ class _VehicleCard extends StatelessWidget {
                               heightFactor: 1,
                               child: VehicleImagePreview(
                                 bytes: details.photo!,
-                                label: 'Photo du véhicule',
+                                label: 'Vehicle photo',
                                 fit: BoxFit.cover,
                               ),
                             ),
@@ -219,15 +219,15 @@ class _VehicleCard extends StatelessWidget {
               ),
               if (onAction case final handleAction?)
                 PopupMenuButton<_VehicleAction>(
-                  tooltip: 'Actions du véhicule',
+                  tooltip: 'Vehicle actions',
                   icon: const Icon(Icons.more_horiz_rounded),
                   onSelected: handleAction,
                   itemBuilder: (_) => const [
                     PopupMenuItem(
-                        value: _VehicleAction.edit, child: Text('Modifier')),
+                        value: _VehicleAction.edit, child: Text('Edit')),
                     PopupMenuItem(
                         value: _VehicleAction.delete,
-                        child: Text('Supprimer',
+                        child: Text('Delete',
                             style: TextStyle(color: driverError))),
                   ],
                 ),
@@ -249,18 +249,18 @@ class _VehicleVerificationBadge extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final (label, background, foreground) = switch (status) {
       VehicleVerificationStatus.pending => (
-          'En attente',
+          'Pending review',
           colors.secondaryContainer,
           colors.onSecondaryContainer
         ),
       VehicleVerificationStatus.approved => (
-          'Approuvé',
+          'Approved',
           Color.alphaBlend(
               AppColors.success.withValues(alpha: .18), Colors.white),
           driverText
         ),
       VehicleVerificationStatus.rejected => (
-          'Refusé',
+          'Declined',
           colors.errorContainer,
           colors.onErrorContainer
         ),
@@ -395,7 +395,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Impossible de charger ce document.')),
+          const SnackBar(content: Text('Could not load this document.')),
         );
       }
     } finally {
@@ -412,16 +412,16 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Supprimer ce véhicule ?'),
-        content: Text('${_vehicle.name} sera retiré de la liste.'),
+        title: const Text('Delete this vehicle?'),
+        content: Text('${_vehicle.name} will be removed from your list.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annuler'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmer la suppression'),
+            child: const Text('Confirm deletion'),
           ),
         ],
       ),
@@ -435,7 +435,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
       if (!mounted) return;
       setState(() => _deleting = false);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Suppression impossible. Veuillez réessayer.'),
+        content: Text('Could not delete the vehicle. Please try again.'),
       ));
     }
   }
@@ -449,7 +449,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
       child: Scaffold(
         appBar: AppBar(
           centerTitle: true,
-          title: const Text('Détail du véhicule'),
+          title: const Text('Vehicle details'),
         ),
         body: SafeArea(
           child: Center(
@@ -457,11 +457,11 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
               constraints: const BoxConstraints(maxWidth: 480),
               child: _loading
                   ? const CircularProgressIndicator(
-                      semanticsLabel: 'Chargement du véhicule')
+                      semanticsLabel: 'Loading vehicle')
                   : _loadFailed
                       ? _ListMessage(
                           icon: Icons.cloud_off_outlined,
-                          title: 'Impossible de charger ce véhicule',
+                          title: 'Could not load this vehicle',
                           action: TextButton(
                             onPressed: () {
                               setState(() {
@@ -470,7 +470,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                               });
                               _loadDetails();
                             },
-                            child: const Text('Réessayer'),
+                            child: const Text('Try again'),
                           ),
                         )
                       : ListView(
@@ -482,7 +482,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                                 height: 156,
                                 child: VehicleImagePreview(
                                   bytes: photo,
-                                  label: 'Photo du véhicule',
+                                  label: 'Vehicle photo',
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -496,7 +496,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Validation du véhicule',
+                                    Text('Vehicle verification',
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleMedium),
@@ -510,11 +510,17 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                                                 .isNotEmpty ==
                                             true) ...[
                                       const SizedBox(height: 8),
-                                      Text('Motif du refus',
+                                      Text('Reason for decline',
                                           style: Theme.of(context)
                                               .textTheme
                                               .labelLarge),
-                                      Text(_vehicle.rejectionReason!),
+                                      Text(
+                                        apiDisplayText(
+                                          _vehicle.rejectionReason,
+                                          fallback:
+                                              'The vehicle was not approved. Review the details and update your submission.',
+                                        ),
+                                      ),
                                     ],
                                   ],
                                 ),
@@ -527,12 +533,12 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                                 builder: (context, constraints) {
                                   final color = _VehicleCharacteristic(
                                     icon: Icons.palette_outlined,
-                                    label: 'Couleur',
+                                    label: 'Color',
                                     value: details.color,
                                   );
                                   final capacity = _VehicleCharacteristic(
                                     icon: Icons.event_seat_outlined,
-                                    label: 'Capacité passagers',
+                                    label: 'Passenger capacity',
                                     value: seats == 1
                                         ? '1 place'
                                         : '$seats places',
@@ -585,7 +591,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                               Padding(
                                 padding:
                                     const EdgeInsets.only(left: 16, bottom: 8),
-                                child: Text('Carte grise',
+                                child: Text('Vehicle registration',
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleMedium),
@@ -594,7 +600,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                                 height: 148,
                                 child: VehicleImagePreview(
                                   bytes: registration,
-                                  label: 'Carte grise',
+                                  label: 'Vehicle registration',
                                   expandable: true,
                                 ),
                               ),
@@ -603,7 +609,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                             FilledButton.icon(
                               onPressed: _deleting ? null : _edit,
                               icon: const Icon(Icons.edit_outlined),
-                              label: const Text('Modifier'),
+                              label: const Text('Edit'),
                             ),
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
@@ -612,7 +618,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                               onPressed: _deleting ? null : _confirmDelete,
                               icon: const Icon(Icons.delete_outline),
                               label: Text(
-                                  _deleting ? 'Suppression…' : 'Supprimer'),
+                                  _deleting ? 'Deleting…' : 'Delete'),
                             ),
                           ],
                         ),

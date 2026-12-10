@@ -12,12 +12,12 @@ typedef VehicleInput = ({
 });
 
 enum VehicleDocumentKind {
-  registrationFront('Carte grise recto'),
-  registrationBack('Carte grise verso'),
-  licenseFront('Permis de conduire recto'),
-  licenseBack('Permis de conduire verso'),
-  insurance('Attestation d’assurance'),
-  technicalInspection('Contrôle technique');
+  registrationFront('Vehicle registration (front)'),
+  registrationBack('Vehicle registration (back)'),
+  licenseFront('Driver’s license (front)'),
+  licenseBack('Driver’s license (back)'),
+  insurance('Insurance certificate'),
+  technicalInspection('Technical inspection');
 
   const VehicleDocumentKind(this.label);
   final String label;

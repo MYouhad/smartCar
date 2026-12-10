@@ -10,5 +10,8 @@ router.use('/vehicles', require('./vehicles/vehicles.routes'));
 router.use('/trips', require('./trips/trips.routes'));
 router.use('/reservations', require('./reservations/reservations.routes'));
 router.use('/reviews', require('./reviews/reviews.routes'));
+router.use('/messaging', require('../modules/messaging/messaging.routes'));
+router.use('/notifications', require('../modules/notifications/notifications.routes'));
+router.use('/live-trips/active-bookings', require('../modules/live-trip-location/passenger-active-trips.routes'));
 
 module.exports = router;

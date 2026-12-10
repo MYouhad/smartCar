@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../../services/api';
+import {
+  formatDateTime,
+  formatDisplayLabel,
+  formatNumber,
+  formatUniversityName,
+} from '../../../utils/display';
 import './verification.css';
 
 type VerificationStatus = 'not_submitted' | 'pending' | 'approved' | 'declined';
@@ -207,7 +213,7 @@ export default function VerificationPage() {
             onClick={() => setStatus('pending')}
           >
             <span>Pending Review</span>
-            <span className="kc-count">{counts.pending}</span>
+            <span className="kc-count">{formatNumber(counts.pending)}</span>
           </button>
           <button
             type="button"
@@ -215,7 +221,7 @@ export default function VerificationPage() {
             onClick={() => setStatus('approved')}
           >
             <span>Approved</span>
-            <span className="kc-count">{counts.approved}</span>
+            <span className="kc-count">{formatNumber(counts.approved)}</span>
           </button>
           <button
             type="button"
@@ -223,7 +229,7 @@ export default function VerificationPage() {
             onClick={() => setStatus('declined')}
           >
             <span>Declined</span>
-            <span className="kc-count danger">{counts.declined}</span>
+            <span className="kc-count danger">{formatNumber(counts.declined)}</span>
           </button>
           <button
             type="button"
@@ -231,7 +237,7 @@ export default function VerificationPage() {
             onClick={() => setStatus('all')}
           >
             <span>All Records</span>
-            <span className="kc-count">{counts.total}</span>
+            <span className="kc-count">{formatNumber(counts.total)}</span>
           </button>
         </div>
 
@@ -256,7 +262,7 @@ export default function VerificationPage() {
         <section className="kc-left-pane">
           <div className="kc-pane-title">
             <span>Incoming Submissions</span>
-            <span className="kc-pane-count">{filteredRequests.length} items</span>
+            <span className="kc-pane-count">{formatNumber(filteredRequests.length)} items</span>
           </div>
           <div className="kc-ticket-list">
             {filteredRequests.map((req) => {
@@ -272,11 +278,11 @@ export default function VerificationPage() {
                       <div className="kc-avatar">{getInitials(req.fullName)}</div>
                       <div className="kc-ticket-identity">
                         <strong>{req.fullName}</strong>
-                        <small>{req.faculty || req.university}</small>
+                        <small>{req.faculty || formatUniversityName(req.university)}</small>
                       </div>
                     </div>
                     <span className={`kc-badge status-${req.status}`}>
-                      {isSelected && req.status === 'pending' ? 'Reviewing Now' : req.status}
+                      {isSelected && req.status === 'pending' ? 'Reviewing now' : formatDisplayLabel(req.status)}
                     </span>
                   </div>
                   <div className="kc-ticket-meta">
@@ -313,11 +319,12 @@ export default function VerificationPage() {
                       <div className="kc-name-row">
                         <h2>{selected.fullName}</h2>
                         <span className={`kc-badge status-${selected.status}`}>
-                          {selected.status}
+                          {formatDisplayLabel(selected.status)}
                         </span>
                       </div>
                       <p className="kc-dossier-sub">
-                        {selected.faculty || 'Université Ibn Zohr'} • {selected.university}
+                        {selected.faculty || 'Ibn Zohr University'} •{' '}
+                        {formatUniversityName(selected.university)}
                       </p>
                       <div className="kc-email-chips">
                         <span>Login: {selected.email}</span>
@@ -330,7 +337,7 @@ export default function VerificationPage() {
                   <div className="kc-role-box">
                     <span className="kc-role-label">Account Type</span>
                     <span className="kc-role-pill">
-                      {selected.accountType === 'staff' ? 'Personnel (Staff)' : 'Étudiant (Student)'}
+                      {formatDisplayLabel(selected.accountType)}
                     </span>
                   </div>
                 </div>
@@ -338,13 +345,13 @@ export default function VerificationPage() {
                 <div className="kc-inspector-bar">
                   <span className="kc-inspector-title">
                     Secure Document Inspector
-                    <span className="kc-viewer-tag">PRIVATE_STORAGE</span>
+                    <span className="kc-viewer-tag">Private storage</span>
                   </span>
                   <div className="kc-zoom-controls">
                     <button type="button" onClick={() => setZoom((z) => Math.max(60, z - 20))}>
                       −
                     </button>
-                    <span>{zoom}%</span>
+                    <span>{formatNumber(zoom)}%</span>
                     <button type="button" onClick={() => setZoom((z) => Math.min(180, z + 20))}>
                       +
                     </button>
@@ -448,9 +455,11 @@ export default function VerificationPage() {
                   <ul className="kc-audit-list">
                     {audits.map((a) => (
                       <li key={a.id}>
-                        <span className={`kc-badge status-${a.action.toLowerCase()}`}>{a.action}</span>
+                        <span className={`kc-badge status-${a.action.toLowerCase()}`}>
+                          {formatDisplayLabel(a.action)}
+                        </span>
                         <span className="kc-audit-reason">{a.reason || 'Action recorded'}</span>
-                        <small>{new Date(a.createdAt).toLocaleString()}</small>
+                        <small>{formatDateTime(a.createdAt)}</small>
                       </li>
                     ))}
                   </ul>

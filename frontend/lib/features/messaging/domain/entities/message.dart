@@ -7,6 +7,9 @@ class Message {
     required this.sender,
     required this.text,
     required this.sentAt,
+    this.senderId,
+    this.isMine = false,
+    this.readAt,
   });
 
   final String id;
@@ -14,4 +17,7 @@ class Message {
   final MessageSender sender;
   final String text;
   final DateTime sentAt;
+  final String? senderId;
+  final bool isMine;
+  final DateTime? readAt;
 }

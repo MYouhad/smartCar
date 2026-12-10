@@ -194,7 +194,7 @@ async function syncProfile(decodedToken, body = {}, options = {}) {
 
   const email = normalizeEmail(decodedToken.email);
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    const error = new Error('Adresse e-mail invalide.');
+    const error = new Error('Invalid email address.');
     error.statusCode = 400;
     throw error;
   }
@@ -205,7 +205,7 @@ async function syncProfile(decodedToken, body = {}, options = {}) {
       : (getAccountTypeFromEmail(email) || 'STUDENT');
 
   if (options.requireVerifiedEmail && decodedToken.email_verified !== true) {
-    const error = new Error('Verification de l’adresse e-mail requise.');
+    const error = new Error('Email verification is required.');
     error.statusCode = 403;
     throw error;
   }

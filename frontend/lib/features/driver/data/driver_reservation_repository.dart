@@ -1,3 +1,9 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/dio_client.dart';
+import '../../../core/services/firebase_auth_service.dart';
+
 enum DriverReservationStatus { pending, accepted, rejected }
 
 class DriverReservationRequest {
@@ -24,15 +30,87 @@ class DriverReservationRequest {
   final double? rating;
   final bool isUniversityVerified;
   final DriverReservationStatus status;
+
+  int? get totalContributionDh {
+    final rate = contributionDh;
+    return rate == null ? null : rate * seats;
+  }
 }
 
-/// Point de raccordement à l'API du Developer 3.
+/// Integration point for the reservations API.
 abstract interface class DriverReservationRepository {
   Future<List<DriverReservationRequest>> listPending();
   Future<void> decide(String requestId, DriverReservationStatus decision);
 }
 
-/// Données de démonstration conservées uniquement pendant la session.
+class ApiDriverReservationRepository implements DriverReservationRepository {
+  ApiDriverReservationRepository(this._dio, FirebaseAuthService auth)
+      : _getIdToken = auth.getIdToken;
+
+  ApiDriverReservationRepository.withToken(this._dio, this._getIdToken);
+
+  final Dio _dio;
+  final Future<String?> Function() _getIdToken;
+
+  Future<Options> _authorization() async {
+    final token = await _getIdToken();
+    if (token == null || token.isEmpty) {
+      throw StateError('Sign in again to manage reservation requests.');
+    }
+    return Options(headers: {'Authorization': 'Bearer $token'});
+  }
+
+  @override
+  Future<List<DriverReservationRequest>> listPending() async {
+    final response = await _dio.get<List<dynamic>>(
+      '/reservations/driver/requests',
+      queryParameters: {'status': 'PENDING'},
+      options: await _authorization(),
+    );
+
+    return response.data!.map((value) {
+      final map = value as Map<String, dynamic>;
+      final trip = map['trip'] as Map<String, dynamic>;
+      final passenger = map['passenger'] as Map<String, dynamic>?;
+      final contribution = trip['contributionDh'];
+      return DriverReservationRequest(
+        id: map['id'] as String,
+        passengerName: passenger?['fullName'] as String? ?? 'Passenger',
+        pickup: trip['origin'] as String,
+        departureAt: DateTime.parse(trip['departureAt'] as String),
+        seats: (map['seatsBooked'] as num).toInt(),
+        contributionDh:
+            contribution == null ? null : num.parse('$contribution').toInt(),
+        isUniversityVerified: passenger?['universityVerified'] == true,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<void> decide(
+      String requestId, DriverReservationStatus decision) async {
+    if (decision == DriverReservationStatus.pending) {
+      throw ArgumentError.value(decision, 'decision', 'A decision is required');
+    }
+    final action =
+        decision == DriverReservationStatus.accepted ? 'accept' : 'reject';
+    await _dio.patch<Map<String, dynamic>>(
+      '/reservations/${Uri.encodeComponent(requestId)}/$action',
+      data: const <String, dynamic>{},
+      options: await _authorization(),
+    );
+  }
+}
+
+final apiDriverReservationRepositoryProvider =
+    Provider<DriverReservationRepository>((ref) {
+  return ApiDriverReservationRepository(
+    ref.watch(driverApiDioProvider),
+    FirebaseAuthService(),
+  );
+});
+
+/// Demo data is kept only for the current session.
 class DemoDriverReservationRepository implements DriverReservationRepository {
   DemoDriverReservationRepository(Iterable<DriverReservationRequest> requests)
       : _requests = {for (final request in requests) request.id: request};
@@ -54,7 +132,7 @@ class DemoDriverReservationRepository implements DriverReservationRepository {
     if (request == null ||
         request.status != DriverReservationStatus.pending ||
         decision == DriverReservationStatus.pending) {
-      throw StateError('Cette demande ne peut pas être traitée.');
+      throw StateError('This request cannot be processed.');
     }
     _requests[requestId] = DriverReservationRequest(
       id: request.id,

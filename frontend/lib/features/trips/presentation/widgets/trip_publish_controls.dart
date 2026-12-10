@@ -97,7 +97,7 @@ class TripDaySegment extends StatelessWidget {
               ),
             ),
             Row(children: [
-              for (final (index, label) in ['Auj.', 'Demain'].indexed)
+              for (final (index, label) in ['Today', 'Tomorrow'].indexed)
                 Expanded(
                   child: Semantics(
                     button: true,

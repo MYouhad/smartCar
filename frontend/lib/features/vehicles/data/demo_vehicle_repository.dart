@@ -15,7 +15,7 @@ class DemoVehicleRepository implements VehicleRepository {
       details: (
         make: 'Dacia',
         model: 'Logan',
-        color: 'Grise',
+        color: 'Gray',
         year: null,
         registrationNumber: '12345 | A | 1',
         passengerCapacity: 4,
@@ -34,14 +34,14 @@ class DemoVehicleRepository implements VehicleRepository {
 
   @override
   Future<Vehicle> getById(String id) async =>
-      _vehicles[id] ?? (throw StateError('Véhicule introuvable.'));
+      _vehicles[id] ?? (throw StateError('Vehicle not found.'));
 
   @override
   Future<Vehicle> save(VehicleInput details,
       {String? id,
       Map<VehicleDocumentKind, Uint8List> documents = const {}}) async {
     if (id != null && !_vehicles.containsKey(id)) {
-      throw StateError('Véhicule introuvable.');
+      throw StateError('Vehicle not found.');
     }
     String newId;
     do {
@@ -70,7 +70,7 @@ class DemoVehicleRepository implements VehicleRepository {
 
   @override
   Future<void> delete(String id) async {
-    if (_vehicles.remove(id) == null) throw StateError('Véhicule introuvable.');
+    if (_vehicles.remove(id) == null) throw StateError('Vehicle not found.');
     _documents.remove(id);
   }
 }

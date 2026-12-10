@@ -31,6 +31,8 @@ async function run() {
     const { User } = require('../../src/services/authentication/authentication.service');
     const Vehicle = require('../../src/models/vehicle');
     const Trip = require('../../src/models/trip');
+    const Booking = require('../../src/models/booking');
+    const { tripsRepository } = require('../../src/repositories/trips/trips.repository');
     const { VerificationAudit } = require('../../src/modules/university-verification/verification.service');
     const trips = require('../../src/services/trips/trips.service');
     const { decideVehicle } = require('../../src/modules/admin/admin.service');
@@ -66,6 +68,27 @@ async function run() {
     const readStatus = async (trip) => (await Trip.findByPk(trip.id)).status;
     const approvalConflict = { statusCode: 409, message: 'Vehicle must be approved' };
 
+    const passenger = await User.create({
+      firebaseUid: 'driver-rules-passenger', fullName: 'Passenger test',
+      email: 'passenger@example.test', accountType: 'STUDENT', university: 'Test',
+    });
+    const reservedTrip = await publish(await makeVehicle());
+    const booking = await Booking.create({
+      tripId: reservedTrip.id, passengerId: passenger.id,
+      seatsBooked: 2, status: 'CONFIRMED',
+    });
+    const listed = await tripsRepository.find(owner.firebaseUid, reservedTrip.id);
+    assert.deepEqual(listed.confirmedPassengerNames, ['Passenger test']);
+    assert.equal(listed.details.availableSeats, 0);
+    assert.equal(await tripsRepository.find(passenger.firebaseUid, reservedTrip.id), undefined);
+    await assert.rejects(trips.update(owner.firebaseUid, reservedTrip.id, { seats: 1 }), {
+      statusCode: 409, message: 'Seats cannot be lower than the confirmed reservations',
+    });
+    const resized = await trips.update(owner.firebaseUid, reservedTrip.id, { seats: 3 });
+    assert.equal(resized.details.availableSeats, 1);
+    await trips.cancel(owner.firebaseUid, reservedTrip.id);
+    assert.equal((await booking.reload()).status, 'CANCELLED');
+
     const migration = require('../../migrations/20261201000001-add-vehicle-document-keys');
     const queryInterface = sequelize.getQueryInterface();
     const vehicleWithoutDocuments = await makeVehicle();
@@ -91,7 +114,7 @@ async function run() {
     } finally {
       await vehicles.remove(owner.firebaseUid, saved.id);
     }
-    console.log('OK migration des dossiers et accès privé aux documents');
+    console.log('OK document migration and private access controls');
     const approved = await makeVehicle();
     const published = await publish(approved);
     assert.equal(published.status, 'published');
@@ -102,7 +125,7 @@ async function run() {
       assert.equal(await Trip.count({ where: { vehicleId: vehicle.id } }), 0);
     }
     assert.equal((await Trip.findByPk(published.id)).vehicleId, approved.id);
-    console.log('OK publication et remplacement selon le statut du véhicule');
+    console.log('OK trip publishing and replacement follow vehicle status');
 
     const target = await makeVehicle();
     const affected = [await publish(target), await seed(target)];
@@ -114,7 +137,7 @@ async function run() {
     assert.deepEqual(await Promise.all(affected.map(readStatus)), ['cancelled', 'cancelled']);
     assert.deepEqual(await Promise.all(protectedTrips.map(readStatus)), ['in_progress', 'completed', 'cancelled']);
     assert.equal(await readStatus(unrelated), 'published');
-    console.log('OK annulation limitée aux trajets publiés du véhicule refusé');
+    console.log('OK cancellation is limited to published trips for rejected vehicles');
 
     // Hold the first operation after its SELECT FOR UPDATE. Observe the second
     // locking statement on MariaDB before releasing the first.
@@ -170,7 +193,7 @@ async function run() {
         assert.equal(second.status, 'fulfilled', second.reason?.stack);
         assert.equal(await readStatus(first.value), 'cancelled');
       }
-      console.log('OK publication / refus, première opération ' + (rejectionFirst ? 'refus' : 'publication'));
+      console.log('OK publish / reject, first operation ' + (rejectionFirst ? 'reject' : 'publish'));
     }
 
     for (const rejectionFirst of [false, true]) {
@@ -187,7 +210,7 @@ async function run() {
         assert.equal(second.status, 'fulfilled', second.reason?.stack);
       }
       assert.equal(await readStatus(trip), rejectionFirst ? 'cancelled' : 'in_progress');
-      console.log('OK démarrage / refus, première opération ' + (rejectionFirst ? 'refus' : 'démarrage'));
+      console.log('OK start / reject, first operation ' + (rejectionFirst ? 'reject' : 'start'));
     }
 
     const rollbackVehicle = await makeVehicle();
@@ -195,12 +218,12 @@ async function run() {
     const before = (await Vehicle.findByPk(rollbackVehicle.id)).get({ plain: true });
     const auditsBefore = await VerificationAudit.count();
     await server.query("CREATE TRIGGER reject_test_audit BEFORE INSERT ON verification_audits " +
-      "FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Échec audit injecté'");
-    await assert.rejects(reject(rollbackVehicle), /Échec audit injecté/);
+      "FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Injected audit failure'");
+    await assert.rejects(reject(rollbackVehicle), /Injected audit failure/);
     assert.deepEqual((await Vehicle.findByPk(rollbackVehicle.id)).get({ plain: true }), before);
     assert.equal(await readStatus(rollbackTrip), 'published');
     assert.equal(await VerificationAudit.count(), auditsBefore);
-    console.log('OK rollback du véhicule, du trajet et de son audit');
+    console.log('OK rollback of vehicle, trip, and audit');
   } finally {
     try {
       if (sequelize) await sequelize.close();

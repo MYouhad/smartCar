@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/presentation/status_labels.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 
 class EditProfilePage extends ConsumerStatefulWidget {
@@ -277,8 +278,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                           _VerificationRow(
                             icon: Icons.badge_outlined,
                             title: 'University Student ID',
-                            value:
-                                'Status: ${user?.verificationStatus ?? 'PENDING'}',
+                            value: verificationStatusLabel(
+                              user?.verificationStatus,
+                            ),
                             verified: isVerified,
                           ),
                           const SizedBox(height: 12),

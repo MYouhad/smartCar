@@ -13,7 +13,7 @@ class ApiTripRepository implements TripRepository {
   Future<Options> _authorization() async {
     final token = await _getIdToken();
     if (token == null || token.isEmpty) {
-      throw StateError('Reconnectez-vous pour accéder à vos trajets.');
+      throw StateError('Sign in again to access your trips.');
     }
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
@@ -90,16 +90,19 @@ class ApiTripRepository implements TripRepository {
     final amount = details['contributionDh'];
     final contribution = amount == null ? null : num.parse(amount.toString());
     if (contribution != null && contribution != contribution.toInt()) {
-      throw const FormatException('Contribution de trajet non entière.');
+      throw const FormatException('Trip contribution must be a whole number.');
     }
     return Trip(
       id: value['id'] as String,
+      confirmedPassengerNames:
+          (value['confirmedPassengerNames'] as List<dynamic>?)?.cast<String>(),
+      availableSeats: (details['availableSeats'] as num?)?.toInt(),
       status: switch (value['status']) {
         'published' => TripStatus.published,
         'cancelled' => TripStatus.cancelled,
         'in_progress' => TripStatus.inProgress,
         'completed' => TripStatus.completed,
-        _ => throw const FormatException('Statut de trajet inconnu.'),
+        _ => throw const FormatException('Unknown trip status.'),
       },
       details: PublishTrip(
         origin: details['origin'] as String,

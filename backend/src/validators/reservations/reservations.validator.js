@@ -1,24 +1,17 @@
 const Joi = require('joi');
 
-const create = Joi.object({
-  tripId: Joi.string().trim().required(),
-  seatsBooked: Joi.number().integer().min(1).max(20).default(1),
-}).required().unknown(false);
+const uuid = Joi.string().trim().guid({ version: ['uuidv4', 'uuidv1'] });
 
+const create = Joi.object({
+  tripId: uuid.required(),
+  seatsBooked: Joi.number().integer().min(1).max(4294967295).required(),
+}).unknown(false);
+
+const idParam = Joi.object({ id: uuid.required() }).unknown(false);
 const emptyAction = Joi.object({}).unknown(false);
 
-const listPassengerQuery = Joi.object({
-  scope: Joi.string().valid('upcoming', 'history', 'all').default('all'),
+const reject = Joi.object({
+  reason: Joi.string().trim().max(500).allow('').default(''),
 }).unknown(false);
 
-const listDriverQuery = Joi.object({
-  status: Joi.string().valid('PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED'),
-  tripId: Joi.string().trim(),
-}).unknown(false);
-
-module.exports = {
-  create,
-  emptyAction,
-  listPassengerQuery,
-  listDriverQuery,
-};
+module.exports = { create, idParam, emptyAction, reject };

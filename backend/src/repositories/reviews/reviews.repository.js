@@ -1,133 +1,141 @@
 const { Op } = require('sequelize');
 const sequelize = require('../../config/database');
 const Review = require('../../models/review');
-const Booking = require('../../models/booking');
 const Trip = require('../../models/trip');
+const Booking = require('../../models/booking');
 const { User } = require('../../services/authentication/authentication.service');
-const { findOwnerId, requireOwnerId } = require('../driver-owner');
+const { requireOwnerId } = require('../driver-owner');
+
+function reviewError(statusCode, publicMessage) {
+  return Object.assign(new Error(publicMessage), { statusCode, publicMessage });
+}
 
 function serializeReview(review) {
-  const reviewer = review.reviewer || null;
+  const reviewer = review.reviewer;
+  const reviewee = review.reviewee;
   return {
     id: review.id,
     tripId: review.tripId,
-    bookingId: review.bookingId ?? null,
     reviewerId: review.reviewerId,
-    driverId: review.driverId,
-    rating: Number(review.rating),
-    comment: review.comment ?? null,
-    reviewerName: reviewer?.fullName || 'Student',
-    createdAt: review.createdAt instanceof Date ? review.createdAt.toISOString() : review.createdAt,
+    revieweeId: review.revieweeId,
+    rating: review.rating,
+    comment: review.comment || null,
+    createdAt: review.createdAt?.toISOString?.() || null,
+    updatedAt: review.updatedAt?.toISOString?.() || null,
+    reviewer: reviewer ? {
+      id: reviewer.id,
+      fullName: reviewer.fullName,
+      universityVerified: reviewer.universityVerified === true,
+    } : null,
+    reviewee: reviewee ? {
+      id: reviewee.id,
+      fullName: reviewee.fullName,
+      universityVerified: reviewee.universityVerified === true,
+    } : null,
   };
 }
 
-function transaction(operation) {
-  return sequelize.transaction(operation);
-}
+async function create(firebaseUid, body) {
+  return sequelize.transaction(async (transaction) => {
+    const reviewerId = await requireOwnerId(firebaseUid, transaction);
+    const trip = await Trip.findByPk(body.tripId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!trip) throw reviewError(404, 'Trip not found');
+    if (trip.status !== 'completed') throw reviewError(409, 'Reviews are allowed only for completed trips');
+    if (body.revieweeId === reviewerId) throw reviewError(400, 'You cannot review yourself');
 
-async function resolveUserId(firebaseUid, transactionHandle) {
-  return requireOwnerId(firebaseUid, transactionHandle);
-}
+    let eligible = false;
 
-async function findOptionalUserId(firebaseUid) {
-  return findOwnerId(firebaseUid);
-}
+    if (trip.driverId === reviewerId) {
+      const passengerBooking = await Booking.findOne({
+        where: { tripId: trip.id, passengerId: body.revieweeId, status: { [Op.in]: ['CONFIRMED', 'COMPLETED'] } },
+        transaction,
+      });
+      eligible = Boolean(passengerBooking);
+    } else {
+      const passengerBooking = await Booking.findOne({
+        where: { tripId: trip.id, passengerId: reviewerId, status: { [Op.in]: ['CONFIRMED', 'COMPLETED'] } },
+        transaction,
+      });
+      eligible = Boolean(passengerBooking) && body.revieweeId === trip.driverId;
+    }
 
-async function findTrip(tripId, transactionHandle) {
-  return Trip.findByPk(tripId, { transaction: transactionHandle });
-}
+    if (!eligible) throw reviewError(403, 'You are not authorized to review this participant');
 
-async function findEligibleBooking(tripId, reviewerId, transactionHandle) {
-  return Booking.findOne({
-    where: {
-      tripId,
-      passengerId: reviewerId,
-      status: { [Op.in]: ['CONFIRMED', 'COMPLETED'] },
-    },
-    transaction: transactionHandle,
+    const duplicate = await Review.findOne({
+      where: { tripId: trip.id, reviewerId, revieweeId: body.revieweeId },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (duplicate) throw reviewError(409, 'You have already reviewed this participant');
+
+    const review = await Review.create({
+      tripId: trip.id,
+      reviewerId,
+      revieweeId: body.revieweeId,
+      rating: body.rating,
+      comment: body.comment || null,
+    }, { transaction });
+
+    return serializeReview(await Review.findByPk(review.id, {
+      transaction,
+      include: [
+        { model: User, as: 'reviewer', attributes: ['id', 'fullName', 'universityVerified'] },
+        { model: User, as: 'reviewee', attributes: ['id', 'fullName', 'universityVerified'] },
+      ],
+    }));
   });
-}
-
-async function findExistingReview(tripId, reviewerId, transactionHandle) {
-  return Review.findOne({
-    where: { tripId, reviewerId },
-    transaction: transactionHandle,
-  });
-}
-
-async function createReview({ tripId, bookingId, reviewerId, driverId, rating, comment }, transactionHandle) {
-  const created = await Review.create({
-    tripId,
-    bookingId: bookingId || null,
-    reviewerId,
-    driverId,
-    rating,
-    comment: comment ? String(comment).trim() : null,
-  }, { transaction: transactionHandle });
-
-  const full = await Review.findByPk(created.id, {
-    transaction: transactionHandle,
-    include: [
-      { model: User, as: 'reviewer', attributes: ['id', 'fullName'] },
-    ],
-  });
-  return serializeReview(full);
-}
-
-async function listByDriver(driverId) {
-  const reviews = await Review.findAll({
-    where: { driverId },
-    include: [
-      { model: User, as: 'reviewer', attributes: ['id', 'fullName'] },
-    ],
-    order: [['createdAt', 'DESC']],
-  });
-
-  const count = reviews.length;
-  const averageRating = count > 0
-    ? Number((reviews.reduce((sum, r) => sum + Number(r.rating), 0) / count).toFixed(2))
-    : null;
-
-  return {
-    driverId,
-    averageRating,
-    reviewCount: count,
-    reviews: reviews.map(serializeReview),
-  };
 }
 
 async function listByTrip(tripId) {
+  const trip = await Trip.findByPk(tripId, { attributes: ['id'] });
+  if (!trip) return null;
   const reviews = await Review.findAll({
     where: { tripId },
     include: [
-      { model: User, as: 'reviewer', attributes: ['id', 'fullName'] },
+      { model: User, as: 'reviewer', attributes: ['id', 'fullName', 'universityVerified'] },
+      { model: User, as: 'reviewee', attributes: ['id', 'fullName', 'universityVerified'] },
     ],
     order: [['createdAt', 'DESC']],
   });
   return reviews.map(serializeReview);
 }
 
-async function listMine(firebaseUid) {
-  const reviewerId = await findOptionalUserId(firebaseUid);
-  if (!reviewerId) return [];
+async function listByUser(userId) {
+  const user = await User.findByPk(userId, { attributes: ['id'] });
+  if (!user) return null;
   const reviews = await Review.findAll({
-    where: { reviewerId },
+    where: { revieweeId: userId },
     include: [
-      { model: User, as: 'reviewer', attributes: ['id', 'fullName'] },
+      { model: User, as: 'reviewer', attributes: ['id', 'fullName', 'universityVerified'] },
+      { model: User, as: 'reviewee', attributes: ['id', 'fullName', 'universityVerified'] },
     ],
     order: [['createdAt', 'DESC']],
   });
   return reviews.map(serializeReview);
 }
 
-module.exports = {
-  transaction,
-  resolveUserId,
-  findTrip,
-  findEligibleBooking,
-  findExistingReview,
-  createReview,
-  listByDriver,
-  listByTrip,
-  listMine,
-};
+async function summaryForUser(userId) {
+  const user = await User.findByPk(userId, { attributes: ['id', 'fullName', 'universityVerified'] });
+  if (!user) return null;
+  const reviews = await Review.findAll({ where: { revieweeId: userId }, attributes: ['rating'] });
+  const count = reviews.length;
+  const average = count
+    ? Number((reviews.reduce((total, review) => total + review.rating, 0) / count).toFixed(1))
+    : 0;
+  return {
+    user: {
+      id: user.id,
+      fullName: user.fullName,
+      universityVerified: user.universityVerified === true,
+    },
+    averageRating: average,
+    reviewCount: count,
+  };
+}
+
+async function meSummary(firebaseUid) {
+  const userId = await requireOwnerId(firebaseUid);
+  return summaryForUser(userId);
+}
+
+module.exports = { create, listByTrip, listByUser, summaryForUser, meSummary };

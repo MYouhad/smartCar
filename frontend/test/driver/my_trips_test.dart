@@ -82,32 +82,46 @@ void main() {
     expect(find.text('Rien ici'), findsOneWidget);
     expect(await repository.listMine(), isEmpty);
 
-    await tap(tester, find.text('Publier un trajet'));
-    await tester.enterText(find.byKey(const ValueKey('Départ')), 'Gare');
+    await tap(tester, find.text('Publish a trip'));
+    await tester.enterText(find.byKey(const ValueKey('Departure')), 'Gare');
     await tester.enterText(find.byKey(const ValueKey('Destination')), 'Campus');
-    await tap(tester, find.text('Publier le trajet'));
-    await tap(tester, find.text('Terminer'));
+    await tap(tester, find.text('Publish trip'));
+    await tap(tester, find.text('Done'));
 
-    expect(find.text('Mes trajets'), findsOneWidget);
-    expect(find.text('1 à venir'), findsOneWidget);
+    expect(find.text('My trips'), findsOneWidget);
+    expect(find.text('1 upcoming'), findsOneWidget);
     expect(find.text('Gare'), findsOneWidget);
     expect(find.text('Campus'), findsOneWidget);
     expect(find.text('Dacia Logan'), findsOneWidget);
-    expect(find.text('3 places proposées'), findsOneWidget);
+    expect(find.text('3 seats offered'), findsOneWidget);
     expect(find.text('15 DH'), findsOneWidget);
 
     await tap(tester, find.text('Gare'));
     expect(find.text('Gare → Campus', findRichText: true), findsOneWidget);
     expect(find.text('Gare'), findsNothing);
     expect(find.text('Campus'), findsNothing);
-    expect(find.text('Places proposées'), findsOneWidget);
-    expect(find.text('Modifier'), findsOneWidget);
-    expect(find.text('Annuler le trajet'), findsOneWidget);
+    expect(find.text('Seats offered'), findsOneWidget);
+    expect(find.text('15 DH / seat'), findsOneWidget);
+    expect(
+      find.text('Collect the contribution directly from passengers in cash.'),
+      findsOneWidget,
+    );
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Cancel trip'), findsOneWidget);
     expect(find.text('12 km'), findsNothing);
     expect(find.text('25 min'), findsNothing);
     expect(tester.takeException(), isNull);
-    await tap(tester, find.byTooltip('Retour aux trajets'));
-    expect(find.text('Mes trajets'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back to trips'));
+    expect(find.text('My trips'), findsOneWidget);
+  });
+
+  testWidgets('a free trip has no cash collection instruction', (tester) async {
+    final trip = savedTrip('Gare', DateTime.now().add(const Duration(days: 1)));
+    await openTrips(tester, DemoTripRepository(initialTrips: [trip]));
+    await tap(tester, find.text('Gare'));
+
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.textContaining('Collect the contribution'), findsNothing);
   });
 
   testWidgets('filters upcoming, past, and cancelled trips independently',
@@ -124,15 +138,15 @@ void main() {
 
     expect(find.text('Départ futur'), findsOneWidget);
     expect(find.text('Départ annulé'), findsNothing);
-    await tap(tester, find.text('Passés'));
+    await tap(tester, find.text('Past'));
     expect(find.text('Départ passé'), findsOneWidget);
     expect(find.text('Départ futur'), findsNothing);
-    await tap(tester, find.text('Annulés'));
+    await tap(tester, find.text('Cancelled'));
     expect(find.text('Départ annulé'), findsOneWidget);
     expect(find.text('Départ passé'), findsNothing);
     await tap(tester, find.text('Départ annulé'));
-    expect(find.text('Annulé'), findsOneWidget);
-    expect(find.text('Modifier'), findsNothing);
+    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
   });
 
   testWidgets('prefills a trip and refreshes its detail and list after editing',
@@ -142,22 +156,22 @@ void main() {
     final repository = DemoTripRepository(initialTrips: [initial]);
     await openTrips(tester, repository);
     await tap(tester, find.text('Gare'));
-    await tap(tester, find.text('Modifier'));
+    await tap(tester, find.text('Edit'));
 
-    final originField = find.byKey(const ValueKey('Départ'));
+    final originField = find.byKey(const ValueKey('Departure'));
     final destinationField = find.byKey(const ValueKey('Destination'));
     expect(tester.widget<TextFormField>(originField).controller!.text, 'Gare');
     expect(tester.widget<TextFormField>(destinationField).controller!.text,
         'Université');
-    expect(find.text('Gratuit'), findsOneWidget);
+    expect(find.text('Free'), findsOneWidget);
 
     await tester.enterText(originField, '');
-    await tap(tester, find.text('Enregistrer les modifications'));
+    await tap(tester, find.text('Save changes'));
     expect((await repository.listMine()).single.details.origin, 'Gare');
 
     await tap(tester, originField);
     await tester.enterText(originField, 'Bibliothèque');
-    await tap(tester, find.text('Enregistrer les modifications'));
+    await tap(tester, find.text('Save changes'));
 
     final updated = (await repository.listMine()).single;
     expect(updated.id, initial.id);
@@ -166,7 +180,7 @@ void main() {
     expect(updated.details.vehicleId, initial.details.vehicleId);
     expect(find.text('Bibliothèque → Université', findRichText: true),
         findsOneWidget);
-    await tap(tester, find.byTooltip('Retour aux trajets'));
+    await tap(tester, find.byTooltip('Back to trips'));
     expect(find.text('Bibliothèque'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -178,29 +192,29 @@ void main() {
     final repository = DemoTripRepository(initialTrips: [initial]);
     await openTrips(tester, repository);
     await tap(tester, find.text('Gare'));
-    await tap(tester, find.text('Annuler le trajet'));
-    await tap(tester, find.text('Conserver le trajet'));
+    await tap(tester, find.text('Cancel trip'));
+    await tap(tester, find.text('Keep trip'));
     expect((await repository.listMine()).single.status, TripStatus.published);
 
-    await tap(tester, find.text('Annuler le trajet'));
-    await tap(tester, find.text('Confirmer l’annulation'));
+    await tap(tester, find.text('Cancel trip'));
+    await tap(tester, find.text('Confirm cancellation'));
     final cancelled = (await repository.listMine()).single;
     expect(cancelled.status, TripStatus.cancelled);
     expect(cancelled.id, initial.id);
     expect(cancelled.details, same(initial.details));
-    expect(find.text('Modifier'), findsNothing);
-    expect(find.text('Annulé'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Cancelled'), findsOneWidget);
 
-    await tap(tester, find.byTooltip('Retour aux trajets'));
+    await tap(tester, find.byTooltip('Back to trips'));
     expect(find.text('Gare'), findsNothing);
-    await tap(tester, find.text('Annulés'));
+    await tap(tester, find.text('Cancelled'));
     expect(find.text('Gare'), findsOneWidget);
   });
 
   test('repository rejects changes to past and cancelled trips', () async {
     final now = DateTime.now();
     final past = savedTrip('Passé', now.subtract(const Duration(days: 1)));
-    final upcoming = savedTrip('À venir', now.add(const Duration(days: 1)));
+    final upcoming = savedTrip('Upcoming', now.add(const Duration(days: 1)));
     final repository = DemoTripRepository(initialTrips: [past, upcoming]);
 
     await expectLater(
@@ -221,43 +235,43 @@ void main() {
     final repository = DemoTripRepository(initialTrips: [ready]);
     await openTrips(tester, repository);
 
-    await tap(tester, find.text('Passés'));
+    await tap(tester, find.text('Past'));
     await tap(tester, find.text('Gare'));
-    await tap(tester, find.text('Démarrer le trajet'));
-    await tap(tester, find.text('Retour'));
+    await tap(tester, find.text('Start trip'));
+    await tap(tester, find.text('Back'));
     expect((await repository.listMine()).single.status, TripStatus.published);
 
-    await tap(tester, find.text('Démarrer le trajet'));
-    await tap(tester, find.text('Confirmer le démarrage'));
+    await tap(tester, find.text('Start trip'));
+    await tap(tester, find.text('Confirm trip start'));
     expect((await repository.listMine()).single.status, TripStatus.inProgress);
-    expect(find.text('En cours'), findsOneWidget);
-    expect(find.text('Trajet en cours'), findsOneWidget);
-    expect(find.text('Liste des passagers indisponible'), findsOneWidget);
-    expect(find.text('Modifier'), findsNothing);
-    expect(find.text('Annuler le trajet'), findsNothing);
+    expect(find.text('In progress'), findsOneWidget);
+    expect(find.text('Active trip'), findsOneWidget);
+    expect(find.text('Passenger list unavailable'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Cancel trip'), findsNothing);
 
-    await tap(tester, find.byTooltip('Retour aux trajets'));
+    await tap(tester, find.byTooltip('Back to trips'));
     expect(find.text('Gare'), findsNothing);
-    await tap(tester, find.text('À venir'));
+    await tap(tester, find.text('Upcoming'));
     await tap(tester, find.text('Gare'));
-    await tap(tester, find.text('Terminer le trajet'));
-    await tap(tester, find.text('Retour'));
+    await tap(tester, find.text('Complete trip'));
+    await tap(tester, find.text('Back'));
     expect((await repository.listMine()).single.status, TripStatus.inProgress);
 
-    await tap(tester, find.text('Terminer le trajet'));
+    await tap(tester, find.text('Complete trip'));
     await tap(tester, find.text('Confirmer la fin du trajet'));
     final completed = (await repository.listMine()).single;
     expect(completed.status, TripStatus.completed);
     expect(completed.details, same(ready.details));
-    expect(find.text('Terminé'), findsOneWidget);
-    expect(find.text('Démarrer le trajet'), findsNothing);
-    expect(find.text('Terminer le trajet'), findsNothing);
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('Start trip'), findsNothing);
+    expect(find.text('Complete trip'), findsNothing);
 
-    await tap(tester, find.byTooltip('Retour aux trajets'));
+    await tap(tester, find.byTooltip('Back to trips'));
     expect(find.text('Gare'), findsNothing);
-    await tap(tester, find.text('Passés'));
+    await tap(tester, find.text('Past'));
     expect(find.text('Gare'), findsOneWidget);
-    expect(find.text('Terminé'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
   });
 
   test(
@@ -267,7 +281,7 @@ void main() {
     final due = now.subtract(const Duration(minutes: 5));
     final ready = savedTrip('Gare', due);
     final future = savedTrip('Futur', now.add(const Duration(days: 1)));
-    final cancelled = savedTrip('Annulé', due, status: TripStatus.cancelled);
+    final cancelled = savedTrip('Cancelled', due, status: TripStatus.cancelled);
     final repository =
         DemoTripRepository(initialTrips: [ready, future, cancelled]);
 
@@ -293,62 +307,62 @@ void main() {
     await openTrips(tester, trips, fromDashboard: true, vehicles: vehicles);
 
     expect(find.text('Demandes'), findsNothing);
-    await tap(tester, find.text('Véhicules'));
-    expect(find.text('Aucun véhicule'), findsOneWidget);
-    await tap(tester, find.text('Ajouter un véhicule'));
+    await tap(tester, find.text('Vehicles'));
+    expect(find.text('No vehicles yet'), findsOneWidget);
+    await tap(tester, find.text('Add a vehicle'));
     for (final (index, value) in ['Renault', 'Clio', '2021', 'Bleue'].indexed) {
       final field = find.byType(TextFormField).at(index);
       await tester.ensureVisible(field);
       await tester.enterText(field, value);
       await tester.pumpAndSettle();
     }
-    await tester.enterText(find.byKey(const ValueKey('Numéro')), '12345');
+    await tester.enterText(find.byKey(const ValueKey('Number')), '12345');
     await tap(tester, find.byKey(const ValueKey('plate-letter')));
     await tap(tester, find.text('ب').last);
-    await tester.enterText(find.byKey(const ValueKey('Code province')), '33');
-    await tap(tester, find.text('Ajouter le véhicule'));
-    await tap(tester, find.text('Terminer'));
+    await tester.enterText(find.byKey(const ValueKey('Region code')), '33');
+    await tap(tester, find.text('Add vehicle'));
+    await tap(tester, find.text('Done'));
     await tap(tester, find.text('Renault Clio'));
-    await tap(tester, find.text('Modifier'));
+    await tap(tester, find.text('Edit'));
     await tester.enterText(find.byType(TextFormField).at(1), 'Captur');
-    await tap(tester, find.text('Enregistrer'));
-    await tap(tester, find.text('Terminer'));
+    await tap(tester, find.text('Save'));
+    await tap(tester, find.text('Done'));
     expect(find.text('Renault Captur'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tap(tester, find.byTooltip('Publier un trajet'));
-    await tester.enterText(find.byKey(const ValueKey('Départ')), 'Gare');
+    await tap(tester, find.byTooltip('Publish a trip'));
+    await tester.enterText(find.byKey(const ValueKey('Departure')), 'Gare');
     await tester.enterText(find.byKey(const ValueKey('Destination')), 'Campus');
-    await tap(tester, find.text('Publier le trajet'));
-    await tap(tester, find.text('Terminer'));
+    await tap(tester, find.text('Publish trip'));
+    await tap(tester, find.text('Done'));
     expect(find.text('SmartCar', findRichText: true), findsWidgets);
     expect((await trips.listMine()).single.details.vehicleId,
         (await vehicles.list()).single.id);
 
-    await tap(tester, find.text('Trajets'));
+    await tap(tester, find.text('Trips'));
     await tap(tester, find.text('Gare'));
     expect(find.text('Renault Captur'), findsOneWidget);
-    await tap(tester, find.text('Modifier'));
+    await tap(tester, find.text('Edit'));
     await tester.enterText(
         find.byKey(const ValueKey('Destination')), 'Faculté');
-    await tap(tester, find.text('Enregistrer les modifications'));
+    await tap(tester, find.text('Save changes'));
     expect(find.text('Gare → Faculté', findRichText: true), findsOneWidget);
-    await tap(tester, find.text('Annuler le trajet'));
-    await tap(tester, find.text('Confirmer l’annulation'));
-    await tap(tester, find.byTooltip('Retour aux trajets'));
-    await tap(tester, find.text('Annulés'));
+    await tap(tester, find.text('Cancel trip'));
+    await tap(tester, find.text('Confirm cancellation'));
+    await tap(tester, find.byTooltip('Back to trips'));
+    await tap(tester, find.text('Cancelled'));
     expect(find.text('Faculté'), findsOneWidget);
-    await tap(tester, find.byTooltip('Retour'));
+    await tap(tester, find.byTooltip('Back'));
     expect(find.text('SmartCar', findRichText: true), findsWidgets);
 
-    await tap(tester, find.text('Véhicules'));
+    await tap(tester, find.text('Vehicles'));
     await tap(tester, find.text('Renault Captur'));
-    await tap(tester, find.text('Supprimer'));
-    await tap(tester, find.text('Confirmer la suppression'));
-    expect(find.text('Aucun véhicule'), findsOneWidget);
+    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Confirm deletion'));
+    expect(find.text('No vehicles yet'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('SmartCar', findRichText: true), findsWidgets);
@@ -362,42 +376,42 @@ void main() {
     final repository = DemoTripRepository(initialTrips: [ready]);
     await openTrips(tester, repository, fromDashboard: true);
 
-    expect(find.text('Prêt au départ'), findsOneWidget);
-    await tap(tester, find.text('Voir le trajet'));
-    await tap(tester, find.text('Démarrer le trajet'));
-    await tap(tester, find.text('Confirmer le démarrage'));
-    expect(find.text('Trajet en cours'), findsOneWidget);
+    expect(find.text('Ready to start'), findsOneWidget);
+    await tap(tester, find.text('View trip'));
+    await tap(tester, find.text('Start trip'));
+    await tap(tester, find.text('Confirm trip start'));
+    expect(find.text('Active trip'), findsOneWidget);
     expect(find.text('Départ de démo'), findsOneWidget);
     expect(find.text('Université'), findsOneWidget);
     expect(find.text('Dacia Logan'), findsOneWidget);
-    expect(find.text('Date et heure prévues'), findsOneWidget);
+    expect(find.text('Scheduled date and time'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Salma E.'), 120);
     expect(find.text('Salma E.'), findsOneWidget);
     expect(find.text('Omar B.'), findsOneWidget);
     expect(find.text('Schéma du trajet'), findsNothing);
-    final backToDashboard = find.byTooltip('Retour au Dashboard');
+    final backToDashboard = find.byTooltip('Back to dashboard');
     await tester.scrollUntilVisible(backToDashboard, -120);
     await tap(tester, backToDashboard);
-    expect(find.text('En cours'), findsWidgets);
+    expect(find.text('In progress'), findsWidgets);
     expect(find.text('1'), findsOneWidget);
 
-    await tap(tester, find.text('Voir le trajet'));
-    expect(find.text('Trajet en cours'), findsOneWidget);
-    expect(find.text('Démarrer le trajet'), findsNothing);
+    await tap(tester, find.text('View trip'));
+    expect(find.text('Active trip'), findsOneWidget);
+    expect(find.text('Start trip'), findsNothing);
     await tester.scrollUntilVisible(find.text('Salma E.'), 120);
     expect(find.text('Salma E.'), findsOneWidget);
-    await tap(tester, find.text('Terminer le trajet'));
+    await tap(tester, find.text('Complete trip'));
     await tap(tester, find.text('Confirmer la fin du trajet'));
-    await tap(tester, find.byTooltip('Retour au Dashboard'));
-    expect(find.text('Aucun trajet prêt, à venir ou en cours'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back to dashboard'));
+    expect(find.text('No ready, upcoming, or active trips yet'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
-    expect(find.text('Terminés'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
 
-    await tap(tester, find.text('Trajets'));
-    await tap(tester, find.text('Passés'));
+    await tap(tester, find.text('Trips'));
+    await tap(tester, find.text('Past'));
     expect(find.text('Départ de démo'), findsOneWidget);
-    expect(find.text('Terminé'), findsOneWidget);
-    await tap(tester, find.byTooltip('Retour'));
+    expect(find.text('Completed'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back'));
     expect(find.text('SmartCar', findRichText: true), findsWidgets);
   });
 
@@ -413,7 +427,7 @@ void main() {
       },
     );
     await tap(tester, find.text('Gare'));
-    expect(find.text('Départ · 31.630000, -8.000000'), findsOneWidget);
+    expect(find.text('Departure · 31.630000, -8.000000'), findsOneWidget);
     expect(find.textContaining('Destination ·'), findsNothing);
   });
 }

@@ -21,7 +21,7 @@ class DemoTripRepository implements TripRepository {
   int _editableTripIndex(String id, DateTime now) {
     final index = _trips.indexWhere((trip) => trip.id == id);
     if (index < 0 || !_trips[index].isUpcoming(now)) {
-      throw StateError('Ce trajet ne peut plus être modifié ou annulé.');
+      throw StateError('This trip can no longer be edited or cancelled.');
     }
     return index;
   }
@@ -31,7 +31,7 @@ class DemoTripRepository implements TripRepository {
     final now = DateTime.now();
     final index = _editableTripIndex(id, now);
     if (!details.departureAt.isAfter(now)) {
-      throw ArgumentError('Le départ doit être dans le futur.');
+      throw ArgumentError('The departure time must be in the future.');
     }
     return _trips[index] = Trip(
       id: id,
@@ -50,7 +50,7 @@ class DemoTripRepository implements TripRepository {
   Future<Trip> start(String id) async {
     final index = _trips.indexWhere((trip) => trip.id == id);
     if (index < 0 || !_trips[index].canStart(DateTime.now())) {
-      throw StateError('Ce trajet ne peut pas être démarré.');
+      throw StateError('This trip cannot be started.');
     }
     return _setStatus(index, TripStatus.inProgress);
   }
@@ -59,7 +59,7 @@ class DemoTripRepository implements TripRepository {
   Future<Trip> complete(String id) async {
     final index = _trips.indexWhere((trip) => trip.id == id);
     if (index < 0 || _trips[index].status != TripStatus.inProgress) {
-      throw StateError('Seul un trajet en cours peut être terminé.');
+      throw StateError('Only an active trip can be completed.');
     }
     return _setStatus(index, TripStatus.completed);
   }

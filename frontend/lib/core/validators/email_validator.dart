@@ -25,13 +25,13 @@ class EmailValidator {
 
   static String? validate(String? value, {String? accountType}) {
     if (value == null || value.trim().isEmpty) {
-      return 'Veuillez saisir votre adresse e-mail';
+      return 'Enter your email address.';
     }
 
     final trimmed = value.trim().toLowerCase();
 
     if (!_emailRegExp.hasMatch(trimmed)) {
-      return 'Veuillez saisir une adresse e-mail valide';
+      return 'Enter a valid email address.';
     }
 
     return null;

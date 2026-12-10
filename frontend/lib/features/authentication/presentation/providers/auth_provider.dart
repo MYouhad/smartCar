@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/presentation/api_error_message.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../../../core/validators/email_validator.dart';
 import '../../../../core/services/firebase_auth_service.dart';
@@ -43,7 +44,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
             'API_BASE_URL',
             defaultValue: kIsWeb
                 ? 'http://127.0.0.1:3000/api/v1'
-                : 'http://10.0.2.2:3000/api/v1',
+                : 'http://192.168.11.100:3000/api/v1',
           ),
           headers: {'Content-Type': 'application/json'},
         )),
@@ -97,43 +98,42 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (error is FirebaseAuthException) {
       switch (error.code) {
         case 'invalid-email':
-          return 'L’adresse email saisie est invalide.';
+          return 'Enter a valid email address.';
         case 'user-disabled':
-          return 'Ce compte a été désactivé. Contactez l’administration.';
+          return 'This account has been disabled. Contact support for help.';
         case 'user-not-found':
         case 'wrong-password':
         case 'invalid-credential':
         case 'invalid-login-credentials':
-          return 'Email ou mot de passe incorrect.';
+          return 'The email address or password is incorrect.';
         case 'email-already-in-use':
-          return 'Un compte existe déjà avec cette adresse email.';
+          return 'An account already exists for this email address.';
         case 'weak-password':
-          return 'Le mot de passe est trop faible. Utilisez au moins 8 caractères.';
+          return 'Choose a stronger password with at least 8 characters.';
         case 'too-many-requests':
-          return 'Trop de tentatives. Réessayez dans quelques minutes.';
+          return 'Too many attempts. Please try again in a few minutes.';
         case 'network-request-failed':
-          return 'Impossible de contacter le serveur. Vérifiez votre connexion.';
+          return 'Unable to reach the service. Check your connection and try again.';
         case 'popup-closed-by-user':
-          return 'La fenêtre de connexion Google a été fermée.';
+          return 'Google sign-in was cancelled.';
         case 'unauthorized-domain':
-          return 'Ce domaine n’est pas autorisé pour la connexion Google.';
+          return 'Google sign-in is not enabled for this domain.';
         default:
-          return error.message?.trim().isNotEmpty == true
-              ? error.message!
-              : 'La connexion a échoué. Réessayez.';
+          return 'Sign-in failed. Please try again.';
       }
     }
     if (error is DioException) {
-      final responseData = error.response?.data;
-      if (responseData is Map && responseData['error'] is String) {
-        return responseData['error'] as String;
-      }
       if (error.type == DioExceptionType.connectionError ||
           error.type == DioExceptionType.connectionTimeout) {
-        return 'Impossible de joindre le serveur SmartCar.';
+        return 'Unable to connect to SmartCar. Check your connection and try again.';
       }
+      return apiErrorMessage(
+        error.response?.data,
+        statusCode: error.response?.statusCode,
+        fallback: 'We could not complete your request. Please try again.',
+      );
     }
-    return 'Une erreur inattendue est survenue. Réessayez.';
+    return 'Something went wrong. Please try again.';
   }
 
   Future<bool> signInWithEmail({
@@ -189,10 +189,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (e) {
       if (e is DioException) {
         final responseData = e.response?.data;
-        String message = 'Unable to reach the SmartCar server.';
-        if (responseData is Map && responseData['error'] is String) {
-          message = responseData['error'] as String;
-        }
+        final message = apiErrorMessage(
+          responseData,
+          statusCode: e.response?.statusCode,
+          fallback: 'Unable to reach SmartCar. Check your connection and try again.',
+        );
         state = state.copyWith(
           isLoading: false,
           errorMessage: message,
@@ -248,25 +249,20 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
-      String message = 'Google Sign-In was cancelled or failed.';
+      String message = 'Google sign-in was cancelled or could not be completed.';
       if (e is DioException) {
-        final responseData = e.response?.data;
-        if (responseData is Map && responseData['error'] is String) {
-          message = responseData['error'] as String;
-        } else if (e.type == DioExceptionType.connectionError ||
+        if (e.type == DioExceptionType.connectionError ||
             e.type == DioExceptionType.connectionTimeout) {
-          message =
-              'Unable to reach the backend. Start it with npm start on port 3000.';
+          message = 'Unable to connect to SmartCar. Check your connection and try again.';
+        } else {
+          message = apiErrorMessage(
+            e.response?.data,
+            statusCode: e.response?.statusCode,
+            fallback: 'Google sign-in could not be completed. Please try again.',
+          );
         }
       } else if (e is FirebaseAuthException) {
-        if (e.code == 'popup-closed-by-user') {
-          message = 'Google Sign-In popup was closed.';
-        } else if (e.code == 'unauthorized-domain') {
-          message =
-              'This web domain is not authorized in Firebase Authentication.';
-        } else if (e.message != null && e.message!.isNotEmpty) {
-          message = e.message!;
-        }
+        message = _authErrorMessage(e);
       }
       state = state.copyWith(
         isLoading: false,
@@ -336,15 +332,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (e is DioException) {
         final responseData = e.response?.data;
         if (responseData is Map && responseData['error'] is String) {
-          message = responseData['error'] as String;
+          message = apiErrorMessage(
+            responseData,
+            statusCode: e.response?.statusCode,
+            fallback: 'Unable to create your account. Please try again.',
+          );
         } else if (e.type == DioExceptionType.connectionError) {
           message =
-              'Cannot connect to http://127.0.0.1:3000. Start the backend and allow local CORS.';
+              'Cannot connect to the SmartCar backend. Check API_BASE_URL and backend availability.';
         } else if (e.type == DioExceptionType.connectionTimeout ||
             e.type == DioExceptionType.receiveTimeout) {
-          message = 'The backend did not respond on port 3000.';
+          message = 'SmartCar did not respond. Please try again in a moment.';
         } else {
-          message = 'Backend request failed: ${e.message ?? e.type.name}';
+          message = 'Unable to complete your request. Please try again.';
         }
       }
       state = state.copyWith(
@@ -497,10 +497,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   String _dioErrorMessage(Object error, String fallback) {
     if (error is DioException) {
-      final responseData = error.response?.data;
-      if (responseData is Map && responseData['error'] is String) {
-        return responseData['error'] as String;
-      }
+      return apiErrorMessage(
+        error.response?.data,
+        statusCode: error.response?.statusCode,
+        fallback: fallback,
+      );
     }
     return fallback;
   }

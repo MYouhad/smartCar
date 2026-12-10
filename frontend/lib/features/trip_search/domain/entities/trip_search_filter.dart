@@ -1,98 +1,37 @@
 class TripSearchFilter {
   const TripSearchFilter({
-    this.origin = '',
-    this.destination = '',
+    this.departure,
+    this.destination,
     this.date,
-    this.timeFrom,
-    this.timeTo,
+    this.time,
+    this.minPrice,
     this.maxPrice,
-    this.minSeats = 1,
-    this.excludeMine = false,
+    this.minSeats,
+    this.page = 1,
+    this.limit = 20,
   });
 
-  final String origin;
-  final String destination;
+  final String? departure;
+  final String? destination;
   final String? date;
-  final String? timeFrom;
-  final String? timeTo;
+  final String? time;
+  final int? minPrice;
   final int? maxPrice;
-  final int minSeats;
-  final bool excludeMine;
+  final int? minSeats;
+  final int page;
+  final int limit;
 
-  bool get hasActiveFilters =>
-      origin.trim().isNotEmpty ||
-      destination.trim().isNotEmpty ||
-      (date != null && date!.isNotEmpty) ||
-      (timeFrom != null && timeFrom!.isNotEmpty) ||
-      (timeTo != null && timeTo!.isNotEmpty) ||
-      maxPrice != null ||
-      minSeats > 1;
-
-  TripSearchFilter copyWith({
-    String? origin,
-    String? destination,
-    String? date,
-    bool clearDate = false,
-    String? timeFrom,
-    bool clearTimeFrom = false,
-    String? timeTo,
-    bool clearTimeTo = false,
-    int? maxPrice,
-    bool clearMaxPrice = false,
-    int? minSeats,
-    bool? excludeMine,
-  }) {
-    return TripSearchFilter(
-      origin: origin ?? this.origin,
-      destination: destination ?? this.destination,
-      date: clearDate ? null : (date ?? this.date),
-      timeFrom: clearTimeFrom ? null : (timeFrom ?? this.timeFrom),
-      timeTo: clearTimeTo ? null : (timeTo ?? this.timeTo),
-      maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
-      minSeats: minSeats ?? this.minSeats,
-      excludeMine: excludeMine ?? this.excludeMine,
-    );
-  }
-
-  Map<String, dynamic> toQueryParameters() {
-    final params = <String, dynamic>{
-      'minSeats': minSeats,
-      if (excludeMine) 'excludeMine': true,
-    };
-    if (origin.trim().isNotEmpty) params['origin'] = origin.trim();
-    if (destination.trim().isNotEmpty) {
-      params['destination'] = destination.trim();
-    }
-    if (date != null && date!.isNotEmpty) params['date'] = date;
-    if (timeFrom != null && timeFrom!.isNotEmpty) params['timeFrom'] = timeFrom;
-    if (timeTo != null && timeTo!.isNotEmpty) params['timeTo'] = timeTo;
-    if (maxPrice != null) params['maxPrice'] = maxPrice;
-    return params;
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is TripSearchFilter &&
-        other.origin == origin &&
-        other.destination == destination &&
-        other.date == date &&
-        other.timeFrom == timeFrom &&
-        other.timeTo == timeTo &&
-        other.maxPrice == maxPrice &&
-        other.minSeats == minSeats &&
-        other.excludeMine == excludeMine;
-  }
-
-  @override
-  int get hashCode => Object.hash(
-        origin,
-        destination,
-        date,
-        timeFrom,
-        timeTo,
-        maxPrice,
-        minSeats,
-        excludeMine,
-      );
+  Map<String, dynamic> toQuery() => <String, dynamic>{
+        if (departure?.trim().isNotEmpty == true)
+          'departure': departure!.trim(),
+        if (destination?.trim().isNotEmpty == true)
+          'destination': destination!.trim(),
+        if (date?.isNotEmpty == true) 'date': date,
+        if (time?.isNotEmpty == true) 'time': time,
+        if (minPrice != null) 'minPrice': minPrice,
+        if (maxPrice != null) 'maxPrice': maxPrice,
+        if (minSeats != null) 'minSeats': minSeats,
+        'page': page,
+        'limit': limit,
+      };
 }

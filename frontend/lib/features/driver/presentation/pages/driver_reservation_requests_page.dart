@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../vehicles/presentation/vehicle_theme.dart';
@@ -104,16 +105,16 @@ class _RequestsScreenState extends State<_RequestsScreen> {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Refuser cette demande ?'),
-            content: Text('Demande de ${request.passengerName}'),
+            title: const Text('Decline this request?'),
+            content: Text('Request from ${request.passengerName}'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Retour'),
+                child: const Text('Back'),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Confirmer le refus'),
+                child: const Text('Confirm decline'),
               ),
             ],
           ),
@@ -137,12 +138,13 @@ class _RequestsScreenState extends State<_RequestsScreen> {
       setState(() {
         _pending = _pending.where((item) => item.id != request.id).toList();
         _message = accept
-            ? '${request.passengerName} · demande acceptée ✓'
-            : '${request.passengerName} · demande refusée';
+            ? '${request.passengerName} · request accepted ✓'
+            : '${request.passengerName} · request declined';
       });
+      await _load();
     } catch (_) {
       if (mounted) {
-        setState(() => _message = 'Action impossible. Réessayez.');
+        setState(() => _message = 'Could not complete the action. Please try again.');
       }
     } finally {
       if (mounted) {
@@ -192,20 +194,20 @@ class _RequestsScreenState extends State<_RequestsScreen> {
                     ],
                   ),
                   if (widget.isPreview)
-                    const Text('Aperçu local · données de démonstration'),
+                    const Text('Local preview · demo data'),
                   const SizedBox(height: 6),
                   if (_pending.isNotEmpty)
                     const DriverCard(
                       color: driverHighlight,
                       padding: 12,
                       child: Text(
-                          'Glisse à droite pour accepter, à gauche pour refuser'),
+                          'Swipe right to accept or left to decline'),
                     ),
                   const SizedBox(height: 18),
                   if (widget.repository == null)
                     const DriverCard(
                       child: Text(
-                          'Les demandes seront disponibles après le raccordement des réservations.'),
+                          'Requests will be available when reservations are connected.'),
                     )
                   else if (_loading || _loadFailed || _pending.isEmpty)
                     SizedBox(
@@ -218,7 +220,7 @@ class _RequestsScreenState extends State<_RequestsScreen> {
                     Center(
                       child: TextButton(
                         onPressed: _processing ? null : _showDetails,
-                        child: const Text('Voir les détails'),
+                        child: const Text('View details'),
                       ),
                     ),
                   ],
@@ -259,7 +261,7 @@ class _RequestsScreenState extends State<_RequestsScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: IconButton(
-                tooltip: 'Fermer les détails',
+                tooltip: 'Close details',
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
               ),
@@ -280,7 +282,7 @@ class _RequestsScreenState extends State<_RequestsScreen> {
           const DriverIconTile(Icons.cloud_off_outlined, size: 48),
           const SizedBox(height: 12),
           const Text('Demandes indisponibles'),
-          TextButton(onPressed: _load, child: const Text('Réessayer')),
+          TextButton(onPressed: _load, child: const Text('Try again')),
         ],
       );
     }
@@ -289,10 +291,10 @@ class _RequestsScreenState extends State<_RequestsScreen> {
       children: [
         const DriverIconTile(Icons.inbox_outlined, size: 48),
         const SizedBox(height: 12),
-        Text('Tout est traité',
+        Text('You’re all caught up',
             style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 12),
-        const Text('Aucune demande en attente'),
+        const Text('No pending requests'),
       ],
     );
   }
@@ -375,19 +377,19 @@ class _RequestsScreenState extends State<_RequestsScreen> {
     final onPressed = _processing ? null : () => _decide(accept: accept);
     return accept
         ? Tooltip(
-            message: 'Accepter la demande',
+            message: 'Accept request',
             child: FilledButton.icon(
               onPressed: onPressed,
               icon: const Icon(Icons.check, size: 18),
-              label: const Text('Accepter'),
+              label: const Text('Accept'),
             ),
           )
         : Tooltip(
-            message: 'Refuser la demande',
+            message: 'Decline request',
             child: OutlinedButton.icon(
               onPressed: onPressed,
               icon: const Icon(Icons.close, size: 18),
-              label: const Text('Refuser'),
+              label: const Text('Decline'),
             ),
           );
   }
@@ -428,6 +430,7 @@ class _RequestCard extends StatelessWidget {
         TimeOfDay.fromDateTime(departure),
         alwaysUse24HourFormat: true);
     final contribution = request.contributionDh;
+    final totalContribution = request.totalContributionDh;
     final name = request.passengerName.trim();
     final rating = request.rating;
     return _CardSurface(
@@ -455,7 +458,7 @@ class _RequestCard extends StatelessWidget {
                         Text(name,
                             style: Theme.of(context).textTheme.titleMedium),
                         if (rating != null)
-                          Text(rating.toStringAsFixed(1).replaceAll('.', ','),
+                          Text(NumberFormat('0.0', 'en_US').format(rating),
                               style: Theme.of(context).textTheme.bodySmall),
                       ],
                     )),
@@ -466,10 +469,10 @@ class _RequestCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                        child: _RequestField('Prise en charge', request.pickup,
+                        child: _RequestField('Pickup', request.pickup,
                             showFullDetails: showFullDetails)),
                     const SizedBox(width: 10),
-                    Expanded(child: _RequestField('Départ', '$date · $time')),
+                    Expanded(child: _RequestField('Departure', '$date · $time')),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -477,23 +480,23 @@ class _RequestCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                        child: _RequestField('Places', '${request.seats}')),
+                        child: _RequestField('Seats', '${request.seats}')),
                     const SizedBox(width: 14),
                     Expanded(
                       child: _RequestField(
-                        'Contribution',
-                        contribution == null
-                            ? 'Non renseignée'
-                            : contribution == 0
-                                ? 'Gratuit'
-                                : '$contribution DH',
+                        'Cash contribution total',
+                        switch (totalContribution) {
+                          null => 'Not provided',
+                          0 => 'Free',
+                          _ => '$totalContribution DH\n$contribution DH / seat',
+                        },
                       ),
                     ),
                   ],
                 ),
                 if (request.isUniversityVerified) ...[
                   const SizedBox(height: 8),
-                  const _RequestBadge('Compte universitaire vérifié',
+                  const _RequestBadge('University account verified',
                       verified: true),
                 ],
                 if (actions case final buttons?) ...[
@@ -513,7 +516,7 @@ class _RequestCard extends StatelessWidget {
                 child: Transform.rotate(
                   angle: offset > 0 ? -.17 : .17,
                   child: _RequestBadge(
-                    offset > 0 ? 'Accepter' : 'Refuser',
+                    offset > 0 ? 'Accept' : 'Decline',
                     color: offset > 0 ? driverAccent : driverError,
                   ),
                 ),

@@ -48,7 +48,7 @@ class VehicleImagePreview extends StatelessWidget {
         semanticLabel: label,
         errorBuilder: (context, error, stackTrace) => const Center(
           child: Icon(Icons.broken_image_outlined,
-              semanticLabel: 'Image illisible'),
+              semanticLabel: 'Image could not be read'),
         ),
       );
 
@@ -75,7 +75,7 @@ class VehicleImagePreview extends StatelessWidget {
                 Align(
                   alignment: AlignmentDirectional.topEnd,
                   child: IconButton(
-                    tooltip: 'Fermer l’aperçu',
+                    tooltip: 'Close preview',
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded),
                   ),

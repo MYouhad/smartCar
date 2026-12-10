@@ -1,3 +1,5 @@
+import { formatNumber } from '../utils/display';
+
 export type PaginationMetadata = {
   page: number;
   pageSize: number;
@@ -25,7 +27,7 @@ export default function PaginationControls({
   return (
     <nav className="adm-pagination" aria-label="Pagination">
       <span className="adm-pagination-summary">
-        Showing {firstItem}–{lastItem} of {pagination.total.toLocaleString()}
+        Showing {formatNumber(firstItem)}–{formatNumber(lastItem)} of {formatNumber(pagination.total)}
       </span>
       <div className="adm-pagination-controls">
         <button

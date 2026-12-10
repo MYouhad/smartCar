@@ -114,7 +114,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 controller: resetController,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
-                  hintText: 'yourname@university.edu',
+                  hintText: 'Enter Your Verified Mail',
                   prefixIcon: const Icon(Icons.mail_outline_rounded),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -525,7 +525,7 @@ class _CampusEmailInput extends StatelessWidget {
           fontSize: 14,
         ),
         decoration: InputDecoration(
-          hintText: 'yourname@university.edu',
+          hintText: 'Enter Your Verified Mail',
           hintStyle: AppTypography.bodyMd.copyWith(
             color: const Color(0xFF9A9AAA),
             fontSize: 14,
@@ -565,14 +565,14 @@ class _CampusEmailInput extends StatelessWidget {
                   const Icon(
                     Icons.verified_rounded,
                     color: AppColors.brandIndigo,
-                    size: 13,
+                    size: 11,
                   ),
                   const SizedBox(width: 3),
                   Text(
-                    '.edu',
+                    'Verified',
                     style: AppTypography.labelSm.copyWith(
                       color: AppColors.brandIndigo,
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -658,11 +658,11 @@ class _PasswordInput extends StatelessWidget {
           fontSize: 14,
         ),
         decoration: InputDecoration(
-          hintText: '••••••••••••',
+          hintText: 'Enter Your Password',
           hintStyle: const TextStyle(
             color: Color(0xFF9A9AAA),
             fontSize: 14,
-            letterSpacing: 1.5,
+            letterSpacing: 1,
           ),
           filled: true,
           fillColor: Colors.white,

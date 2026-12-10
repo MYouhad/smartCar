@@ -1,318 +1,158 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/app_colors.dart';
-import '../../../../app/theme/app_typography.dart';
-import '../../../reviews/presentation/pages/review_form.dart';
 import '../../domain/entities/reservation.dart';
 import '../providers/reservation_provider.dart';
-import 'reservation_details_page.dart';
 
-class ReservationPage extends ConsumerWidget {
-  const ReservationPage({super.key, this.initialTabIndex = 0});
+class ReservationPage extends ConsumerStatefulWidget {
+  const ReservationPage({
+    super.key,
+    required this.tripId,
+    required this.routeLabel,
+    this.maximumSeats,
+  });
 
-  final int initialTabIndex;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return DefaultTabController(
-      length: 2,
-      initialIndex: initialTabIndex.clamp(0, 1),
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: Text('My Reservations', style: AppTypography.headlineSm),
-          backgroundColor: AppColors.background,
-          surfaceTintColor: Colors.transparent,
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Upcoming'),
-              Tab(text: 'History'),
-            ],
-          ),
-        ),
-        body: const TabBarView(
-          children: [
-            _ReservationsListTab(isHistory: false),
-            _ReservationsListTab(isHistory: true),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReservationsListTab extends ConsumerWidget {
-  const _ReservationsListTab({required this.isHistory});
-
-  final bool isHistory;
+  final String tripId;
+  final String routeLabel;
+  final int? maximumSeats;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = isHistory
-        ? historyReservationsProvider
-        : upcomingReservationsProvider;
-    final asyncList = ref.watch(provider);
-
-    return asyncList.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                err.toString().replaceFirst('Bad state: ', ''),
-                textAlign: TextAlign.center,
-                style: AppTypography.bodyMd,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => ref.invalidate(provider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      ),
-      data: (items) {
-        if (items.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isHistory ? Icons.history_rounded : Icons.event_note_rounded,
-                    size: 48,
-                    color: AppColors.outline,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    isHistory
-                        ? 'No past reservations yet'
-                        : 'No upcoming reservations',
-                    style: AppTypography.headlineSm,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    isHistory
-                        ? 'Completed, cancelled, and rejected rides appear here.'
-                        : 'Search for a campus ride and reserve your seat.',
-                    style: AppTypography.bodyMd,
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        return RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(provider);
-            await ref.read(provider.future);
-          },
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            itemBuilder: (context, index) => _ReservationCard(
-              reservation: items[index],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  ConsumerState<ReservationPage> createState() => _ReservationPageState();
 }
 
-class _ReservationCard extends ConsumerWidget {
-  const _ReservationCard({required this.reservation});
+class _ReservationPageState extends ConsumerState<ReservationPage> {
+  int _seats = 1;
+  bool _submitting = false;
+  String? _message;
 
-  final ReservationItem reservation;
-
-  Color _statusColor(ReservationStatus status) {
-    switch (status) {
-      case ReservationStatus.confirmed:
-      case ReservationStatus.completed:
-        return AppColors.success;
-      case ReservationStatus.pending:
-        return AppColors.warning;
-      case ReservationStatus.rejected:
-      case ReservationStatus.cancelled:
-        return AppColors.error;
+  Future<void> _submit() async {
+    if (_submitting) return;
+    if (widget.maximumSeats != null && _seats > widget.maximumSeats!) {
+      setState(() => _message = 'The selected seat count is unavailable.');
+      return;
     }
-  }
 
-  Future<void> _handleCancel(BuildContext context, WidgetRef ref) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cancel Reservation'),
-        content: const Text(
-          'Do you want to cancel this reservation? If confirmed, your seat(s) will be released.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true || !context.mounted) return;
+    setState(() {
+      _submitting = true;
+      _message = null;
+    });
 
     try {
-      await ref.read(reservationActionsProvider).cancelReservation(
-            reservationId: reservation.id,
-            tripId: reservation.tripId,
+      await ref.read(reservationsRepositoryProvider).create(
+            tripId: widget.tripId,
+            seatsBooked: _seats,
           );
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reservation cancelled.')),
-      );
+      ref.invalidate(myReservationsProvider);
+      if (!mounted) return;
+      setState(() {
+        _message = 'Reservation request sent.';
+      });
     } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Bad state: ', '')),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      if (!mounted) return;
+      setState(() => _message = 'Could not send reservation: $error');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
-  Future<void> _handleReview(BuildContext context) async {
-    final trip = reservation.trip;
-    if (trip == null || trip.driver == null) return;
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => ReviewFormDialog(
-        tripId: reservation.tripId,
-        driverId: trip.driver!.id,
-        driverName: trip.driver!.fullName,
-        routeLabel: '${trip.origin} → ${trip.destination}',
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final trip = reservation.trip;
-    final badgeColor = _statusColor(reservation.status);
-    final local = trip?.departureAt.toLocal();
-    final dateTimeLabel = local == null
-        ? ''
-        : '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year} · ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 0,
-      color: AppColors.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.surfaceStroke),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  ReservationDetailsPage(tripId: reservation.tripId),
-            ),
-          );
-        },
+  Widget build(BuildContext context) {
+    final maximum = widget.maximumSeats ?? 8;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Reserve seats')),
+      body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(widget.routeLabel,
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      trip != null
-                          ? '${trip.origin} → ${trip.destination}'
-                          : 'Trip #${reservation.tripId}',
-                      style: AppTypography.headlineSm,
-                    ),
+                  const Text('Seats'),
+                  const Spacer(),
+                  IconButton(
+                    onPressed:
+                        _seats > 1 ? () => setState(() => _seats -= 1) : null,
+                    icon: const Icon(Icons.remove),
                   ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: badgeColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      reservation.status.label,
-                      style: AppTypography.labelSm.copyWith(color: badgeColor),
-                    ),
+                  Text('$_seats'),
+                  IconButton(
+                    onPressed: _seats < maximum
+                        ? () => setState(() => _seats += 1)
+                        : null,
+                    icon: const Icon(Icons.add),
                   ),
                 ],
               ),
-              if (dateTimeLabel.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(dateTimeLabel, style: AppTypography.bodySm),
-              ],
-              const SizedBox(height: 6),
-              Text(
-                '${reservation.seatsBooked} seat(s) · ${trip?.contributionDh != null ? '${trip!.contributionDh} DH' : 'Free'} · Cash (${reservation.paymentMethod})',
-                style: AppTypography.bodyMd,
+              const SizedBox(height: 12),
+              const Text(
+                  'Payment: Cash. Pay the driver directly outside SmartCar. SmartCar does not process this payment.'),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _submitting ? null : _submit,
+                  child: _submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Request reservation'),
+                ),
               ),
-              if (trip?.driver != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Driver: ${trip!.driver!.fullName}',
-                  style: AppTypography.bodySm,
-                ),
-              ],
-              if (reservation.canCancel ||
-                  reservation.canReview ||
-                  reservation.hasReviewed) ...[
+              if (_message != null) ...[
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    if (reservation.canCancel)
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.error,
-                          side: const BorderSide(color: AppColors.error),
-                        ),
-                        onPressed: () => _handleCancel(context, ref),
-                        icon: const Icon(Icons.cancel_outlined, size: 18),
-                        label: const Text('Cancel'),
-                      ),
-                    if (reservation.canReview)
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                        ),
-                        onPressed: () => _handleReview(context),
-                        icon: const Icon(Icons.star_rate_rounded, size: 18),
-                        label: const Text('Leave Review'),
-                      ),
-                    if (reservation.hasReviewed)
-                      const Chip(
-                        avatar: Icon(Icons.check_circle_rounded,
-                            size: 16, color: AppColors.success),
-                        label: Text('Reviewed'),
-                      ),
-                  ],
-                ),
+                Text(_message!),
               ],
+              const SizedBox(height: 24),
+              Expanded(child: _MyReservations()),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _MyReservations extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reservations = ref.watch(myReservationsProvider);
+    return reservations.when(
+      data: (items) => items.isEmpty
+          ? const Text('No reservation history yet.')
+          : ListView.builder(
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return Card(
+                  child: ListTile(
+                    title: Text(item.trip == null
+                        ? 'Reservation'
+                        : '${item.trip!.origin} -> ${item.trip!.destination}'),
+                    subtitle: Text(
+                        '${item.status.name} · ${item.seatsBooked} seat(s)'),
+                    trailing: item.status == ReservationStatus.pending ||
+                            item.status == ReservationStatus.confirmed
+                        ? TextButton(
+                            onPressed: () async {
+                              await ref
+                                  .read(reservationsRepositoryProvider)
+                                  .cancel(item.id);
+                              ref.invalidate(myReservationsProvider);
+                            },
+                            child: const Text('Cancel'),
+                          )
+                        : null,
+                  ),
+                );
+              },
+            ),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Text('Could not load reservations: $error'),
     );
   }
 }

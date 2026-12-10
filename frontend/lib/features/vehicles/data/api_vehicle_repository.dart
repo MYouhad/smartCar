@@ -15,7 +15,7 @@ class ApiVehicleRepository implements VehicleRepository {
   Future<Options> _authorization() async {
     final token = await _getIdToken();
     if (token == null || token.isEmpty) {
-      throw StateError('Reconnectez-vous pour accéder à vos véhicules.');
+      throw StateError('Sign in again to access your vehicles.');
     }
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
@@ -45,7 +45,7 @@ class ApiVehicleRepository implements VehicleRepository {
       {String? id,
       Map<VehicleDocumentKind, Uint8List> documents = const {}}) async {
     if (id != null && documents.isNotEmpty) {
-      throw ArgumentError('Le dossier doit être joint à la création.');
+      throw ArgumentError('Documents can only be uploaded when adding a vehicle.');
     }
     final fields = <String, Object?>{
       'make': details.make,
@@ -128,7 +128,7 @@ class ApiVehicleRepository implements VehicleRepository {
 
   static MultipartFile _imageFile(Uint8List bytes) {
     if (bytes.length > 2 * 1024 * 1024) {
-      throw const FormatException('Image supérieure à 2 Mio.');
+      throw const FormatException('Image must be 2 MiB or smaller.');
     }
     final String subtype;
     if (listEquals(bytes.take(3).toList(), const [255, 216, 255])) {
@@ -141,7 +141,7 @@ class ApiVehicleRepository implements VehicleRepository {
         String.fromCharCodes(bytes.skip(8).take(4)) == 'WEBP') {
       subtype = 'webp';
     } else {
-      throw const FormatException('Utilisez une image JPEG, PNG ou WebP.');
+      throw const FormatException('Choose a JPEG, PNG, or WebP image.');
     }
     return MultipartFile.fromBytes(bytes,
         filename: 'vehicle.$subtype',

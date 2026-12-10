@@ -109,7 +109,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content:
-            Text('Impossible de charger cette image. Essayez une autre photo.'),
+            Text('Could not load this image. Try another photo.'),
       ));
     } finally {
       if (mounted) setState(() => _pickingRegistration = null);
@@ -157,7 +157,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
           final messenger = ScaffoldMessenger.of(context);
           Navigator.pop(context, saved);
           messenger.showSnackBar(const SnackBar(
-            content: Text('Dossier envoyé pour validation.'),
+            content: Text('Vehicle submitted for review.'),
           ));
         }
         return;
@@ -170,7 +170,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Enregistrement impossible. Veuillez réessayer.'),
+        content: Text('Could not save the vehicle. Please try again.'),
       ));
     }
   }
@@ -221,10 +221,10 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                         (number == null ||
                             number < 1900 ||
                             number > DateTime.now().year + 1)
-                    ? 'Année invalide.'
+                    ? 'Enter a valid year.'
                     : null;
               }
-              return text.isEmpty ? 'Champ obligatoire.' : null;
+              return text.isEmpty ? 'This field is required.' : null;
             },
           ),
         ],
@@ -233,7 +233,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
   Widget _plate() => FormField<String>(
         validator: (_) =>
             _serial.text.isEmpty || _letter == null || _region.text.isEmpty
-                ? 'Complétez le numéro, la lettre et le code province.'
+                ? 'Enter the registration number, letter, and region code.'
                 : null,
         builder: (field) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +252,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                 children: [
                   Expanded(
                       flex: 2,
-                      child: _platePart(_serial, 'Numéro', '12345', 5)),
+                      child: _platePart(_serial, 'Number', '12345', 5)),
                   const Text('|'),
                   Expanded(
                     child: DropdownButtonHideUnderline(
@@ -282,7 +282,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                   ),
                   const Text('|'),
                   Expanded(
-                      child: _platePart(_region, 'Code province', '33', 2)),
+                      child: _platePart(_region, 'Region code', '33', 2)),
                 ],
               ),
             ),
@@ -322,7 +322,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
       children: [
         InputDecorator(
           decoration: const InputDecoration(
-            labelText: 'Nombre de places *',
+            labelText: 'Number of seats *',
             contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           ),
           child: DropdownButtonHideUnderline(
@@ -332,7 +332,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
               items: [
                 for (var count = 2; count <= 6; count++)
                   DropdownMenuItem(value: count, child: Text('$count places')),
-                const DropdownMenuItem(value: 0, child: Text('Autre capacité')),
+                const DropdownMenuItem(value: 0, child: Text('Other capacity')),
               ],
               onChanged: _busy
                   ? null
@@ -353,9 +353,9 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
             enabled: !_busy,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Places passagers'),
+            decoration: const InputDecoration(labelText: 'Passenger seats'),
             validator: (value) => (int.tryParse(value ?? '') ?? 0) < 1
-                ? 'Indiquez un nombre entier supérieur à zéro.'
+                ? 'Enter a whole number greater than zero.'
                 : null,
           ),
         ],
@@ -374,15 +374,15 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
           key: _information,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _field('Marque *', _make, hint: 'Choisir'),
+            _field('Make *', _make, hint: 'Select'),
             const SizedBox(height: 6),
-            _field('Modèle *', _model, hint: 'Clio 4'),
+            _field('Model *', _model, hint: 'Clio 4'),
             const SizedBox(height: 8),
-            _field('Année', _year, year: true, hint: '2021'),
+            _field('Year', _year, year: true, hint: '2021'),
             const SizedBox(height: 6),
             _plate(),
             const SizedBox(height: 8),
-            _field('Couleur *', _color),
+            _field('Color *', _color),
             const SizedBox(height: 10),
             _places(),
           ],
@@ -417,13 +417,13 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Carte grise',
+                            const Text('Vehicle registration',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800, fontSize: 15)),
                             Text(
                               photo == null
-                                  ? 'Photographiez le document'
-                                  : 'Image ajoutée',
+                                  ? 'Take a photo of the document'
+                                  : 'Image added',
                               style: TextStyle(
                                   fontSize: 12,
                                   color: driverText.withValues(alpha: .72)),
@@ -446,7 +446,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                               ? null
                               : () =>
                                   _pick(ImageSource.camera, registration: true),
-                          child: Text(photo == null ? 'Scanner' : 'Rescanner'),
+                          child: Text(photo == null ? 'Scan' : 'Scan again'),
                         ),
                       ),
                     ],
@@ -460,13 +460,13 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                         children: [
                           VehicleImagePreview(
                               bytes: photo,
-                              label: 'Carte grise',
+                              label: 'Vehicle registration',
                               expandable: true),
                           Positioned(
                             top: 6,
                             right: 6,
                             child: _RoundButton(
-                              tooltip: 'Retirer : Carte grise',
+                              tooltip: 'Remove vehicle registration',
                               icon: Icons.delete_outline,
                               color: driverError,
                               action: _busy
@@ -495,8 +495,8 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                         icon:
                             const Icon(Icons.photo_library_outlined, size: 17),
                         label: Text(photo == null
-                            ? 'Choisir depuis la galerie'
-                            : 'Remplacer depuis la galerie'),
+                            ? 'Choose from gallery'
+                            : 'Replace from gallery'),
                       ),
                     ),
                   ),
@@ -510,7 +510,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
     final photo = _photo;
     final picking = _pickingRegistration == false;
     return _Section(
-      title: 'Photo du véhicule',
+      title: 'Vehicle photo',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -527,13 +527,13 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                     children: [
                       VehicleImagePreview(
                           bytes: image,
-                          label: 'Photo du véhicule',
+                          label: 'Vehicle photo',
                           fit: BoxFit.cover),
                       Positioned(
                         top: 6,
                         right: 6,
                         child: _RoundButton(
-                          tooltip: 'Retirer : Photo du véhicule',
+                          tooltip: 'Remove vehicle photo',
                           icon: Icons.delete_outline,
                           color: driverError,
                           action: _busy
@@ -550,8 +550,8 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                             color: driverAccent),
                         const SizedBox(height: 6),
                         Text(picking
-                            ? 'Préparation de l’image…'
-                            : 'Ajoutez une photo claire'),
+                            ? 'Preparing image…'
+                            : 'Add a clear photo'),
                       ]),
                     ),
                   ),
@@ -563,7 +563,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
             Expanded(
                 child: _MediaButton(
               icon: Icons.photo_camera_outlined,
-              label: 'Prendre une photo',
+              label: 'Take a photo',
               filled: true,
               action: _busy
                   ? null
@@ -573,7 +573,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
             Expanded(
                 child: _MediaButton(
               icon: Icons.photo_library_outlined,
-              label: 'Galerie',
+              label: 'Gallery',
               action: _busy
                   ? null
                   : () => _pick(ImageSource.gallery, registration: false),
@@ -587,7 +587,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
   @override
   Widget build(BuildContext context) {
     final title =
-        widget.vehicle == null ? 'Ajouter un véhicule' : 'Modifier un véhicule';
+        widget.vehicle == null ? 'Add a vehicle' : 'Edit vehicle';
     final saved = _saved;
     return Theme(
       data: driverTheme(),
@@ -623,7 +623,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                                             Row(
                                               children: [
                                                 _RoundButton(
-                                                  tooltip: 'Retour',
+                                                  tooltip: 'Back',
                                                   icon: Icons.chevron_left,
                                                   action: _busy
                                                       ? null
@@ -642,7 +642,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                                                 null) ...[
                                               const SizedBox(height: 8),
                                               Text(
-                                                  'Étape 1 sur 2 · Informations du véhicule',
+                                                  'Step 1 of 2 · Vehicle details',
                                                   style: Theme.of(context)
                                                       .textTheme
                                                       .labelLarge),
@@ -693,10 +693,10 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                                                   strokeWidth: 2))
                                           : Text(widget.documentAccountCheck !=
                                                   null
-                                              ? 'Continuer vers les documents'
+                                              ? 'Continue to documents'
                                               : widget.vehicle == null
-                                                  ? 'Ajouter le véhicule'
-                                                  : 'Enregistrer'),
+                                                  ? 'Add vehicle'
+                                                  : 'Save'),
                                     ),
                                   ),
                                 ),
@@ -712,7 +712,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                                 children: [
                                   const VehicleSaveCheck(),
                                   const SizedBox(height: 14),
-                                  Text('Véhicule enregistré',
+                                  Text('Vehicle saved',
                                       textAlign: TextAlign.center,
                                       style: Theme.of(context)
                                           .textTheme
@@ -724,7 +724,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                                     child: FilledButton(
                                       onPressed: () =>
                                           Navigator.pop(context, saved),
-                                      child: const Text('Terminer'),
+                                      child: const Text('Done'),
                                     ),
                                   ),
                                 ]),

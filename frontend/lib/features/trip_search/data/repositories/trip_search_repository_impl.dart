@@ -3,18 +3,18 @@ import '../../domain/entities/trip_search_filter.dart';
 import '../../domain/repositories/trip_search_repository.dart';
 import '../datasources/trip_search_remote_datasource.dart';
 
-class TripSearchRepositoryImpl implements TripSearchRepository {
-  TripSearchRepositoryImpl(this._datasource);
+class ApiTripSearchRepository implements TripSearchRepository {
+  ApiTripSearchRepository(this._dataSource);
 
-  final TripSearchRemoteDatasource _datasource;
+  final TripSearchRemoteDataSource _dataSource;
 
   @override
-  Future<List<SearchTripItem>> searchTrips(TripSearchFilter filter) {
-    return _datasource.searchTrips(filter);
+  Future<TripSearchPageResult> search(TripSearchFilter filter) {
+    return _dataSource.search(filter);
   }
 
   @override
-  Future<PassengerTripDetails> getTripDetails(String tripId) {
-    return _datasource.getTripDetails(tripId);
+  Future<SearchTripResult> getDetails(String id) {
+    return _dataSource.getDetails(id);
   }
 }

@@ -66,14 +66,14 @@ class DriverDashboardPage extends StatefulWidget {
 class _DriverDashboardPageState extends State<DriverDashboardPage>
     with TickerProviderStateMixin {
   // Prototype fixtures. Replace these with the Driver API response.
-  static const _origin = 'Gare Marrakech';
+  static const _origin = 'Marrakech Train Station';
   static const _destination = 'Campus';
   static const _fare = 15;
   static const _availableSeats = 2;
   static const _metrics = [
-    ('Trajets', 12.0),
-    ('Passagers', 31.0),
-    ('Note', 4.8)
+    ('Trips', 12.0),
+    ('Passengers', 31.0),
+    ('Rating', 4.8)
   ];
 
   late final DateTime _demoCountdownEnd;
@@ -160,18 +160,26 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                     final overview = widget.tripOverview;
                     final featured = overview?.featured;
                     final details = featured?.details;
+                    final availableSeats = featured?.availableSeats;
+                    final seatsLabel = switch ((availableSeats, details)) {
+                      (final int seats, _) =>
+                        '$seats seat${seats == 1 ? '' : 's'} available',
+                      (_, final details?) =>
+                        '${details.seats} seat${details.seats == 1 ? '' : 's'} offered',
+                      _ => '$_availableSeats seats available',
+                    };
                     final contribution = details?.contributionDh;
                     final price = overview == null
-                        ? '$_fare DH / place'
+                        ? '$_fare DH / seat'
                         : (contribution == null || contribution == 0
-                            ? 'Gratuit'
-                            : '$contribution DH / place');
+                            ? 'Free'
+                            : '$contribution DH / seat');
                     final metrics = overview == null
                         ? _metrics
                         : [
-                            ('À venir', overview.upcoming.toDouble()),
-                            ('En cours', overview.inProgress.toDouble()),
-                            ('Terminés', overview.completed.toDouble()),
+                            ('Upcoming', overview.upcoming.toDouble()),
+                            ('In progress', overview.inProgress.toDouble()),
+                            ('Completed', overview.completed.toDouble()),
                           ];
                     return Stack(
                       children: [
@@ -211,15 +219,15 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                                   label: label,
                                                   value: value,
                                                   onTap: switch (label) {
-                                                    'À venir' => widget.onTrips,
-                                                    'En cours'
+                                                    'Upcoming' => widget.onTrips,
+                                                    'In progress'
                                                         when featured?.status ==
                                                             TripStatus
                                                                 .inProgress =>
                                                       widget.onTripDetails,
-                                                    'En cours' =>
+                                                    'In progress' =>
                                                       widget.onTrips,
-                                                    'Terminés' =>
+                                                    'Completed' =>
                                                       widget.onHistory,
                                                     _ => null,
                                                   },
@@ -234,16 +242,16 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                 const DriverCard(
                                     child: Center(
                                         child: CircularProgressIndicator(
-                                  semanticsLabel: 'Chargement des trajets',
+                                  semanticsLabel: 'Loading trips',
                                 )))
                               else if (widget.onRetryTrips != null)
                                 DriverCard(
                                   child: Column(children: [
                                     const Text(
-                                        'Impossible de charger vos trajets.'),
+                                        'Could not load your trips.'),
                                     TextButton(
                                         onPressed: widget.onRetryTrips,
-                                        child: const Text('Réessayer')),
+                                        child: const Text('Try again')),
                                   ]),
                                 )
                               else if (overview == null ||
@@ -281,7 +289,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                                         if (next != null &&
                                                             next.isAfter(now))
                                                           Text(
-                                                              'Prochain départ dans ${_countdownLabel(next, now)}',
+                                                              'Next departure in ${_countdownLabel(next, now)}',
                                                               style: text
                                                                   .bodyMedium),
                                                       ],
@@ -296,7 +304,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                                             .start,
                                                     children: [
                                                       Text(
-                                                          'Ton prochain départ dans',
+                                                          'Your next departure in',
                                                           style:
                                                               text.bodyMedium),
                                                       FittedBox(
@@ -325,7 +333,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                             runSpacing: 6,
                                             children: [
                                               _Pill(details == null
-                                                  ? 'Demain · 08:00'
+                                                  ? 'Tomorrow · 08:00'
                                                   : tripDateLabel(
                                                       details.departureAt)),
                                               Text(price,
@@ -386,10 +394,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                                                 .secondRiderPhotoUrl)),
                                                   ]),
                                                 ),
-                                              Text(
-                                                  details == null
-                                                      ? '$_availableSeats places libres'
-                                                      : '${details.seats} place${details.seats == 1 ? '' : 's'} proposée${details.seats == 1 ? '' : 's'}',
+                                              Text(seatsLabel,
                                                   style: text.bodySmall),
                                               if (widget.onTripDetails
                                                   case final openDetails?)
@@ -401,7 +406,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                                           driverOnAccent),
                                                   onPressed: openDetails,
                                                   child: const Text(
-                                                      'Voir le trajet'),
+                                                      'View trip'),
                                                 ),
                                             ],
                                           ),
@@ -411,7 +416,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                               ] else
                                 const DriverCard(
                                     child: Text(
-                                        'Aucun trajet prêt, à venir ou en cours')),
+                                        'No ready, upcoming, or active trips yet')),
                               const SizedBox(height: driverSectionGap),
                               if (widget.vehicleCount case final count?) ...[
                                 const SizedBox(height: driverSectionGap),
@@ -421,20 +426,20 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                     onTap: widget.onVehicles,
                                     borderRadius: BorderRadius.circular(16),
                                     child: _Pill(count == 1
-                                        ? '1 véhicule'
-                                        : '$count véhicules'),
+                                        ? '1 vehicle'
+                                        : '$count vehicles'),
                                   ),
                                 ),
                               ] else if (widget.vehiclesLoading) ...[
                                 const SizedBox(height: driverSectionGap),
-                                const Text('Chargement des véhicules…'),
+                                const Text('Loading vehicles…'),
                               ] else if (widget.onRetryVehicles != null)
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton(
                                     onPressed: widget.onRetryVehicles,
                                     child: const Text(
-                                        'Véhicules indisponibles · Réessayer'),
+                                        'Vehicles unavailable · Try again'),
                                   ),
                                 ),
                               if (widget.onVehicles != null ||
@@ -442,29 +447,29 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                   widget.onTrips != null ||
                                   widget.onRequests != null) ...[
                                 const SizedBox(height: 14),
-                                Text('Accès rapide', style: text.titleMedium),
+                                Text('Quick access', style: text.titleMedium),
                                 const SizedBox(height: 8),
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     for (final (label, icon, action) in [
                                       (
-                                        'Mes véhicules',
+                                        'My vehicles',
                                         Icons.directions_car_outlined,
                                         widget.onVehicles
                                       ),
                                       (
-                                        'Publier',
+                                        'Publish',
                                         Icons.send_outlined,
                                         widget.onPublish
                                       ),
                                       (
-                                        'Mes trajets',
+                                        'My trips',
                                         Icons.calendar_month_outlined,
                                         widget.onTrips
                                       ),
                                       (
-                                        'Demandes reçues',
+                                        'Received requests',
                                         Icons.inbox_outlined,
                                         widget.onRequests
                                       ),
@@ -501,8 +506,8 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                     5,
                                     Text(
                                         overview == null
-                                            ? 'Données de démonstration'
-                                            : 'Données locales · cette session uniquement',
+                                            ? 'Demo data'
+                                            : 'Local data · this session only',
                                         style: text.bodySmall)),
                               ],
                             ],
@@ -566,10 +571,10 @@ class _Metric extends StatelessWidget {
         children: [
           Icon(
             switch (label) {
-              'À venir' => Icons.calendar_today_outlined,
-              'En cours' => Icons.alt_route_rounded,
-              'Terminés' => Icons.task_alt_rounded,
-              'Note' => Icons.star_outline,
+              'Upcoming' => Icons.calendar_today_outlined,
+              'In progress' => Icons.alt_route_rounded,
+              'Completed' => Icons.task_alt_rounded,
+              'Rating' => Icons.star_outline,
               _ => Icons.directions_car_outlined,
             },
             color: driverAccent,
@@ -581,9 +586,7 @@ class _Metric extends StatelessWidget {
             duration: Duration(milliseconds: animate ? 1300 : 0),
             curve: Curves.easeOutCubic,
             builder: (_, current, child) => Text(
-              current
-                  .toStringAsFixed(label == 'Note' ? 1 : 0)
-                  .replaceAll('.', ','),
+              current.toStringAsFixed(label == 'Rating' ? 1 : 0),
               style: text.headlineSmall
                   ?.copyWith(fontSize: 20, fontWeight: FontWeight.w800),
             ),
@@ -654,12 +657,12 @@ class _BottomBar extends StatelessWidget {
             children: [
               _BarItem(
                   icon: Icons.home_rounded,
-                  label: 'Accueil',
+                  label: 'Home',
                   onTap: onHome,
                   selected: true),
               _BarItem(
                   icon: Icons.alt_route_outlined,
-                  label: 'Trajets',
+                  label: 'Trips',
                   onTap: onTrips),
               Expanded(
                 child: Center(
@@ -671,7 +674,7 @@ class _BottomBar extends StatelessWidget {
                     ),
                     child: IconButton(
                       onPressed: onPublish,
-                      tooltip: 'Publier un trajet',
+                      tooltip: 'Publish a trip',
                       color: driverOnAccent,
                       disabledColor: driverText.withValues(alpha: .55),
                       icon: const Icon(Icons.add_rounded),
@@ -690,7 +693,7 @@ class _BottomBar extends StatelessWidget {
                 icon: onVehicles == null
                     ? Icons.person_outline
                     : Icons.directions_car_outlined,
-                label: onVehicles == null ? 'Profil' : 'Véhicules',
+                label: onVehicles == null ? 'Profile' : 'Vehicles',
                 onTap: onVehicles ?? onProfile,
               ),
             ],

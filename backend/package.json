@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "create-admin": "node scripts/create-admin.js",
+    "db:migrate": "node scripts/migrate.js",
     "test": "jest --runInBand",
     "lint": "eslint src server.js"
   },

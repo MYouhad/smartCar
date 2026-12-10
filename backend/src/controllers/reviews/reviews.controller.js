@@ -1,40 +1,31 @@
 const service = require('../../services/reviews/reviews.service');
 
 async function create(req, res) {
-  const review = await service.create(req.user.uid, req.body);
-  return res.status(201).json(review);
-}
-
-async function listByDriver(req, res) {
-  const summary = await service.listByDriver(req.params.driverId);
-  return res.json(summary);
-}
-
-async function listByUser(req, res) {
-  const summary = await service.listByDriver(req.params.userId);
-  return res.json(summary);
-}
-
-async function getMySummary(req, res) {
-  const summary = await service.getMySummary(req.user.uid);
-  return res.json(summary);
+  return res.status(201).json(await service.create(req.user.uid, req.body));
 }
 
 async function listByTrip(req, res) {
   const reviews = await service.listByTrip(req.params.tripId);
-  return res.json(reviews);
+  if (reviews === null) return res.status(404).json({ error: 'Trip not found' });
+  return res.json({ reviews });
 }
 
-async function listMine(req, res) {
-  const reviews = await service.listMine(req.user.uid);
-  return res.json(reviews);
+async function listByUser(req, res) {
+  const reviews = await service.listByUser(req.params.userId);
+  if (reviews === null) return res.status(404).json({ error: 'User not found' });
+  return res.json({ reviews });
 }
 
-module.exports = {
-  create,
-  listByDriver,
-  listByUser,
-  getMySummary,
-  listByTrip,
-  listMine,
-};
+async function meSummary(req, res) {
+  const summary = await service.meSummary(req.user.uid);
+  if (summary === null) return res.status(404).json({ error: 'User not found' });
+  return res.json(summary);
+}
+
+async function summaryForUser(req, res) {
+  const summary = await service.summaryForUser(req.params.userId);
+  if (summary === null) return res.status(404).json({ error: 'User not found' });
+  return res.json(summary);
+}
+
+module.exports = { create, listByTrip, listByUser, meSummary, summaryForUser };

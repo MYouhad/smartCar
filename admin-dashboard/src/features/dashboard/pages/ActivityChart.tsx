@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { formatNumber } from '../../../utils/display';
 
 export type AnalyticsPeriod = '7d' | '30d' | '90d';
 export type ActivityMetric = 'users' | 'trips' | 'bookings';
@@ -45,7 +46,7 @@ function tickStep(maximum: number) {
 
 function formatDate(value: string, period: AnalyticsPeriod) {
   const date = new Date(`${value}T00:00:00Z`);
-  return new Intl.DateTimeFormat(undefined, period === '7d'
+  return new Intl.DateTimeFormat('en-US', period === '7d'
     ? { weekday: 'short', timeZone: 'UTC' }
     : { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date);
 }
@@ -141,7 +142,7 @@ export default function ActivityChart({
           </button>
         ))}
         <strong className="ops-chart-total">
-          {loading || points === null ? '—' : total.toLocaleString()}
+          {loading || points === null ? '—' : formatNumber(total)}
           <span>{metricLabel.toLowerCase()} in period</span>
         </strong>
       </div>
@@ -166,12 +167,12 @@ export default function ActivityChart({
             viewBox={`0 0 ${width} ${HEIGHT}`}
             preserveAspectRatio="none"
             role="img"
-            aria-label={`${metricLabel} per day for the last ${period.slice(0, -1)} days. ${total.toLocaleString()} total.`}
+            aria-label={`${metricLabel} per day for the last ${period.slice(0, -1)} days. ${formatNumber(total)} total.`}
             onPointerMove={handlePointerMove}
             onPointerLeave={() => setHoverIndex(null)}
           >
             <title>{metricLabel} by day</title>
-            <desc>Daily counts over the selected period. Total: {total.toLocaleString()}.</desc>
+            <desc>Daily counts over the selected period. Total: {formatNumber(total)}.</desc>
             {ticks.map((value) => (
               <g key={value}>
                 <line
@@ -182,7 +183,7 @@ export default function ActivityChart({
                   className="ops-chart-grid"
                 />
                 <text x={PLOT.left - 10} y={y(value) + 4} textAnchor="end" className="ops-chart-axis">
-                  {value.toLocaleString()}
+                  {formatNumber(value)}
                 </text>
               </g>
             ))}
@@ -227,7 +228,7 @@ export default function ActivityChart({
             <span className="ops-chart-legend"><span aria-hidden="true" />{metricLabel}</span>
             <output className="ops-chart-tooltip" aria-live="polite">
               {highlightedPoint
-                ? `${formatDate(highlightedPoint.date, period)} · ${highlightedPoint[metric].toLocaleString()} ${metricLabel.toLowerCase()}`
+                ? `${formatDate(highlightedPoint.date, period)} · ${formatNumber(highlightedPoint[metric])} ${metricLabel.toLowerCase()}`
                 : hasActivity ? 'Move over the chart to inspect a day' : 'Daily count'}
             </output>
           </div>

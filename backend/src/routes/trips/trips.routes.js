@@ -4,7 +4,6 @@ const validate = require('../../middlewares/validate.middleware');
 const schemas = require('../../validators/trips/trips.validator');
 const asyncHandler = require('../../utils/async-handler');
 const controller = require('../../controllers/trips/trips.controller');
-const searchController = require('../../controllers/trips/trip_search.controller');
 
 const router = express.Router();
 
@@ -13,8 +12,8 @@ router.use((_req, res, next) => {
   next();
 });
 router.use(authenticate);
-router.get('/search', asyncHandler(searchController.search));
-router.get('/:id/details', asyncHandler(searchController.details));
+router.get('/search', validate(schemas.search, 'query'), asyncHandler(controller.search));
+router.get('/search/:id', asyncHandler(controller.searchDetails));
 router.get('/', asyncHandler(controller.list));
 router.get('/:id', asyncHandler(controller.get));
 router.post('/', validate(schemas.create), asyncHandler(controller.create));
