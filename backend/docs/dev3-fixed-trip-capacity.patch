@@ -1,0 +1,228 @@
+diff --git a/backend/src/services/reservations/reservations.service.js b/backend/src/services/reservations/reservations.service.js
+index a339f16..dd2c47a 100644
+--- a/backend/src/services/reservations/reservations.service.js
++++ b/backend/src/services/reservations/reservations.service.js
+@@ -1,9 +1,15 @@
+ const reservationsRepository = require('../../repositories/reservations/reservations.repository');
++const { remainingSeats, confirmedSeatCount, findConfirmedBookings } = require('../../repositories/trips/trip-capacity');
+ 
+ function reservationError(statusCode, publicMessage) {
+   return Object.assign(new Error(publicMessage), { statusCode, publicMessage });
+ }
+ 
++async function availableSeats(trip, transaction) {
++  const bookings = await findConfirmedBookings([trip.id], transaction);
++  return remainingSeats(trip.seats, confirmedSeatCount(bookings));
++}
++
+ async function create(firebaseUid, { tripId, seatsBooked }) {
+   return reservationsRepository.transaction(async (transaction) => {
+     const passengerId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
+@@ -29,7 +35,7 @@ async function create(firebaseUid, { tripId, seatsBooked }) {
+       throw reservationError(409, 'You already have an active reservation for this trip');
+     }
+ 
+-    if (Number(trip.seats) < seatsBooked) {
++    if (await availableSeats(trip, transaction) < seatsBooked) {
+       throw reservationError(409, 'Not enough available seats');
+     }
+ 
+@@ -51,13 +57,8 @@ async function listDriverRequests(firebaseUid, filters) {
+ async function accept(firebaseUid, reservationId) {
+   return reservationsRepository.transaction(async (transaction) => {
+     const driverId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
+-    const booking = await reservationsRepository.findBookingForUpdate(reservationId, transaction);
+-    if (!booking) {
+-      throw reservationError(404, 'Reservation not found');
+-    }
+-
+-    const trip = await reservationsRepository.findTripForUpdate(booking.tripId, transaction);
+-    if (!trip || trip.driverId !== driverId) {
++    const { trip, booking } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
++    if (!booking || trip.driverId !== driverId) {
+       throw reservationError(404, 'Reservation not found');
+     }
+ 
+@@ -69,15 +70,10 @@ async function accept(firebaseUid, reservationId) {
+       throw reservationError(409, 'Trip is no longer open for accepting reservations');
+     }
+ 
+-    if (Number(trip.seats) < Number(booking.seatsBooked)) {
++    if (await availableSeats(trip, transaction) < Number(booking.seatsBooked)) {
+       throw reservationError(409, 'Not enough available seats to accept this reservation');
+     }
+ 
+-    await trip.update(
+-      { seats: Number(trip.seats) - Number(booking.seatsBooked) },
+-      { transaction },
+-    );
+-
+     return reservationsRepository.updateBookingStatus(booking, 'CONFIRMED', transaction);
+   });
+ }
+@@ -85,13 +81,8 @@ async function accept(firebaseUid, reservationId) {
+ async function reject(firebaseUid, reservationId) {
+   return reservationsRepository.transaction(async (transaction) => {
+     const driverId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
+-    const booking = await reservationsRepository.findBookingForUpdate(reservationId, transaction);
+-    if (!booking) {
+-      throw reservationError(404, 'Reservation not found');
+-    }
+-
+-    const trip = await reservationsRepository.findTripForUpdate(booking.tripId, transaction);
+-    if (!trip || trip.driverId !== driverId) {
++    const { trip, booking } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
++    if (!booking || trip.driverId !== driverId) {
+       throw reservationError(404, 'Reservation not found');
+     }
+ 
+@@ -106,7 +97,7 @@ async function reject(firebaseUid, reservationId) {
+ async function cancel(firebaseUid, reservationId) {
+   return reservationsRepository.transaction(async (transaction) => {
+     const passengerId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
+-    const booking = await reservationsRepository.findBookingForUpdate(reservationId, transaction);
++    const { trip, booking } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
+     if (!booking || booking.passengerId !== passengerId) {
+       throw reservationError(404, 'Reservation not found');
+     }
+@@ -115,22 +106,10 @@ async function cancel(firebaseUid, reservationId) {
+       throw reservationError(409, 'Only pending or confirmed reservations can be cancelled');
+     }
+ 
+-    const trip = await reservationsRepository.findTripForUpdate(booking.tripId, transaction);
+-    if (!trip) {
+-      throw reservationError(404, 'Trip not found');
+-    }
+-
+     if (trip.status !== 'published') {
+       throw reservationError(409, 'Cannot cancel a reservation after the trip has started, completed, or been cancelled');
+     }
+ 
+-    if (booking.status === 'CONFIRMED') {
+-      await trip.update(
+-        { seats: Number(trip.seats) + Number(booking.seatsBooked) },
+-        { transaction },
+-      );
+-    }
+-
+     return reservationsRepository.updateBookingStatus(booking, 'CANCELLED', transaction);
+   });
+ }
+diff --git a/backend/src/repositories/reservations/reservations.repository.js b/backend/src/repositories/reservations/reservations.repository.js
+index bba50ef..a0e2207 100644
+--- a/backend/src/repositories/reservations/reservations.repository.js
++++ b/backend/src/repositories/reservations/reservations.repository.js
+@@ -1,4 +1,4 @@
+-const { Op } = require('sequelize');
++const { Op, Transaction } = require('sequelize');
+ const sequelize = require('../../config/database');
+ const Booking = require('../../models/booking');
+ const Trip = require('../../models/trip');
+@@ -6,8 +6,9 @@ const Vehicle = require('../../models/vehicle');
+ const Review = require('../../models/review');
+ const { User } = require('../../services/authentication/authentication.service');
+ const { findOwnerId, requireOwnerId } = require('../driver-owner');
++const { remainingSeats, confirmedSeatCount, findConfirmedBookings } = require('../trips/trip-capacity');
+ 
+-function serializeReservation(booking, { reviewedTripIds = new Set() } = {}) {
++function serializeReservation(booking, { reviewedTripIds, confirmedSeats }) {
+   const trip = booking.trip || null;
+   const driver = trip?.driver || null;
+   const vehicle = trip?.vehicle || null;
+@@ -46,7 +47,7 @@ function serializeReservation(booking, { reviewedTripIds = new Set() } = {}) {
+       origin: trip.origin,
+       destination: trip.destination,
+       departureAt: trip.departureAt instanceof Date ? trip.departureAt.toISOString() : trip.departureAt,
+-      availableSeats: Number(trip.seats),
++      availableSeats: remainingSeats(trip.seats, confirmedSeats),
+       contributionDh: trip.contributionDh === null || trip.contributionDh === undefined
+         ? null
+         : Number(trip.contributionDh),
+@@ -69,8 +70,17 @@ function serializeReservation(booking, { reviewedTripIds = new Set() } = {}) {
+   };
+ }
+ 
++async function serializeReservations(bookings, transaction, reviewedTripIds = new Set()) {
++  const tripIds = [...new Set(bookings.map((booking) => booking.tripId))];
++  const confirmed = tripIds.length ? await findConfirmedBookings(tripIds, transaction) : [];
++  return bookings.map((booking) => serializeReservation(booking, {
++    reviewedTripIds,
++    confirmedSeats: confirmedSeatCount(confirmed.filter((row) => row.tripId === booking.tripId)),
++  }));
++}
++
+ function transaction(operation) {
+-  return sequelize.transaction(operation);
++  return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, operation);
+ }
+ 
+ async function resolveUserId(firebaseUid, transactionHandle) {
+@@ -88,11 +98,18 @@ async function findTripForUpdate(tripId, transactionHandle) {
+   });
+ }
+ 
+-async function findBookingForUpdate(bookingId, transactionHandle) {
+-  return Booking.findByPk(bookingId, {
+-    transaction: transactionHandle,
+-    lock: transactionHandle?.LOCK.UPDATE,
++async function findTripAndBookingForUpdate(bookingId, transaction) {
++  // The trip ID is immutable. Discover it without taking a booking lock.
++  const candidate = await Booking.findByPk(bookingId, {
++    attributes: ['tripId'], transaction,
++  });
++  if (!candidate) return {};
++  const trip = await findTripForUpdate(candidate.tripId, transaction);
++  if (!trip) return {};
++  const booking = await Booking.findByPk(bookingId, {
++    transaction, lock: transaction.LOCK.UPDATE,
+   });
++  return { trip, booking };
+ }
+ 
+ async function findActiveBookingForPassenger(tripId, passengerId, transactionHandle) {
+@@ -128,7 +145,8 @@ async function createBooking({ tripId, passengerId, seatsBooked }, transactionHa
+       },
+     ],
+   });
+-  return serializeReservation(full);
++  const [reservation] = await serializeReservations([full], transactionHandle);
++  return reservation;
+ }
+ 
+ async function updateBookingStatus(booking, status, transactionHandle) {
+@@ -151,7 +169,8 @@ async function updateBookingStatus(booking, status, transactionHandle) {
+       },
+     ],
+   });
+-  return serializeReservation(full);
++  const [reservation] = await serializeReservations([full], transactionHandle);
++  return reservation;
+ }
+ 
+ async function listForPassenger(firebaseUid, scope = 'all') {
+@@ -180,7 +199,7 @@ async function listForPassenger(firebaseUid, scope = 'all') {
+   });
+   const reviewedTripIds = new Set(reviews.map((r) => r.tripId));
+ 
+-  const serialized = bookings.map((b) => serializeReservation(b, { reviewedTripIds }));
++  const serialized = await serializeReservations(bookings, undefined, reviewedTripIds);
+   if (scope === 'upcoming') {
+     return serialized.filter((r) => ['PENDING', 'CONFIRMED'].includes(r.status) && ['published', 'in_progress'].includes(r.trip?.status));
+   }
+@@ -218,14 +237,14 @@ async function listForDriver(firebaseUid, { status, tripId } = {}) {
+     order: [['createdAt', 'DESC']],
+   });
+ 
+-  return bookings.map((b) => serializeReservation(b));
++  return serializeReservations(bookings);
+ }
+ 
+ module.exports = {
+   transaction,
+   resolveUserId,
+   findTripForUpdate,
+-  findBookingForUpdate,
++  findTripAndBookingForUpdate,
+   findActiveBookingForPassenger,
+   createBooking,
+   updateBookingStatus,
