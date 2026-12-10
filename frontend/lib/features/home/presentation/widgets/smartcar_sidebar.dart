@@ -10,6 +10,7 @@ import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/pages/edit_profile_page.dart';
 import '../../../trips/presentation/pages/my_trips_page.dart';
 import '../../../trips/presentation/providers/trip_provider.dart';
+import '../../../messaging/presentation/pages/conversations_page.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
 
 class SmartCarSidebar extends ConsumerStatefulWidget {
@@ -138,16 +139,16 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
                               radius: 22,
                               backgroundColor:
                                   AppColors.primary.withValues(alpha: 0.12),
-                              backgroundImage: (photoUrl != null &&
-                                      photoUrl.isNotEmpty)
-                                  ? (photoUrl.startsWith('data:')
-                                      ? MemoryImage(
-                                          base64Decode(
-                                            photoUrl.split(',').last,
-                                          ),
-                                        ) as ImageProvider
-                                      : NetworkImage(photoUrl))
-                                  : null,
+                              backgroundImage:
+                                  (photoUrl != null && photoUrl.isNotEmpty)
+                                      ? (photoUrl.startsWith('data:')
+                                          ? MemoryImage(
+                                              base64Decode(
+                                                photoUrl.split(',').last,
+                                              ),
+                                            ) as ImageProvider
+                                          : NetworkImage(photoUrl))
+                                      : null,
                               child: (photoUrl == null || photoUrl.isEmpty)
                                   ? Text(
                                       firstName.isNotEmpty
@@ -236,13 +237,23 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
                   onTap: () {
                     if (isDriver && user?.isUniversityVerified == true) {
                       ref.invalidate(myTripsProvider);
-                      _navigateTo(context, const MyTripsPage(
-                        showHistory: true,
-                      ));
+                      _navigateTo(
+                          context,
+                          const MyTripsPage(
+                            showHistory: true,
+                          ));
                     } else {
                       _showPlaceholder(context, 'History');
                     }
                   },
+                ),
+                _SidebarItem(
+                  icon: Icons.forum_outlined,
+                  label: 'Messages',
+                  selected: selectedLabel == 'Messages',
+                  onHoverChanged: (h) =>
+                      setState(() => _hoveredLabel = h ? 'Messages' : null),
+                  onTap: () => _navigateTo(context, const ConversationsPage()),
                 ),
                 _SidebarItem(
                   icon: Icons.support_agent_rounded,
