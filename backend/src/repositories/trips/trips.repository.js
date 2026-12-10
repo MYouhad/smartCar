@@ -5,15 +5,16 @@ const Vehicle = require('../../models/vehicle');
 const Booking = require('../../models/booking');
 const { User } = require('../../services/authentication/authentication.service');
 const { findOwnerId, requireOwnerId } = require('../driver-owner');
+const { confirmedSeatCount, remainingSeats, findConfirmedBookings } = require('./trip-capacity');
 
-function serialize(trip, confirmedBookings = []) {
+function serialize(trip, confirmedBookings = [], passengerNames = new Map()) {
   const { id, status, origin, destination, departureAt, vehicleId, seats, contributionDh } = trip;
-  const confirmedSeats = countSeats(confirmedBookings);
+  const confirmedSeats = confirmedSeatCount(confirmedBookings);
   return {
     id,
     status,
     confirmedPassengerNames: confirmedBookings
-      .map((booking) => booking.passenger?.fullName)
+      .map((booking) => passengerNames.get(booking.passengerId))
       .filter(Boolean),
     details: {
       origin,
@@ -21,7 +22,7 @@ function serialize(trip, confirmedBookings = []) {
       departureAt: departureAt.toISOString(),
       vehicleId,
       seats,
-      availableSeats: Math.max(0, seats - confirmedSeats),
+      availableSeats: remainingSeats(seats, confirmedSeats),
       confirmedSeats,
       contributionDh,
       paymentMethod: 'CASH',
@@ -30,18 +31,19 @@ function serialize(trip, confirmedBookings = []) {
   };
 }
 
-function countSeats(bookings) {
-  return bookings.reduce((total, booking) => total + Number(booking.seatsBooked), 0);
+async function findPassengerNames(bookings, transaction) {
+  if (!bookings.length) return new Map();
+  const passengers = await User.findAll({
+    where: { id: [...new Set(bookings.map((booking) => booking.passengerId))] },
+    attributes: ['id', 'fullName'],
+    transaction,
+  });
+  return new Map(passengers.map((passenger) => [passenger.id, passenger.fullName]));
 }
 
-function findConfirmedBookings(tripIds, transaction) {
-  return Booking.findAll({
-    where: { tripId: tripIds, status: 'CONFIRMED' },
-    attributes: ['tripId', 'seatsBooked'],
-    include: [{ model: User, as: 'passenger', attributes: ['fullName'] }],
-    transaction,
-    lock: transaction ? { level: transaction.LOCK.UPDATE, of: Booking } : undefined,
-  });
+async function serializeWithBookings(trip, transaction) {
+  const bookings = await findConfirmedBookings([trip.id], transaction);
+  return serialize(trip, bookings, await findPassengerNames(bookings, transaction));
 }
 
 async function findRow(firebaseUid, id, transaction) {
@@ -60,15 +62,17 @@ async function list(firebaseUid) {
   const trips = await Trip.findAll({ where: { driverId } });
   if (!trips.length) return [];
   const bookings = await findConfirmedBookings(trips.map((trip) => trip.id));
+  const passengerNames = await findPassengerNames(bookings);
   return trips.map((trip) => serialize(
     trip,
     bookings.filter((booking) => booking.tripId === trip.id),
+    passengerNames,
   ));
 }
 
 async function find(firebaseUid, id, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
-  return trip ? serialize(trip, await findConfirmedBookings([id], transaction)) : undefined;
+  return trip ? serializeWithBookings(trip, transaction) : undefined;
 }
 
 async function create(firebaseUid, details, transaction) {
@@ -79,7 +83,7 @@ async function create(firebaseUid, details, transaction) {
 async function update(firebaseUid, id, details, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
   return trip
-    ? serialize(await trip.update(details, { transaction }), await findConfirmedBookings([id], transaction))
+    ? serializeWithBookings(await trip.update(details, { transaction }), transaction)
     : undefined;
 }
 
@@ -92,7 +96,7 @@ async function setStatus(firebaseUid, id, status, transaction) {
       transaction,
     });
   }
-  return serialize(await trip.update({ status }, { transaction }), await findConfirmedBookings([id], transaction));
+  return serializeWithBookings(await trip.update({ status }, { transaction }), transaction);
 }
 
 function transaction(operation) {
@@ -109,10 +113,7 @@ function containsLike(value) {
 }
 
 function calculateAvailableSeats(trip) {
-  const confirmedSeats = countSeats(
-    (trip.bookings || []).filter((booking) => booking.status === 'CONFIRMED'),
-  );
-  return Math.max(0, Number(trip.seats) - confirmedSeats);
+  return remainingSeats(trip.seats, confirmedSeatCount(trip.bookings || []));
 }
 
 function publicTripResponse(trip) {
