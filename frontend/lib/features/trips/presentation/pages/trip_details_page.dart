@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/theme/app_colors.dart';
 import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
 import '../../../vehicles/presentation/vehicle_theme.dart';
@@ -14,7 +15,6 @@ import '../trip_api_error.dart';
 import '../widgets/trip_publish_controls.dart';
 import 'active_trip_page.dart';
 import 'publish_trip_page.dart';
-import '../../../reviews/presentation/pages/reviews_page.dart';
 
 String tripDateLabel(DateTime departure) {
   return DateFormat('EEE, MMM d, y · h:mm a', 'en_US')
@@ -410,32 +410,20 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                     const Icon(Icons.event_seat_outlined,
                                         color: driverAccent, size: 18),
                                     const SizedBox(width: 8),
-                                    const Expanded(
-                                        child: Text('Seats offered',
-                                            style: TextStyle(
+                                    Expanded(
+                                        child: Text(
+                                            trip.availableSeats == null
+                                                ? 'Seats offered'
+                                                : 'Seats available',
+                                            style: const TextStyle(
                                                 fontWeight: FontWeight.w800))),
-                                    Text('${details.seats}',
+                                    Text('${trip.availableSeats ?? details.seats}',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.w800)),
                                   ]),
                                 ],
                               ),
                             ),
-                            if (trip.status == TripStatus.completed) ...[
-                              const SizedBox(height: driverSectionGap),
-                              OutlinedButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push<void>(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          ReviewsPage(tripId: trip.id),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.rate_review_outlined),
-                                label: const Text('View reviews'),
-                              ),
-                            ],
                             if (trip.isUpcoming(now)) ...[
                               const SizedBox(height: driverSectionGap),
                               Column(

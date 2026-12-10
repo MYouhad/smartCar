@@ -478,7 +478,9 @@ class _TripCard extends StatelessWidget {
                   if (date.contains(' · '))
                     _TripMeta(Icons.schedule_outlined, date.split(' · ').last),
                   _TripMeta(Icons.event_seat_outlined,
-                      '${trip.details.seats} seats offered'),
+                      trip.availableSeats == null
+                          ? '${trip.details.seats} seats offered'
+                          : '${trip.availableSeats} seats available'),
                   TripNote(tripContributionLabel(trip)),
                 ]),
                 if (onEdit != null && onCancel != null) ...[

@@ -94,6 +94,9 @@ class ApiTripRepository implements TripRepository {
     }
     return Trip(
       id: value['id'] as String,
+      confirmedPassengerNames:
+          (value['confirmedPassengerNames'] as List<dynamic>?)?.cast<String>(),
+      availableSeats: (details['availableSeats'] as num?)?.toInt(),
       status: switch (value['status']) {
         'published' => TripStatus.published,
         'cancelled' => TripStatus.cancelled,
