@@ -8,7 +8,17 @@ class Reservation {
     required this.status,
     required this.createdAt,
     required this.updatedAt,
+    this.offeredPrice,
+    this.acceptedPrice,
+    this.driverPrice,
+    this.expired = false,
     this.rejectionReason,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.pickupAddress,
+    this.destinationLatitude,
+    this.destinationLongitude,
+    this.destinationAddress,
     this.trip,
     this.passenger,
   });
@@ -19,7 +29,15 @@ class Reservation {
   final ReservationStatus status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final int? offeredPrice, acceptedPrice, driverPrice;
+  final bool expired;
   final String? rejectionReason;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final String? pickupAddress;
+  final double? destinationLatitude;
+  final double? destinationLongitude;
+  final String? destinationAddress;
   final ReservationTrip? trip;
   final ReservationPerson? passenger;
 }
