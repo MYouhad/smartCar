@@ -122,12 +122,50 @@ class _RequestsScreenState extends State<_RequestsScreen> {
         if (!mounted || confirmed != true) return;
       }
 
-      await repository.decide(
-        request.id,
-        accept
-            ? DriverReservationStatus.accepted
-            : DriverReservationStatus.rejected,
-      );
+      if (accept &&
+          request.offeredPrice != null &&
+          repository is ApiDriverReservationRepository) {
+        var quote = request.offeredPrice!;
+        final price = await showDialog<int>(
+            context: context,
+            builder: (c) => StatefulBuilder(
+                builder: (c, update) => AlertDialog(
+                        title: const Text('Reply with a fare'),
+                        content:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(
+                              'Passenger offered ${request.offeredPrice} MAD per seat. They must confirm your reply.'),
+                          TextFormField(
+                              initialValue: '${request.offeredPrice}',
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                  labelText: 'Your price · MAD per seat'),
+                              onChanged: (v) =>
+                                  update(() => quote = int.tryParse(v) ?? 0)),
+                        ]),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(c),
+                              child: const Text('Back')),
+                          FilledButton(
+                              onPressed: quote > 0 && quote <= 999999
+                                  ? () => Navigator.pop(c, quote)
+                                  : null,
+                              child: const Text('Send offer'))
+                        ])));
+        if (price == null || !mounted) {
+          if (mounted) setState(() => _offset = 0);
+          return;
+        }
+        await repository.quote(request.id, price);
+      } else {
+        await repository.decide(
+          request.id,
+          accept
+              ? DriverReservationStatus.accepted
+              : DriverReservationStatus.rejected,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _leaving = true;
@@ -138,13 +176,14 @@ class _RequestsScreenState extends State<_RequestsScreen> {
       setState(() {
         _pending = _pending.where((item) => item.id != request.id).toList();
         _message = accept
-            ? '${request.passengerName} · request accepted ✓'
+            ? '${request.passengerName} · offer sent'
             : '${request.passengerName} · request declined';
       });
       await _load();
     } catch (_) {
       if (mounted) {
-        setState(() => _message = 'Could not complete the action. Please try again.');
+        setState(() =>
+            _message = 'Could not complete the action. Please try again.');
       }
     } finally {
       if (mounted) {
@@ -193,15 +232,13 @@ class _RequestsScreenState extends State<_RequestsScreen> {
                       const SizedBox(width: 42),
                     ],
                   ),
-                  if (widget.isPreview)
-                    const Text('Local preview · demo data'),
+                  if (widget.isPreview) const Text('Local preview · demo data'),
                   const SizedBox(height: 6),
                   if (_pending.isNotEmpty)
                     const DriverCard(
                       color: driverHighlight,
                       padding: 12,
-                      child: Text(
-                          'Swipe right to accept or left to decline'),
+                      child: Text('Swipe right to reply or left to decline'),
                     ),
                   const SizedBox(height: 18),
                   if (widget.repository == null)
@@ -381,7 +418,7 @@ class _RequestsScreenState extends State<_RequestsScreen> {
             child: FilledButton.icon(
               onPressed: onPressed,
               icon: const Icon(Icons.check, size: 18),
-              label: const Text('Accept'),
+              label: const Text('Reply'),
             ),
           )
         : Tooltip(
@@ -472,15 +509,15 @@ class _RequestCard extends StatelessWidget {
                         child: _RequestField('Pickup', request.pickup,
                             showFullDetails: showFullDetails)),
                     const SizedBox(width: 10),
-                    Expanded(child: _RequestField('Departure', '$date · $time')),
+                    Expanded(
+                        child: _RequestField('Departure', '$date · $time')),
                   ],
                 ),
                 const SizedBox(height: 14),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                        child: _RequestField('Seats', '${request.seats}')),
+                    Expanded(child: _RequestField('Seats', '${request.seats}')),
                     const SizedBox(width: 14),
                     Expanded(
                       child: _RequestField(
