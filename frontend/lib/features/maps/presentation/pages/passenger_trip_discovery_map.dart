@@ -69,6 +69,7 @@ class _PassengerTripDiscoveryMapState
   UserLocationTracking _tracking = UserLocationTracking.position;
   String? _selectedTripId;
   bool _hasInteractedWithMap = false;
+  bool _hasAutoFilledPickup = false;
 
   PassengerMapTrip? get _selectedTrip {
     for (final trip in widget.trips) {
@@ -86,6 +87,16 @@ class _PassengerTripDiscoveryMapState
     _destinationController = TextEditingController(
       text: widget.selection.destinationLabel,
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final existingLocation = ref.read(currentLocationProvider).valueOrNull;
+      if (existingLocation != null &&
+          !_hasAutoFilledPickup &&
+          widget.selection.pickupLocation == null &&
+          widget.selection.pickupLabel.trim().isEmpty) {
+        _useCurrentLocationAsPickup(existingLocation);
+      }
+    });
   }
 
   @override
@@ -129,10 +140,14 @@ class _PassengerTripDiscoveryMapState
     ref.listen<AsyncValue<MapLocation>>(currentLocationProvider,
         (previous, next) {
       final location = next.valueOrNull;
-      if (location != null &&
-          _mapController != null &&
-          !_hasInteractedWithMap) {
-        _centerOnLocation(location);
+      if (location != null) {
+        if (!_hasAutoFilledPickup &&
+            widget.selection.pickupLocation == null &&
+            widget.selection.pickupLabel.trim().isEmpty) {
+          _useCurrentLocationAsPickup(location);
+        } else if (_mapController != null && !_hasInteractedWithMap) {
+          _centerOnLocation(location);
+        }
       }
     });
 
@@ -213,6 +228,18 @@ class _PassengerTripDiscoveryMapState
                     'Tap the map to set the $activeLabel',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: () {
+                    final loc = ref.read(currentLocationProvider).valueOrNull;
+                    if (loc != null) {
+                      _useCurrentLocationAsPickup(loc);
+                    } else {
+                      ref.invalidate(currentLocationProvider);
+                    }
+                  },
+                  icon: const Icon(Icons.my_location, size: 16),
+                  label: const Text('Use My Current Location'),
                 ),
                 TextButton.icon(
                   onPressed: _fitRelevantLocations,
@@ -455,12 +482,46 @@ class _PassengerTripDiscoveryMapState
     return layers;
   }
 
+  void _useCurrentLocationAsPickup(MapLocation location) {
+    _hasInteractedWithMap = false;
+    _hasAutoFilledPickup = true;
+    _pickupController.text = 'Your Current Location';
+    setState(() => _activeTarget = _SelectionTarget.pickup);
+    widget.onSelectionChanged(
+      widget.selection.withPickup(
+        label: 'Your Current Location',
+        location: location,
+      ),
+    );
+    if (_mapController != null) {
+      _centerOnLocation(location);
+    }
+  }
+
   List<Marker> _selectionMarkers() {
     final markers = <Marker>[];
+    final currentLocation = ref.read(currentLocationProvider).valueOrNull;
     final pickup = widget.selection.pickupLocation;
     final destination = widget.selection.destinationLocation;
 
-    if (pickup != null) {
+    if (currentLocation != null) {
+      markers.add(
+        Marker(
+          point: _point(currentLocation),
+          size: const Size(44, 44),
+          child: const _StopMapMarker(
+            color: Color(0xFF1D4ED8),
+            icon: Icons.my_location,
+            semanticLabel: 'Your Location',
+          ),
+        ),
+      );
+    }
+
+    if (pickup != null &&
+        (currentLocation == null ||
+            pickup.latitude != currentLocation.latitude ||
+            pickup.longitude != currentLocation.longitude)) {
       markers.add(
         Marker(
           point: _point(pickup),
