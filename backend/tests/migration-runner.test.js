@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runMigrations } = require('../src/config/migration-runner');
+const { migrationFiles, runMigrations } = require('../src/config/migration-runner');
 
 function harness() {
   const history = new Set();
@@ -33,6 +33,25 @@ function tempMigrations(files) {
   for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(directory, name), body);
   return directory;
 }
+
+test('discovers canonical booking and review migrations after Dev4 migrations in stable order', () => {
+  const directory = tempMigrations({
+    '20261210000002-create-reviews.js': 'module.exports={up:async()=>{}};',
+    '20261124000001-legacy.js': 'module.exports={up:async()=>{}};',
+    '20261201000001-legacy-vehicle-documents.js': 'module.exports={up:async()=>{}};',
+    '20261203000100-create-conversations.js': 'module.exports={up:async()=>{}};',
+    '20261210000001-add-booking-rejected-state.js': 'module.exports={up:async()=>{}};',
+  });
+  try {
+    expect(migrationFiles(directory)).toEqual([
+      '20261203000100-create-conversations.js',
+      '20261210000001-add-booking-rejected-state.js',
+      '20261210000002-create-reviews.js',
+    ]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 afterEach(() => jest.restoreAllMocks());
 

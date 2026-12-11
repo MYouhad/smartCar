@@ -25,6 +25,7 @@ jest.mock('../src/models/booking', () => ({
 }));
 jest.mock('../src/models/live-trip-location', () => ({
   upsert: jest.fn(async (location) => mockLocations.set(location.tripId, location)),
+  destroy: jest.fn(async ({ where }) => mockLocations.delete(where.tripId) ? 1 : 0),
   findByPk: jest.fn(async (tripId) => {
     const location = mockLocations.get(tripId);
     return location ? { ...location, destroy: jest.fn(async () => mockLocations.delete(tripId)) } : null;
@@ -37,6 +38,8 @@ const WebSocket = global.WebSocket;
 const { attachMessagingSocket } = require('../src/modules/messaging/messaging.socket');
 const { attachLiveTripLocationSockets } = require('../src/modules/live-trip-location/live-trip-location.socket');
 const { roomFor } = require('../src/modules/live-trip-location/live-trip-location.socket');
+const { terminateTripLocation } = require('../src/modules/live-trip-location/live-trip-location.cleanup');
+const repository = require('../src/repositories/live-trip-location.repository');
 const locationModel = require('../src/models/live-trip-location');
 
 let io;
@@ -95,6 +98,10 @@ beforeEach(() => {
   mockUsers.set('wrong-driver-user', { id: 'wrong-driver-user', firebaseUid: 'wrong-driver-user' });
   mockTrip = { id: mockActiveTripId, driverId: 'driver-user', status: 'in_progress' };
   mockBooking = { id: 'confirmed-booking', tripId: mockActiveTripId, passengerId: 'passenger-user', status: 'CONFIRMED' };
+  repository.publish = jest.fn(async (uid, tripId, latitude, longitude) =>
+    await repository.canPublish(uid, tripId)
+      ? repository.save(tripId, latitude, longitude)
+      : null);
 });
 afterEach(async () => {
   await Promise.all(clients.map((client) => new Promise((resolve) => {
@@ -162,11 +169,28 @@ test('joining after publish receives the latest fresh position; disconnect leave
   for (let attempt = 0; attempt < 20 && io.sockets.adapter.rooms.has(roomFor(mockActiveTripId)); attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
-  expect(io.sockets.adapter.rooms.has(roomFor(mockActiveTripId))).toBe(false);
+  expect(io.sockets.adapter.rooms.get(roomFor(mockActiveTripId))?.size).toBe(1);
 
   mockLocations.get(mockActiveTripId).updatedAt = new Date(Date.now() - 61_000);
   const reconnected = await connect('passenger');
   expect(await emitAck(reconnected, 'trip:location:join', { tripId: mockActiveTripId }, '12'))
     .toMatchObject({ ok: true, location: null });
   expect(mockLocations.has(mockActiveTripId)).toBe(false);
+});
+
+test('terminal trip notifies driver and passenger, evicts both, and rejects later access', async () => {
+  const driver = await connect('driver');
+  const passenger = await connect('passenger');
+  expect(await emitAck(passenger, 'trip:location:join', { tripId: mockActiveTripId }, '31')).toMatchObject({ ok: true });
+  expect(await emitAck(driver, 'trip:location:update', { tripId: mockActiveTripId, latitude: 31.6, longitude: -8 }, '32')).toMatchObject({ ok: true });
+  const driverEnded = packet(driver, (value) => value.includes('trip:location:ended'));
+  const passengerEnded = packet(passenger, (value) => value.includes('trip:location:ended'));
+  mockTrip.status = 'completed';
+  await terminateTripLocation(mockActiveTripId);
+  expect(await driverEnded).toContain(mockActiveTripId);
+  expect(await passengerEnded).toContain(mockActiveTripId);
+  expect(io.sockets.adapter.rooms.get(roomFor(mockActiveTripId))).toBeUndefined();
+  expect(mockLocations.has(mockActiveTripId)).toBe(false);
+  expect(await emitAck(driver, 'trip:location:update', { tripId: mockActiveTripId, latitude: 31.61, longitude: -8 }, '33')).toMatchObject({ ok: false });
+  expect(await emitAck(passenger, 'trip:location:join', { tripId: mockActiveTripId }, '34')).toMatchObject({ ok: false });
 });

@@ -19,6 +19,8 @@ class FakeSocket implements LiveLocationSocket {
   @override
   void onConnect(void Function() callback) {}
   @override
+  void onTripEnded(void Function(String) callback) {}
+  @override
   void onPosition(void Function(Map<String, dynamic>) callback) {}
   @override
   void publish(String tripId, MapLocation location) {}

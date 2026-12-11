@@ -6,7 +6,10 @@ const { QueryTypes } = require('sequelize');
 const defaultSequelize = require('./database');
 
 const LOCK_NAME = 'smartcar:dev4:migrations';
-const DEV4_PREFIX = /^2026120[34]\d{6}-.*\.js$/;
+// Include the Dev4 messaging/location migrations (03/04) and canonical
+// booking/review migrations (10). The 20261201 vehicle migration is owned by
+// the legacy schema path and may already have been applied by model sync.
+const DEV4_PREFIX = /^202612(?:03|04|10)\d{6}-.*\.js$/;
 
 function migrationFiles(directory) {
   return fs.readdirSync(directory)

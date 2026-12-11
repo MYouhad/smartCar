@@ -10,6 +10,7 @@ import '../../../vehicles/presentation/vehicle_provider.dart';
 import '../../../vehicles/presentation/vehicle_theme.dart';
 import '../../domain/entities/trip.dart';
 import '../../../maps/presentation/widgets/live_trip_publisher_host.dart';
+import '../../../maps/presentation/providers/maps_provider.dart';
 import '../providers/trip_provider.dart';
 import '../trip_api_error.dart';
 import '../widgets/trip_publish_controls.dart';
@@ -36,6 +37,15 @@ String tripContributionLabel(Trip trip) {
   final formattedAmount =
       NumberFormat.decimalPattern('en_US').format(amount ?? 0);
   return amount == null || amount == 0 ? 'Free' : '$formattedAmount DH';
+}
+
+Future<T> completeTripAndStopPublisher<T>({
+  required Future<T> Function() complete,
+  required Future<void> Function() stopPublisher,
+}) async {
+  final result = await complete();
+  await stopPublisher();
+  return result;
 }
 
 enum TripDetailsAction { edit, cancel }
@@ -270,7 +280,12 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                     context,
                     action: 'Terminer le trajet',
                     confirmation: 'Confirmer la fin du trajet',
-                    changeStatus: ref.read(tripRepositoryProvider).complete,
+                    changeStatus: (id) async {
+                      return completeTripAndStopPublisher(
+                        complete: () => ref.read(tripRepositoryProvider).complete(id),
+                        stopPublisher: () => ref.read(liveTripLocationServiceProvider(id)).stop(),
+                      );
+                    },
                   ),
         ),
       );

@@ -1,5 +1,6 @@
 const vehicles = require('../../repositories/vehicles/vehicles.repository');
 const { tripsRepository } = require('../../repositories/trips/trips.repository');
+const { clearTripLocation, notifyTripEndedSafely } = require('../../modules/live-trip-location/live-trip-location.cleanup');
 
 function tripError(statusCode, publicMessage) {
   return Object.assign(new Error(publicMessage), { statusCode, publicMessage });
@@ -99,10 +100,11 @@ function update(ownerId, id, changes) {
 }
 
 function cancel(ownerId, id) {
-  return withOwnedTrip(ownerId, id, (trip, transaction) => {
+  return withOwnedTrip(ownerId, id, async (trip, transaction) => {
     requireUpcomingTrip(trip, 'cancelled');
+    await clearTripLocation(id, transaction);
     return tripsRepository.setStatus(ownerId, id, 'cancelled', transaction);
-  });
+  }).then(async (trip) => { await notifyTripEndedSafely(id); return trip; });
 }
 
 function start(ownerId, id) {
@@ -117,12 +119,13 @@ function start(ownerId, id) {
 }
 
 function complete(ownerId, id) {
-  return withOwnedTrip(ownerId, id, (trip, transaction) => {
+  return withOwnedTrip(ownerId, id, async (trip, transaction) => {
     if (trip.status !== 'in_progress') {
       throw tripError(409, 'Only trips in progress can be completed');
     }
+    await clearTripLocation(id, transaction);
     return tripsRepository.setStatus(ownerId, id, 'completed', transaction);
-  });
+  }).then(async (trip) => { await notifyTripEndedSafely(id); return trip; });
 }
 
 module.exports = { publish, update, cancel, start, complete };
