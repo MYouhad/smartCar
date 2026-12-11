@@ -1,3 +1,4 @@
+import 'pickup_sharing.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -282,8 +283,11 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                     confirmation: 'Confirmer la fin du trajet',
                     changeStatus: (id) async {
                       return completeTripAndStopPublisher(
-                        complete: () => ref.read(tripRepositoryProvider).complete(id),
-                        stopPublisher: () => ref.read(liveTripLocationServiceProvider(id)).stop(),
+                        complete: () =>
+                            ref.read(tripRepositoryProvider).complete(id),
+                        stopPublisher: () => ref
+                            .read(liveTripLocationServiceProvider(id))
+                            .stop(),
                       );
                     },
                   ),
@@ -438,7 +442,8 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                                 : 'Seats available',
                                             style: const TextStyle(
                                                 fontWeight: FontWeight.w800))),
-                                    Text('${trip.availableSeats ?? details.seats}',
+                                    Text(
+                                        '${trip.availableSeats ?? details.seats}',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.w800)),
                                   ]),
@@ -469,6 +474,8 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                         label: const Text('Cancel trip')),
                                   ]),
                             ],
+                            if (trip.status == TripStatus.published)
+                              PickupSharing(tripId: trip.id),
                             if (trip.canStart(now)) ...[
                               const SizedBox(height: driverSectionGap),
                               if (!vehicleApproved)
