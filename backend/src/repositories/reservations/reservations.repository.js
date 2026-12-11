@@ -23,7 +23,22 @@ function serializeReservation(booking, { reviewedTripIds = new Set(), confirmedS
     id: booking.id,
     tripId: booking.tripId,
     passengerId: booking.passengerId,
+    offered_price: booking.offeredPrice,
+    driver_price: booking.driverPrice,
+    accepted_price: booking.acceptedPrice,
+    requestGroup: booking.requestGroup,
+    arrivedAt: booking.arrivedAt,
+    startedAt: booking.startedAt,
+    completedAt: booking.completedAt,
+    expired: booking.status === 'PENDING' && (trip?.status !== 'published' ||
+      Date.parse(trip.departureAt) <= Date.now() || remainingSeats(trip.seats, confirmedSeats) < booking.seatsBooked),
     seatsBooked: Number(booking.seatsBooked),
+    pickup_latitude: booking.pickupLatitude ?? null,
+    pickup_longitude: booking.pickupLongitude ?? null,
+    pickup_address: booking.pickupAddress ?? null,
+    destination_latitude: booking.destinationLatitude ?? null,
+    destination_longitude: booking.destinationLongitude ?? null,
+    destination_address: booking.destinationAddress ?? null,
     status: effectiveStatus,
     rawStatus: booking.status,
     createdAt: booking.createdAt instanceof Date ? booking.createdAt.toISOString() : booking.createdAt,
@@ -63,6 +78,8 @@ function serializeReservation(booking, { reviewedTripIds = new Set(), confirmedS
       } : undefined,
       vehicle: vehicle ? {
         id: vehicle.id,
+        registrationNumber: ['CONFIRMED', 'COMPLETED'].includes(effectiveStatus)
+          ? vehicle.registrationNumber : undefined,
         make: vehicle.make,
         model: vehicle.model,
         color: vehicle.color,
@@ -157,7 +174,7 @@ async function findByIdForParticipant(firebaseUid, reservationId) {
         as: 'trip',
         include: [
           { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
         ],
       },
       {
@@ -182,14 +199,48 @@ async function findByIdForParticipant(firebaseUid, reservationId) {
     undefined,
     reviewed ? new Set([reviewed.tripId]) : new Set(),
   );
+  if (booking.passengerId === userId && booking.trip) {
+    const driverId = booking.trip.driverId;
+    const reviews = await Review.findAll({ where: { revieweeId: driverId }, attributes: ['rating'] });
+    reservation.rating = reviews.length
+      ? (reviews.reduce((sum, row) => sum + row.rating, 0) / reviews.length).toFixed(1) : null;
+    reservation.trips = await Trip.count({ where: { driverId, status: 'completed' } });
+    if (booking.status === 'CONFIRMED' && ['published', 'in_progress'].includes(booking.trip.status)) {
+      reservation.location = await require('../live-trip-location.repository').latest(booking.tripId);
+      const moving = booking.trip.status === 'in_progress';
+      reservation.route = await require('../../services/reservations/route-estimate')(
+        reservation.location, moving
+          ? { latitude: booking.destinationLatitude, longitude: booking.destinationLongitude }
+          : { latitude: booking.pickupLatitude, longitude: booking.pickupLongitude });
+
+    }
+  }
   return reservation;
 }
 
-async function createBooking({ tripId, passengerId, seatsBooked }, transactionHandle) {
+async function createBooking({
+  tripId,
+  passengerId,
+  seatsBooked,
+  offeredPrice, requestGroup,
+  pickupLatitude = null,
+  pickupLongitude = null,
+  pickupAddress = null,
+  destinationLatitude = null,
+  destinationLongitude = null,
+  destinationAddress = null,
+}, transactionHandle) {
   const created = await Booking.create({
     tripId,
     passengerId,
     seatsBooked,
+    offeredPrice, requestGroup,
+    pickupLatitude,
+    pickupLongitude,
+    pickupAddress,
+    destinationLatitude,
+    destinationLongitude,
+    destinationAddress,
     status: 'PENDING',
   }, { transaction: transactionHandle });
 
@@ -201,7 +252,7 @@ async function createBooking({ tripId, passengerId, seatsBooked }, transactionHa
         as: 'trip',
         include: [
           { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
         ],
       },
     ],
@@ -220,7 +271,7 @@ async function updateBookingStatus(booking, status, transactionHandle, extraFiel
         as: 'trip',
         include: [
           { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
         ],
       },
       {
@@ -246,7 +297,7 @@ async function listForPassenger(firebaseUid, scope = 'all') {
         as: 'trip',
         include: [
           { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
         ],
       },
     ],
@@ -262,10 +313,10 @@ async function listForPassenger(firebaseUid, scope = 'all') {
 
   const serialized = await serializeReservations(bookings, undefined, reviewedTripIds);
   if (scope === 'upcoming') {
-    return serialized.filter((r) => ['PENDING', 'CONFIRMED'].includes(r.status) && ['published', 'in_progress'].includes(r.trip?.status));
+    return serialized.filter((r) => !r.expired && ['PENDING', 'CONFIRMED'].includes(r.status) && ['published', 'in_progress'].includes(r.trip?.status));
   }
   if (scope === 'history') {
-    return serialized.filter((r) => ['CANCELLED', 'REJECTED', 'COMPLETED'].includes(r.status) || ['completed', 'cancelled'].includes(r.trip?.status));
+    return serialized.filter((r) => r.expired || ['CANCELLED', 'REJECTED', 'COMPLETED'].includes(r.status) || ['completed', 'cancelled'].includes(r.trip?.status));
   }
   return serialized;
 }
@@ -290,7 +341,7 @@ async function listForDriver(firebaseUid, { status, tripId } = {}) {
         as: 'trip',
         where: { driverId },
         include: [
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
         ],
       },
       {
@@ -309,7 +360,16 @@ async function listForDriver(firebaseUid, { status, tripId } = {}) {
   return serialized;
 }
 
+async function closeAlternatives(booking, transaction) {
+  if (!booking.requestGroup) return;
+  await Booking.update({ status: 'CANCELLED' }, {
+    where: { passengerId: booking.passengerId, requestGroup: booking.requestGroup,
+      status: 'PENDING', id: { [Op.ne]: booking.id } }, transaction,
+  });
+}
+
 module.exports = {
+  closeAlternatives,
   transaction,
   resolveUserId,
   resolveVerifiedUserId,
