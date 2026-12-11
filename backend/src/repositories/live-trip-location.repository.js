@@ -1,9 +1,32 @@
 const Trip = require('../models/trip');
 const Booking = require('../models/booking');
 const LiveTripLocation = require('../models/live-trip-location');
+const sequelize = require('../config/database');
 const { findOwnerId } = require('./driver-owner');
 
 const LOCATION_MAX_AGE_MS = 60_000;
+const CLEANUP_BATCH_SIZE = 100;
+
+async function terminate(tripId, transaction) {
+  if (!tripId) return 0;
+  return LiveTripLocation.destroy({ where: { tripId }, transaction });
+}
+
+async function deleteExpired(now = new Date(), limit = CLEANUP_BATCH_SIZE) {
+  const { Op } = require('sequelize');
+  const cutoff = new Date(now.getTime() - LOCATION_MAX_AGE_MS);
+  const rows = await LiveTripLocation.findAll({
+    attributes: ['tripId'], where: { updatedAt: { [Op.lt]: cutoff } },
+    order: [['updatedAt', 'ASC']], limit: Math.min(Math.max(0, limit), CLEANUP_BATCH_SIZE),
+  });
+  if (!rows.length) return 0;
+  return LiveTripLocation.destroy({
+    where: {
+      tripId: { [Op.in]: rows.map((row) => row.tripId) },
+      updatedAt: { [Op.lt]: cutoff },
+    },
+  });
+}
 
 function validCoordinates(latitude, longitude) {
   return Number.isFinite(latitude) && Number.isFinite(longitude) &&
@@ -36,14 +59,38 @@ async function save(tripId, latitude, longitude) {
   return values;
 }
 
+async function publish(firebaseUid, tripId, latitude, longitude) {
+  if (!validCoordinates(latitude, longitude)) {
+    throw Object.assign(new Error('Invalid geographic coordinates'), { statusCode: 400 });
+  }
+  const driverId = await findOwnerId(firebaseUid);
+  if (!driverId) return null;
+  return sequelize.transaction(async (transaction) => {
+    const trip = await Trip.findOne({
+      where: { id: tripId, driverId, status: 'in_progress' },
+      attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE,
+    });
+    if (!trip) return null;
+    const values = { tripId, latitude, longitude, updatedAt: new Date() };
+    await LiveTripLocation.upsert(values, { transaction });
+    return values;
+  });
+}
+
 async function latest(tripId, now = Date.now()) {
   const location = await LiveTripLocation.findByPk(tripId);
   if (!location) return null;
-  if (now - new Date(location.updatedAt).getTime() > LOCATION_MAX_AGE_MS) {
-    await location.destroy();
+  const cutoff = new Date(now - LOCATION_MAX_AGE_MS);
+  if (new Date(location.updatedAt).getTime() < cutoff.getTime()) {
+    // A publisher may refresh the row after findByPk. Delete only if the
+    // persisted timestamp is still stale at deletion time.
+    const { Op } = require('sequelize');
+    await LiveTripLocation.destroy({
+      where: { tripId, updatedAt: { [Op.lt]: cutoff } },
+    });
     return null;
   }
   return { tripId, latitude: location.latitude, longitude: location.longitude, updatedAt: location.updatedAt };
 }
 
-module.exports = { canPublish, canView, save, latest, validCoordinates, LOCATION_MAX_AGE_MS };
+module.exports = { canPublish, canView, save, publish, latest, terminate, deleteExpired, validCoordinates, LOCATION_MAX_AGE_MS, CLEANUP_BATCH_SIZE };

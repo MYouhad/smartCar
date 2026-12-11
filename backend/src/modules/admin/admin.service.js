@@ -4,6 +4,8 @@ const { User } = require('../../services/authentication/authentication.service')
 const Vehicle = require('../../models/vehicle');
 const { vehicleDocumentKinds } = require('../../models/vehicle-document-kinds');
 const Trip = require('../../models/trip');
+const liveTripLocationRepository = require('../../repositories/live-trip-location.repository');
+const { notifyTripEndedSafely } = require('../live-trip-location/live-trip-location.cleanup');
 const Booking = require('../../models/booking');
 const {
   UniversityVerificationRequest,
@@ -334,7 +336,7 @@ async function decideVehicle(vehicleId, actorUid, decision, reason) {
   }
 
   const adminUser = await User.findOne({ where: { firebaseUid: actorUid } });
-  const vehicle = await sequelize.transaction(async (transaction) => {
+  const vehicleResult = await sequelize.transaction(async (transaction) => {
     const vehicle = await Vehicle.findByPk(vehicleId, {
       include: [{ model: User, as: 'owner', attributes: ['firebaseUid'] }],
       transaction,
@@ -353,7 +355,13 @@ async function decideVehicle(vehicleId, actorUid, decision, reason) {
       rejectionReason: normalized === 'REJECTED' ? String(reason).trim() : null,
     }, { transaction });
 
+    let cancelledTripIds = [];
     if (normalized === 'REJECTED') {
+      const cancelledTrips = await Trip.findAll({
+        attributes: ['id'], where: { vehicleId: vehicle.id, status: 'published' },
+        transaction, lock: transaction.LOCK.UPDATE,
+      });
+      cancelledTripIds = cancelledTrips.map((trip) => trip.id);
       await Trip.update({ status: 'cancelled' }, {
         where: { vehicleId: vehicle.id, status: 'published' },
         transaction,
@@ -368,8 +376,18 @@ async function decideVehicle(vehicleId, actorUid, decision, reason) {
         reason: `Vehicle ${vehicle.registrationNumber}: ${normalized === 'REJECTED' ? String(reason).trim() : 'Approved'}`,
       }, { transaction });
     }
-    return vehicle;
+    return { vehicle, cancelledTripIds };
   });
+
+  for (const tripId of vehicleResult.cancelledTripIds) {
+    try {
+      await liveTripLocationRepository.terminate(tripId);
+      await notifyTripEndedSafely(tripId);
+    } catch (error) {
+      console.error(`Post-commit live-location cleanup failed for trip ${tripId}:`, error);
+    }
+  }
+  const vehicle = vehicleResult.vehicle;
 
   return {
     id: vehicle.id,
@@ -444,6 +462,7 @@ async function cancelTrip(tripId, actorUid, reason) {
 
   await sequelize.transaction(async (transaction) => {
     await trip.update({ status: 'cancelled' }, { transaction });
+    await liveTripLocationRepository.terminate(tripId, transaction);
     if (trip.driver?.firebaseUid) {
       await VerificationAudit.create({
         firebaseUid: trip.driver.firebaseUid,
@@ -453,6 +472,12 @@ async function cancelTrip(tripId, actorUid, reason) {
       }, { transaction });
     }
   });
+
+  try {
+    await notifyTripEndedSafely(tripId);
+  } catch (error) {
+    console.error(`Post-commit live-location cleanup failed for trip ${tripId}:`, error);
+  }
 
   return { id: trip.id, status: 'cancelled' };
 }

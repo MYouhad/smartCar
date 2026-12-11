@@ -1,6 +1,7 @@
 const { attachLiveTripLocationSockets } = require('./live-trip-location/live-trip-location.socket');
 const { installMessagingPushIntegration } = require('./notifications/messaging-push.integration');
 const { attachNotificationSockets, setNotificationSocketServer } = require('./notifications/notification.socket');
+const liveTripLocationRepository = require('../repositories/live-trip-location.repository');
 
 const installed = new WeakSet();
 
@@ -13,6 +14,12 @@ function installDev4Integrations(io) {
   attachNotificationSockets(io);
   setNotificationSocketServer(io);
   installMessagingPushIntegration();
+  const expiryTimer = setInterval(() => {
+    liveTripLocationRepository.deleteExpired().catch((error) => {
+      console.error('Expired live-trip location cleanup failed:', error);
+    });
+  }, 60_000);
+  expiryTimer.unref?.();
   installed.add(io);
   return true;
 }

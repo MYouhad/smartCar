@@ -4,6 +4,7 @@ const { User } = require('../src/services/authentication/authentication.service'
 const Vehicle = require('../src/models/vehicle');
 const Trip = require('../src/models/trip');
 const Booking = require('../src/models/booking');
+const locationCleanup = require('../src/modules/live-trip-location/live-trip-location.cleanup');
 const { VerificationAudit } = require('../src/modules/university-verification/verification.service');
 const {
   decideVehicle,
@@ -15,22 +16,45 @@ const {
 afterEach(() => {
   jest.useRealTimers();
   jest.restoreAllMocks();
+  locationCleanup.setLiveTripLocationSocketServer(undefined);
 });
 
+// This uses mocked Sequelize models/transactions; database commit behavior is
+// covered only by the unavailable external MySQL integration prerequisite.
 test.each(['APPROVED', 'REJECTED'])(
-  'locks the vehicle and only cancels its published trips on %s',
+  'unit orchestration locks the vehicle and only cancels its published trips on %s',
   async (decision) => {
     const transaction = { LOCK: { UPDATE: 'UPDATE' } };
+    let transactionCompleted = false;
     const vehicle = {
       id: 'vehicle-id',
       owner: { firebaseUid: 'owner-id' },
       update: jest.fn(async (changes) => Object.assign(vehicle, changes)),
     };
-    jest.spyOn(sequelize, 'transaction').mockImplementation(async (operation) => operation(transaction));
+    jest.spyOn(sequelize, 'transaction').mockImplementation(async (operation) => {
+      const result = await operation(transaction);
+      transactionCompleted = true;
+      return result;
+    });
     jest.spyOn(User, 'findOne').mockResolvedValue({ id: 'admin-id' });
     const find = jest.spyOn(Vehicle, 'findByPk').mockResolvedValue(vehicle);
     const cancel = jest.spyOn(Trip, 'update').mockResolvedValue([2]);
+    const affected = jest.spyOn(Trip, 'findAll').mockResolvedValue([{ id: 'trip-1' }, { id: 'trip-2' }]);
+    const clear = jest.spyOn(require('../src/repositories/live-trip-location.repository'), 'terminate')
+      .mockImplementation(async () => {
+        expect(transactionCompleted).toBe(true);
+        return 0;
+      });
+    const cleanupLog = jest.spyOn(console, 'error').mockImplementation(() => {});
     const audit = jest.spyOn(VerificationAudit, 'create').mockResolvedValue({});
+    const emitted = [];
+    locationCleanup.setLiveTripLocationSocketServer({
+      to: (room) => ({ emit: (event, payload) => {
+        expect(transactionCompleted).toBe(true);
+        emitted.push({ room, event, payload });
+      } }),
+      in: () => ({ socketsLeave: jest.fn().mockResolvedValue(undefined) }),
+    });
 
     await expect(decideVehicle(vehicle.id, 'admin-uid', decision, 'Photo illisible'))
       .resolves.toMatchObject({ id: vehicle.id, verificationStatus: decision });
@@ -42,12 +66,25 @@ test.each(['APPROVED', 'REJECTED'])(
     }), { transaction });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: decision }), { transaction });
     if (decision === 'REJECTED') {
+      expect(affected).toHaveBeenCalledWith(expect.objectContaining({
+        attributes: ['id'], where: { vehicleId: vehicle.id, status: 'published' }, transaction,
+      }));
       expect(cancel).toHaveBeenCalledWith({ status: 'cancelled' }, {
         where: { vehicleId: vehicle.id, status: 'published' }, transaction,
       });
       expect(find.mock.invocationCallOrder[0]).toBeLessThan(cancel.mock.invocationCallOrder[0]);
+      expect(clear).toHaveBeenCalledTimes(2);
+      expect(clear).toHaveBeenNthCalledWith(1, 'trip-1');
+      expect(clear).toHaveBeenNthCalledWith(2, 'trip-2');
+      expect(emitted).toEqual([
+        { room: 'trip:live:trip-1', event: 'trip:location:ended', payload: { tripId: 'trip-1' } },
+        { room: 'trip:live:trip-2', event: 'trip:location:ended', payload: { tripId: 'trip-2' } },
+      ]);
+      expect(cleanupLog).not.toHaveBeenCalled();
     } else {
       expect(cancel).not.toHaveBeenCalled();
+      expect(clear).not.toHaveBeenCalled();
+      expect(emitted).toEqual([]);
     }
   },
 );
