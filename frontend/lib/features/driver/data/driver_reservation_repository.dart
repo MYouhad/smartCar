@@ -14,6 +14,7 @@ class DriverReservationRequest {
     required this.departureAt,
     required this.seats,
     this.contributionDh,
+    this.offeredPrice,
     this.photoUrl,
     this.rating,
     this.isUniversityVerified = false,
@@ -25,7 +26,7 @@ class DriverReservationRequest {
   final String pickup;
   final DateTime departureAt;
   final int seats;
-  final int? contributionDh;
+  final int? contributionDh, offeredPrice;
   final String? photoUrl;
   final double? rating;
   final bool isUniversityVerified;
@@ -68,13 +69,16 @@ class ApiDriverReservationRepository implements DriverReservationRepository {
       options: await _authorization(),
     );
 
-    return response.data!.map((value) {
+    return response.data!
+        .where((row) => row["driver_price"] == null && row["expired"] != true)
+        .map((value) {
       final map = value as Map<String, dynamic>;
       final trip = map['trip'] as Map<String, dynamic>;
       final passenger = map['passenger'] as Map<String, dynamic>?;
-      final contribution = trip['contributionDh'];
+      final contribution = map['offered_price'] ?? trip['contributionDh'];
       return DriverReservationRequest(
         id: map['id'] as String,
+        offeredPrice: map['offered_price'] as int?,
         passengerName: passenger?['fullName'] as String? ?? 'Passenger',
         pickup: trip['origin'] as String,
         departureAt: DateTime.parse(trip['departureAt'] as String),
@@ -84,6 +88,11 @@ class ApiDriverReservationRepository implements DriverReservationRepository {
         isUniversityVerified: passenger?['universityVerified'] == true,
       );
     }).toList();
+  }
+
+  Future<void> quote(String id, int price) async {
+    await _dio.patch('/reservations/$id/quote',
+        data: {'price': price}, options: await _authorization());
   }
 
   @override
