@@ -90,6 +90,19 @@ async function update(firebaseUid, id, details, transaction) {
 async function setStatus(firebaseUid, id, status, transaction) {
   const trip = await findRow(firebaseUid, id, transaction);
   if (!trip) return undefined;
+  if (status === 'in_progress' || status === 'completed') {
+    const participants = await Booking.findAll({
+      where: { tripId: id, status: 'CONFIRMED' }, attributes: ['id', 'passengerId'], transaction,
+    });
+    for (const participant of participants) {
+      require('../../services/reservations/ride-notifications')(
+        transaction, participant.passengerId, participant.id, status);
+    }
+    const field = status === 'completed' ? 'completedAt' : 'startedAt';
+    await Booking.update({ [field]: new Date() }, {
+      where: { tripId: id, status: 'CONFIRMED' }, transaction,
+    });
+  }
   if (status === 'cancelled') {
     await Booking.update({ status: 'CANCELLED' }, {
       where: { tripId: id, status: { [Op.in]: ['PENDING', 'CONFIRMED'] } },
