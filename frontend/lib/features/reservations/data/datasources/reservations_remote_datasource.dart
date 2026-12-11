@@ -18,11 +18,33 @@ class ReservationsRemoteDataSource {
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
 
-  Future<Reservation> create(
-      {required String tripId, required int seatsBooked}) async {
+  Future<Reservation> create({
+    required String tripId,
+    required int seatsBooked,
+    double? pickupLatitude,
+    double? pickupLongitude,
+    String? pickupAddress,
+    double? destinationLatitude,
+    double? destinationLongitude,
+    String? destinationAddress,
+  }) async {
+    final payload = <String, dynamic>{
+      'tripId': tripId,
+      'seatsBooked': seatsBooked,
+      if (pickupLatitude != null) 'pickup_latitude': pickupLatitude,
+      if (pickupLongitude != null) 'pickup_longitude': pickupLongitude,
+      if (pickupAddress != null && pickupAddress.trim().isNotEmpty)
+        'pickup_address': pickupAddress.trim(),
+      if (destinationLatitude != null)
+        'destination_latitude': destinationLatitude,
+      if (destinationLongitude != null)
+        'destination_longitude': destinationLongitude,
+      if (destinationAddress != null && destinationAddress.trim().isNotEmpty)
+        'destination_address': destinationAddress.trim(),
+    };
     final response = await _dio.post<Map<String, dynamic>>(
       '/reservations',
-      data: {'tripId': tripId, 'seatsBooked': seatsBooked},
+      data: payload,
       options: await _authorization(),
     );
     return decode(response.data!);
@@ -119,7 +141,8 @@ class ReservationsRemoteDataSource {
         origin: tripValue['origin'] as String,
         destination: tripValue['destination'] as String,
         departureAt: _date(tripValue['departureAt']),
-        seats: (tripValue['seats'] as num).toInt(),
+        seats: ((tripValue['availableSeats'] ?? tripValue['seats']) as num)
+            .toInt(),
         status: tripValue['status'] as String,
         contributionDh: (tripValue['contributionDh'] as num?)?.toInt(),
         paymentMethod: tripValue['paymentMethod'] as String? ?? 'CASH',
@@ -137,7 +160,7 @@ class ReservationsRemoteDataSource {
                 passengerCapacity:
                     (vehicleValue['passengerCapacity'] as num).toInt(),
                 verificationStatus:
-                    vehicleValue['verificationStatus'] as String,
+                    vehicleValue['verificationStatus'] as String? ?? 'UNKNOWN',
               ),
       );
     }
@@ -147,7 +170,18 @@ class ReservationsRemoteDataSource {
       tripId: value['tripId'] as String,
       seatsBooked: (value['seatsBooked'] as num).toInt(),
       status: _status(value['status'] as String),
+      offeredPrice: value['offered_price'] as int?,
+      acceptedPrice: value['accepted_price'] as int?,
+      driverPrice: value['driver_price'] as int?,
+      expired: value['expired'] == true,
       rejectionReason: value['rejectionReason'] as String?,
+      pickupLatitude: (value['pickup_latitude'] as num?)?.toDouble(),
+      pickupLongitude: (value['pickup_longitude'] as num?)?.toDouble(),
+      pickupAddress: value['pickup_address'] as String?,
+      destinationLatitude: (value['destination_latitude'] as num?)?.toDouble(),
+      destinationLongitude:
+          (value['destination_longitude'] as num?)?.toDouble(),
+      destinationAddress: value['destination_address'] as String?,
       createdAt: _date(value['createdAt']),
       updatedAt: _date(value['updatedAt']),
       trip: trip,
