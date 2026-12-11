@@ -24,3 +24,13 @@ final myReviewSummaryProvider =
     FutureProvider.autoDispose<ReviewSummary>((ref) {
   return ref.watch(reviewsRepositoryProvider).meSummary();
 });
+
+final userReviewsProvider =
+    FutureProvider.autoDispose.family<List<Review>, String>((ref, userId) {
+  return ref.watch(reviewsRepositoryProvider).listByUser(userId);
+});
+
+final userReviewSummaryProvider =
+    FutureProvider.autoDispose.family<ReviewSummary, String>((ref, userId) {
+  return ref.watch(reviewsRepositoryProvider).summaryForUser(userId);
+});

@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
-import '../../../../shared/widgets/smartcar_logo.dart';
 import '../../../onboarding/presentation/pages/onboarding_page.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
 import '../../../driver/presentation/pages/driver_home_page.dart';
 import '../../../maps/presentation/pages/passenger_active_trips_page.dart';
+import '../../../messaging/presentation/pages/conversations_page.dart';
+import '../../../notifications/presentation/pages/notifications_page.dart';
+import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_form_page.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
@@ -298,6 +300,20 @@ class _HomePageState extends ConsumerState<HomePage> {
           isDriver ? 'Driver Dashboard' : 'Passenger Dashboard',
           style: AppTypography.headlineSm.copyWith(color: Colors.white),
         ),
+        actions: [
+          if (isVerified)
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NotificationsPage(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.notifications_outlined),
+            ),
+        ],
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -358,6 +374,32 @@ class _PassengerDashboard extends StatelessWidget {
           )),
           icon: const Icon(Icons.location_on_outlined),
           label: const Text('Track an active booked trip'),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const MyReservationsPage(),
+                )),
+                icon: const Icon(Icons.bookmark_border_rounded),
+                label: const Text('My reservations'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const ConversationsPage(),
+                )),
+                icon: const Icon(Icons.forum_outlined),
+                label: const Text('Messages'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 20),
         Container(

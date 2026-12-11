@@ -11,6 +11,7 @@ import '../../../profile/presentation/pages/edit_profile_page.dart';
 import '../../../trips/presentation/pages/my_trips_page.dart';
 import '../../../trips/presentation/providers/trip_provider.dart';
 import '../../../messaging/presentation/pages/conversations_page.dart';
+import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
 
 class SmartCarSidebar extends ConsumerStatefulWidget {
@@ -241,6 +242,12 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
                           context,
                           const MyTripsPage(
                             showHistory: true,
+                          ));
+                    } else if (user?.isUniversityVerified == true) {
+                      _navigateTo(
+                          context,
+                          const MyReservationsPage(
+                            initialTab: 1,
                           ));
                     } else {
                       _showPlaceholder(context, 'History');

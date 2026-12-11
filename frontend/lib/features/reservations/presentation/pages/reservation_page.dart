@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../messaging/presentation/pages/conversations_page.dart';
+import '../../../reviews/presentation/pages/review_form.dart';
 import '../../domain/entities/reservation.dart';
 import '../providers/reservation_provider.dart';
 
@@ -108,7 +110,7 @@ class _ReservationPageState extends ConsumerState<ReservationPage> {
                 Text(_message!),
               ],
               const SizedBox(height: 24),
-              Expanded(child: _MyReservations()),
+              const Expanded(child: _MyReservationsList()),
             ],
           ),
         ),
@@ -117,40 +119,241 @@ class _ReservationPageState extends ConsumerState<ReservationPage> {
   }
 }
 
-class _MyReservations extends ConsumerWidget {
+class MyReservationsPage extends StatelessWidget {
+  const MyReservationsPage({super.key, this.initialTab = 0});
+
+  final int initialTab;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      initialIndex: initialTab,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('My Reservations'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Upcoming'),
+              Tab(text: 'History'),
+            ],
+          ),
+        ),
+        body: const SafeArea(
+          child: TabBarView(
+            children: [
+              Padding(
+                padding: EdgeInsets.all(16),
+                child: _MyReservationsList(historyOnly: false),
+              ),
+              Padding(
+                padding: EdgeInsets.all(16),
+                child: _MyReservationsList(historyOnly: true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MyReservationsList extends ConsumerStatefulWidget {
+  const _MyReservationsList({this.historyOnly});
+
+  final bool? historyOnly;
+
+  @override
+  ConsumerState<_MyReservationsList> createState() =>
+      _MyReservationsListState();
+}
+
+class _MyReservationsListState extends ConsumerState<_MyReservationsList> {
+  final Set<String> _cancellingIds = <String>{};
+
+  bool _isHistoryItem(Reservation item) {
+    final tripStatus = item.trip?.status;
+    return item.status == ReservationStatus.completed ||
+        item.status == ReservationStatus.cancelled ||
+        item.status == ReservationStatus.rejected ||
+        tripStatus == 'completed' ||
+        tripStatus == 'cancelled';
+  }
+
+  Future<void> _cancel(Reservation item) async {
+    if (_cancellingIds.contains(item.id)) return;
+    setState(() => _cancellingIds.add(item.id));
+    try {
+      await ref.read(reservationsRepositoryProvider).cancel(item.id);
+      ref.invalidate(myReservationsProvider);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not cancel reservation: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _cancellingIds.remove(item.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final reservations = ref.watch(myReservationsProvider);
     return reservations.when(
-      data: (items) => items.isEmpty
-          ? const Text('No reservation history yet.')
-          : ListView.builder(
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return Card(
-                  child: ListTile(
-                    title: Text(item.trip == null
-                        ? 'Reservation'
-                        : '${item.trip!.origin} -> ${item.trip!.destination}'),
-                    subtitle: Text(
-                        '${item.status.name} · ${item.seatsBooked} seat(s)'),
-                    trailing: item.status == ReservationStatus.pending ||
-                            item.status == ReservationStatus.confirmed
-                        ? TextButton(
-                            onPressed: () async {
-                              await ref
-                                  .read(reservationsRepositoryProvider)
-                                  .cancel(item.id);
-                              ref.invalidate(myReservationsProvider);
-                            },
-                            child: const Text('Cancel'),
-                          )
-                        : null,
-                  ),
-                );
-              },
+      data: (items) {
+        final filtered = widget.historyOnly == null
+            ? items
+            : items
+                .where((item) => _isHistoryItem(item) == widget.historyOnly)
+                .toList();
+
+        if (filtered.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(myReservationsProvider),
+            child: ListView(
+              children: const [
+                SizedBox(height: 32),
+                Center(child: Text('No reservations found.')),
+              ],
             ),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async => ref.invalidate(myReservationsProvider),
+          child: ListView.builder(
+            itemCount: filtered.length,
+            itemBuilder: (context, index) {
+              final item = filtered[index];
+              final trip = item.trip;
+              final isCancelling = _cancellingIds.contains(item.id);
+              final canCancel =
+                  (item.status == ReservationStatus.pending ||
+                          item.status == ReservationStatus.confirmed) &&
+                      trip?.status != 'completed' &&
+                      trip?.status != 'cancelled';
+              final driverId = trip?.driver?.id;
+              final canReview = item.status == ReservationStatus.completed &&
+                  driverId != null &&
+                  driverId.isNotEmpty;
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        trip == null
+                            ? 'Reservation'
+                            : '${trip.origin} -> ${trip.destination}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${item.status.name.toUpperCase()} · ${item.seatsBooked} seat(s)',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (trip?.departureAt != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Departure: ${trip!.departureAt!.toLocal().toString().split('.').first}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                      if (trip?.driver?.fullName != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Driver: ${trip!.driver!.fullName}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                      if (trip?.contributionDh != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Contribution: ${trip!.contributionDh} DH',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                      if (item.status == ReservationStatus.rejected &&
+                          item.rejectionReason?.trim().isNotEmpty == true) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Reason: ${item.rejectionReason!.trim()}',
+                          style: const TextStyle(color: Colors.redAccent),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Text(
+                        'Payment: Cash · Pay the driver directly outside SmartCar.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (canCancel)
+                            OutlinedButton(
+                              onPressed:
+                                  isCancelling ? null : () => _cancel(item),
+                              child: isCancelling
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : const Text('Cancel'),
+                            ),
+                          if (item.status == ReservationStatus.confirmed)
+                            FilledButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const ConversationsPage(),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.chat_bubble_outline,
+                                  size: 16),
+                              label: const Text('Message Driver'),
+                            ),
+                          if (canReview)
+                            FilledButton.icon(
+                              onPressed: () async {
+                                final submitted =
+                                    await Navigator.of(context).push<bool>(
+                                  MaterialPageRoute<bool>(
+                                    builder: (_) => ReviewFormPage(
+                                      tripId: item.tripId,
+                                      revieweeId: driverId,
+                                      revieweeName: trip?.driver?.fullName,
+                                      routeLabel: trip == null
+                                          ? null
+                                          : '${trip.origin} -> ${trip.destination}',
+                                    ),
+                                  ),
+                                );
+                                if (submitted == true) {
+                                  ref.invalidate(myReservationsProvider);
+                                }
+                              },
+                              icon: const Icon(Icons.star_outline_rounded,
+                                  size: 16),
+                              label: const Text('Leave Review'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Text('Could not load reservations: $error'),
     );

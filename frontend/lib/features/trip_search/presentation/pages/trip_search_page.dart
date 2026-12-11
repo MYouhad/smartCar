@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../domain/entities/search_trips.dart';
 import '../../domain/entities/trip_search_filter.dart';
 import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../providers/trip_search_provider.dart';
+import 'passenger_trip_details_page.dart';
 
 class TripSearchPage extends ConsumerStatefulWidget {
   const TripSearchPage({super.key});
@@ -23,7 +23,6 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
   final _minSeats = TextEditingController();
   DateTime? _date;
   TimeOfDay? _time;
-  TripSearchFilter _filter = const TripSearchFilter();
   bool _loading = false;
   String? _error;
   TripSearchPageResult? _result;
@@ -90,7 +89,6 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
     );
 
     setState(() {
-      _filter = filter;
       _loading = true;
       _error = null;
     });
@@ -254,21 +252,38 @@ class _TripCard extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 10),
-            FilledButton(
-              onPressed: trip.availableSeats > 0
-                  ? () {
-                      Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ReservationPage(
-                            tripId: trip.id,
-                            routeLabel: '${trip.origin} -> ${trip.destination}',
-                            maximumSeats: trip.availableSeats,
-                          ),
-                        ),
-                      );
-                    }
-                  : null,
-              child: const Text('Request reservation'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: () {
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PassengerTripDetailsPage(trip: trip),
+                      ),
+                    );
+                  },
+                  child: const Text('View details'),
+                ),
+                FilledButton(
+                  onPressed: trip.availableSeats > 0
+                      ? () {
+                          Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ReservationPage(
+                                tripId: trip.id,
+                                routeLabel:
+                                    '${trip.origin} -> ${trip.destination}',
+                                maximumSeats: trip.availableSeats,
+                              ),
+                            ),
+                          );
+                        }
+                      : null,
+                  child: const Text('Request reservation'),
+                ),
+              ],
             ),
           ],
         ),
