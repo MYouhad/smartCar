@@ -152,7 +152,76 @@ function publicTripResponse(trip) {
   };
 }
 
-async function search(filters) {
+function scoreTextMatch(candidate, query) {
+  if (!query) return 0;
+  const normalizedCandidate = String(candidate || '').trim().toLowerCase();
+  const normalizedQuery = String(query).trim().toLowerCase();
+  if (!normalizedCandidate || !normalizedQuery) return 0;
+  if (normalizedCandidate === normalizedQuery) return 15;
+  if (normalizedCandidate.startsWith(normalizedQuery)) return 10;
+  if (normalizedCandidate.includes(normalizedQuery)) return 5;
+  return 0;
+}
+
+function computeSmartMatch(response, filters, passengerProfile) {
+  let score = 0;
+  const reasons = [];
+
+  const departureQuery = (filters.departure || filters.origin || '').trim();
+  const destinationQuery = (filters.destination || '').trim();
+  const routeScore =
+    scoreTextMatch(response.details.origin, departureQuery) +
+    scoreTextMatch(response.details.destination, destinationQuery);
+  if (routeScore > 0) {
+    score += routeScore;
+    if (routeScore >= 20) reasons.push('Exact route match');
+  } else if (!departureQuery && !destinationQuery) {
+    score += 15;
+  }
+
+  const passengerUni = passengerProfile?.university?.trim().toLowerCase();
+  const driverUni = response.driver?.university?.trim().toLowerCase();
+  if (passengerUni && driverUni && passengerUni === driverUni) {
+    score += 25;
+    reasons.push('Same university');
+  } else if (response.driver?.universityVerified) {
+    score += 10;
+    reasons.push('Verified university driver');
+  }
+
+  const hoursUntilDeparture = Math.max(
+    0,
+    (Date.parse(response.details.departureAt) - Date.now()) / (1000 * 60 * 60),
+  );
+  if (hoursUntilDeparture <= 24) {
+    score += 20;
+    reasons.push('Departing soon');
+  } else if (hoursUntilDeparture <= 72) {
+    score += 12;
+  } else if (hoursUntilDeparture <= 168) {
+    score += 6;
+  }
+
+  const minSeats = Number(filters.minSeats || 1);
+  if (response.details.seats >= minSeats) {
+    score += Math.min(15, 5 + (response.details.seats - minSeats) * 3);
+  }
+
+  const price = response.details.contributionDh;
+  if (price != null) {
+    score += Math.max(0, Math.round(15 * (1 - Math.min(price, 40) / 40)));
+    if (price <= 15) reasons.push('Low contribution');
+  } else {
+    score += 10;
+  }
+
+  return {
+    matchScore: Math.min(100, score),
+    matchReasons: reasons,
+  };
+}
+
+async function search(filters, { firebaseUid } = {}) {
   const where = {
     status: 'published',
     departureAt: { [Op.gt]: new Date() },
@@ -170,6 +239,14 @@ async function search(filters) {
     if (!Number.isFinite(start.getTime())) where.departureAt = { [Op.gt]: new Date() };
     else where.departureAt = { [Op.gt]: new Date(), [Op.gte]: start, [Op.lt]: end };
   }
+
+  const passengerProfile = firebaseUid
+    ? await User.findOne({
+        where: { firebaseUid },
+        attributes: ['id', 'university'],
+        raw: true,
+      })
+    : null;
 
   const trips = await Trip.findAll({
     where,
@@ -200,32 +277,53 @@ async function search(filters) {
   const minPrice = filters.minPrice;
   const maxPrice = filters.maxPrice;
   const minSeats = filters.minSeats;
-  const filtered = trips.filter((trip) => {
+  const filteredResponses = [];
+  for (const trip of trips) {
     const response = publicTripResponse(trip);
     const price = response.details.contributionDh;
-    if (minPrice != null && (price == null || price < minPrice)) return false;
-    if (maxPrice != null && (price == null || price > maxPrice)) return false;
-    if (minSeats != null && response.details.seats < minSeats) return false;
+    if (minPrice != null && (price == null || price < minPrice)) continue;
+    if (maxPrice != null && (price == null || price > maxPrice)) continue;
+    if (minSeats != null && response.details.seats < minSeats) continue;
 
     if (filters.time) {
       const time = trip.departureAt.toISOString().slice(11, 16);
-      if (time !== filters.time) return false;
+      if (time !== filters.time) continue;
     }
-    return true;
-  });
+
+    const match = computeSmartMatch(response, filters, passengerProfile);
+    filteredResponses.push({
+      ...response,
+      ...match,
+    });
+  }
+
+  const useSmartSort = filters.smartMatch !== false && (filters.sort || 'smart') === 'smart';
+  if (useSmartSort) {
+    filteredResponses.sort((a, b) => {
+      if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
+      return Date.parse(a.details.departureAt) - Date.parse(b.details.departureAt);
+    });
+  } else if (filters.sort === 'price') {
+    filteredResponses.sort((a, b) => {
+      const priceA = a.details.contributionDh ?? Number.MAX_SAFE_INTEGER;
+      const priceB = b.details.contributionDh ?? Number.MAX_SAFE_INTEGER;
+      if (priceA !== priceB) return priceA - priceB;
+      return Date.parse(a.details.departureAt) - Date.parse(b.details.departureAt);
+    });
+  }
 
   const page = Number(filters.page || 1);
   const limit = Number(filters.limit || 20);
   const offset = (page - 1) * limit;
-  const items = filtered.slice(offset, offset + limit).map(publicTripResponse);
+  const items = filteredResponses.slice(offset, offset + limit);
 
   return {
     items,
     pagination: {
       page,
       limit,
-      total: filtered.length,
-      totalPages: Math.ceil(filtered.length / limit),
+      total: filteredResponses.length,
+      totalPages: Math.ceil(filteredResponses.length / limit),
     },
   };
 }

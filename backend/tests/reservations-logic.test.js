@@ -127,3 +127,22 @@ test('reservations service rejects creation when user is not university-verified
     publicMessage: 'Verified university membership required',
   });
 });
+
+test('reservations service rejects creation when user account is SUSPENDED', async () => {
+  mockUserFindOne.mockResolvedValue({
+    id: 'user-2',
+    firebaseUid: 'suspended-uid',
+    universityVerified: true,
+    status: 'SUSPENDED',
+  });
+
+  await expect(
+    service.create('suspended-uid', {
+      tripId: '11111111-1111-4111-8111-111111111111',
+      seatsBooked: 1,
+    }),
+  ).rejects.toMatchObject({
+    statusCode: 403,
+    publicMessage: 'Suspended accounts cannot create reservations',
+  });
+});

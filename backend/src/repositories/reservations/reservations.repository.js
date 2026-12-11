@@ -93,12 +93,16 @@ async function resolveUserId(firebaseUid, transactionHandle) {
 async function resolveVerifiedUserId(firebaseUid, transactionHandle) {
   const user = await User.findOne({
     where: { firebaseUid },
-    attributes: ['id', 'firebaseUid', 'universityVerified'],
+    attributes: ['id', 'firebaseUid', 'universityVerified', 'status'],
     transaction: transactionHandle,
   });
   if (!user || user.firebaseUid !== firebaseUid) {
     const message = 'SmartCar user profile not found';
     throw Object.assign(new Error(message), { statusCode: 404, publicMessage: message });
+  }
+  if (user.status === 'SUSPENDED') {
+    const message = 'Suspended accounts cannot create reservations';
+    throw Object.assign(new Error(message), { statusCode: 403, publicMessage: message });
   }
   if (user.universityVerified !== true) {
     const message = 'Verified university membership required';

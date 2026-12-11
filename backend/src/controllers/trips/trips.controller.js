@@ -34,7 +34,7 @@ async function get(req, res) {
 }
 
 async function search(req, res) {
-  return res.json(await tripsRepository.search(req.query));
+  return res.json(await tripsRepository.search(req.query, { firebaseUid: req.user?.uid }));
 }
 
 async function searchDetails(req, res) {

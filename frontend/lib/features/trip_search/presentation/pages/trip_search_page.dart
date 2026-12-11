@@ -235,8 +235,19 @@ class _TripCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${trip.origin} -> ${trip.destination}',
-                style: AppTypography.headlineSm),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${trip.origin} -> ${trip.destination}',
+                      style: AppTypography.headlineSm),
+                ),
+                if (trip.matchScore != null)
+                  Chip(
+                    label: Text('Match ${trip.matchScore}%'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
             const SizedBox(height: 6),
             Text(trip.departureAt.toLocal().toString()),
             const SizedBox(height: 6),
