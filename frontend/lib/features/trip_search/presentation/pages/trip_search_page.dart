@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../../domain/entities/search_trips.dart';
 import '../../domain/entities/trip_search_filter.dart';
-import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../providers/trip_search_provider.dart';
 import 'passenger_trip_details_page.dart';
 
@@ -119,7 +120,9 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
 
   Future<void> _pickTime() async {
     final time = await showTimePicker(
-        context: context, initialTime: _time ?? TimeOfDay.now());
+      context: context,
+      initialTime: _time ?? TimeOfDay.now(),
+    );
     if (time != null) setState(() => _time = time);
   }
 
@@ -127,69 +130,201 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
   Widget build(BuildContext context) {
     final result = _result;
     return Scaffold(
-      appBar: AppBar(title: const Text('Search trips')),
+      backgroundColor: const Color(0xFF090710),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(
+          'Find a Ride',
+          style: AppTypography.headlineSm.copyWith(color: Colors.white),
+        ),
+      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            _TextField(controller: _departure, label: 'Departure'),
-            const SizedBox(height: 10),
-            _TextField(controller: _destination, label: 'Destination'),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                    child: _TextField(
-                        controller: _minPrice,
-                        label: 'Min price',
-                        number: true)),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: _TextField(
-                        controller: _maxPrice,
-                        label: 'Max price',
-                        number: true)),
-              ],
+            // inDrive-style Route Input Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF17132B),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFF2E284D)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF22C55E),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _DarkInput(
+                          controller: _departure,
+                          label: 'From (pickup)',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryContainer,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _DarkInput(
+                          controller: _destination,
+                          label: 'To (destination)',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF3A3263)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: _pickDate,
+                          icon: const Icon(Icons.calendar_today_rounded,
+                              size: 16),
+                          label: Text(_dateQuery() ?? 'Any date'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF3A3263)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: _pickTime,
+                          icon: const Icon(Icons.schedule_rounded, size: 16),
+                          label: Text(_timeQuery() ?? 'Any time'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _DarkInput(
+                          controller: _minPrice,
+                          label: 'Min DH',
+                          number: true,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _DarkInput(
+                          controller: _maxPrice,
+                          label: 'Max DH',
+                          number: true,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _DarkInput(
+                          controller: _minSeats,
+                          label: 'Seats',
+                          number: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFB4F14E),
+                        foregroundColor: const Color(0xFF090710),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: _loading ? null : () => _search(),
+                      child: _loading
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF090710),
+                              ),
+                            )
+                          : const Text(
+                              'Find rides',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            _TextField(
-                controller: _minSeats, label: 'Minimum seats', number: true),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                    child: OutlinedButton.icon(
-                        onPressed: _pickDate,
-                        icon: const Icon(Icons.calendar_today),
-                        label: Text(_date == null ? 'Date' : _dateQuery()!))),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: OutlinedButton.icon(
-                        onPressed: _pickTime,
-                        icon: const Icon(Icons.schedule),
-                        label: Text(_time == null ? 'Time' : _timeQuery()!))),
-              ],
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-                onPressed: _loading ? null : _search,
-                child: _loading
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Search')),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(_error!, style: const TextStyle(color: Colors.redAccent)),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             if (result == null)
-              const Text('Enter filters and search for available trips.')
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  child: Text(
+                    'Enter your route to see Smart-Matched rides.',
+                    style: AppTypography.bodyMd
+                        .copyWith(color: const Color(0xFFA7A1C4)),
+                  ),
+                ),
+              )
             else if (result.items.isEmpty)
-              const Text('No trips match these filters.')
-            else
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  child: Text(
+                    'No rides match these filters.',
+                    style: AppTypography.bodyMd
+                        .copyWith(color: const Color(0xFFA7A1C4)),
+                  ),
+                ),
+              )
+            else ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  '${result.pagination.total} ride(s) · Ranked by Smart Match',
+                  style: AppTypography.labelSm
+                      .copyWith(color: const Color(0xFFBDB8D9)),
+                ),
+              ),
               ...result.items.map((trip) => _TripCard(trip: trip)),
+            ],
             if (result != null && result.pagination.totalPages > 1)
               _Pagination(
                 page: result.pagination.page,
@@ -203,9 +338,13 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
   }
 }
 
-class _TextField extends StatelessWidget {
-  const _TextField(
-      {required this.controller, required this.label, this.number = false});
+class _DarkInput extends StatelessWidget {
+  const _DarkInput({
+    required this.controller,
+    required this.label,
+    this.number = false,
+  });
+
   final TextEditingController controller;
   final String label;
   final bool number;
@@ -215,8 +354,24 @@ class _TextField extends StatelessWidget {
     return TextField(
       controller: controller,
       keyboardType: number ? TextInputType.number : TextInputType.text,
-      decoration:
-          InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      style: const TextStyle(color: Colors.white, fontSize: 14),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Color(0xFFA7A1C4), fontSize: 13),
+        filled: true,
+        fillColor: const Color(0xFF0E0B1A),
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF2E284D)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primaryContainer),
+        ),
+      ),
     );
   }
 }
@@ -228,46 +383,189 @@ class _TripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final price = trip.contributionDh;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text('${trip.origin} -> ${trip.destination}',
-                      style: AppTypography.headlineSm),
-                ),
-                if (trip.matchScore != null)
-                  Chip(
-                    label: Text('Match ${trip.matchScore}%'),
-                    visualDensity: VisualDensity.compact,
+    final driverName = trip.driver.fullName ?? 'SmartCar Driver';
+    final initial =
+        driverName.isNotEmpty ? driverName.characters.first.toUpperCase() : 'D';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF17132B),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF2E284D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (trip.matchScore != null)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0x26B4F14E),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0x66B4F14E)),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(trip.departureAt.toLocal().toString()),
-            const SizedBox(height: 6),
-            Text('${trip.availableSeats} seats available'),
-            if (price != null) Text('$price DH'),
-            if (trip.driver.fullName != null)
-              Text('Driver: ${trip.driver.fullName}'),
-            if (trip.vehicle != null)
-              Text('${trip.vehicle!.make} ${trip.vehicle!.model}'),
+                  child: Text(
+                    'Match ${trip.matchScore}%',
+                    style: AppTypography.labelSm.copyWith(
+                      color: const Color(0xFFB4F14E),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF241E46),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  price != null ? '$price DH · Cash' : 'Cash',
+                  style: AppTypography.labelSm.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Column(
+                children: [
+                  const SizedBox(height: 4),
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF22C55E),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  Container(
+                    width: 1.5,
+                    height: 18,
+                    color: const Color(0xFF4B437A),
+                  ),
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryContainer,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      trip.origin,
+                      style: AppTypography.labelMd.copyWith(color: Colors.white),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      trip.destination,
+                      style: AppTypography.labelMd.copyWith(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: AppColors.primary,
+                child: Text(
+                  initial,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            driverName,
+                            style: AppTypography.labelSm
+                                .copyWith(color: Colors.white),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (trip.driver.universityVerified) ...[
+                          const SizedBox(width: 4),
+                          const Icon(Icons.verified_rounded,
+                              size: 14, color: Color(0xFF22C55E)),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      '${trip.departureAt.toLocal().toString().split('.').first} · ${trip.availableSeats} seat(s)',
+                      style: AppTypography.bodySm
+                          .copyWith(color: const Color(0xFFA7A1C4)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (trip.matchReasons.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
-              'Payment: Cash. Pay the driver directly outside SmartCar.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 10),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton(
+              spacing: 6,
+              runSpacing: 4,
+              children: trip.matchReasons
+                  .map(
+                    (reason) => Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF221D3D),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        reason,
+                        style: const TextStyle(
+                            color: Color(0xFFC2C1FF), fontSize: 11),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF3A3263)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                   onPressed: () {
                     Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
@@ -275,9 +573,19 @@ class _TripCard extends StatelessWidget {
                       ),
                     );
                   },
-                  child: const Text('View details'),
+                  child: const Text('Details'),
                 ),
-                FilledButton(
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFB4F14E),
+                    foregroundColor: const Color(0xFF090710),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                   onPressed: trip.availableSeats > 0
                       ? () {
                           Navigator.of(context).push<void>(
@@ -292,12 +600,15 @@ class _TripCard extends StatelessWidget {
                           );
                         }
                       : null,
-                  child: const Text('Request reservation'),
+                  child: const Text(
+                    'Book',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -316,10 +627,13 @@ class _Pagination extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
+            color: Colors.white,
             onPressed: page > 1 ? () => onPage(page - 1) : null,
             icon: const Icon(Icons.chevron_left)),
-        Text('$page / $totalPages'),
+        Text('$page / $totalPages',
+            style: const TextStyle(color: Colors.white)),
         IconButton(
+            color: Colors.white,
             onPressed: page < totalPages ? () => onPage(page + 1) : null,
             icon: const Icon(Icons.chevron_right)),
       ],

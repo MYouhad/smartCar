@@ -359,78 +359,288 @@ class _PassengerDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
       children: [
-        Text('Find a campus ride', style: AppTypography.headlineLg),
-        const SizedBox(height: 8),
         Text(
-          'Browse trips, reserve seats and manage your ride history.',
-          style: AppTypography.bodyMd,
+          'Where are you going?',
+          style: AppTypography.headlineLg.copyWith(color: Colors.white),
         ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const PassengerActiveTripsPage(),
-          )),
-          icon: const Icon(Icons.location_on_outlined),
-          label: const Text('Track an active booked trip'),
+        const SizedBox(height: 6),
+        Text(
+          'Smart-matched campus rides with direct cash payment.',
+          style: AppTypography.bodyMd.copyWith(color: const Color(0xFFBDB8D9)),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 18),
+
+        // inDrive-inspired "Where to?" search entry card
+        InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const TripSearchPage(),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFF17132B),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF342D5C)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF22C55E),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Pickup point or campus',
+                      style: AppTypography.bodyMd
+                          .copyWith(color: const Color(0xFFD6D2EE)),
+                    ),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(left: 4, top: 4, bottom: 4),
+                  child: SizedBox(
+                    height: 14,
+                    child: VerticalDivider(
+                      width: 2,
+                      thickness: 1.5,
+                      color: Color(0xFF4B437A),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryContainer,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Search destination & date...',
+                        style: AppTypography.labelMd
+                            .copyWith(color: Colors.white),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFB4F14E),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.search_rounded,
+                              size: 16, color: Color(0xFF090710)),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Find',
+                            style: AppTypography.labelSm.copyWith(
+                              color: const Color(0xFF090710),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Active trip live tracking banner
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const PassengerActiveTripsPage(),
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF282058), Color(0xFF1A1538)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFF42387A)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0x2622C55E),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.my_location_rounded,
+                      color: Color(0xFF22C55E)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Live Ride Tracking',
+                        style:
+                            AppTypography.labelMd.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Track your driver in real time on the map',
+                        style: AppTypography.bodySm
+                            .copyWith(color: const Color(0xFFBDB8D9)),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Colors.white70),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Quick action tiles
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () =>
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const MyReservationsPage(),
-                )),
-                icon: const Icon(Icons.bookmark_border_rounded),
-                label: const Text('My reservations'),
+              child: _PassengerQuickTile(
+                icon: Icons.confirmation_number_outlined,
+                title: 'My Rides',
+                subtitle: 'Upcoming & history',
+                accent: const Color(0xFF8C8CF5),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const MyReservationsPage(),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () =>
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const ConversationsPage(),
-                )),
-                icon: const Icon(Icons.forum_outlined),
-                label: const Text('Messages'),
+              child: _PassengerQuickTile(
+                icon: Icons.forum_outlined,
+                title: 'Messages',
+                subtitle: 'Chat with drivers',
+                accent: const Color(0xFFB4F14E),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ConversationsPage(),
+                  ),
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
+            color: const Color(0xFF141122),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF2A2447)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              const Icon(Icons.route_rounded, color: AppColors.brandIndigo),
-              const SizedBox(height: 12),
-              const Text(
-                  'Search published campus trips by route, date, time and seats.'),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => const TripSearchPage()),
-                  );
-                },
-                icon: const Icon(Icons.search_rounded),
-                label: const Text('Find a trip'),
+              const Icon(Icons.payments_outlined,
+                  size: 18, color: Color(0xFFB4F14E)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Cash-only rides · Pay your driver directly after the trip.',
+                  style: AppTypography.bodySm
+                      .copyWith(color: const Color(0xFFD6D2EE)),
+                ),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PassengerQuickTile extends StatelessWidget {
+  const _PassengerQuickTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF17132B),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFF2E284D)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: accent, size: 22),
+            ),
+            const SizedBox(height: 12),
+            Text(title,
+                style: AppTypography.labelMd.copyWith(color: Colors.white)),
+            const SizedBox(height: 2),
+            Text(subtitle,
+                style: AppTypography.bodySm
+                    .copyWith(color: const Color(0xFFA7A1C4))),
+          ],
+        ),
+      ),
     );
   }
 }
