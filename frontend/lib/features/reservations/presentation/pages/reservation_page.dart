@@ -6,7 +6,9 @@ import '../../../reviews/presentation/pages/review_form.dart';
 import '../../domain/entities/reservation.dart';
 import '../providers/reservation_provider.dart';
 
-class ReservationPage extends ConsumerStatefulWidget {
+import 'ride_journey.dart';
+
+class ReservationPage extends StatelessWidget {
   const ReservationPage({
     super.key,
     required this.tripId,
@@ -19,104 +21,7 @@ class ReservationPage extends ConsumerStatefulWidget {
   final int? maximumSeats;
 
   @override
-  ConsumerState<ReservationPage> createState() => _ReservationPageState();
-}
-
-class _ReservationPageState extends ConsumerState<ReservationPage> {
-  int _seats = 1;
-  bool _submitting = false;
-  String? _message;
-
-  Future<void> _submit() async {
-    if (_submitting) return;
-    if (widget.maximumSeats != null && _seats > widget.maximumSeats!) {
-      setState(() => _message = 'The selected seat count is unavailable.');
-      return;
-    }
-
-    setState(() {
-      _submitting = true;
-      _message = null;
-    });
-
-    try {
-      await ref.read(reservationsRepositoryProvider).create(
-            tripId: widget.tripId,
-            seatsBooked: _seats,
-          );
-      ref.invalidate(myReservationsProvider);
-      if (!mounted) return;
-      setState(() {
-        _message = 'Reservation request sent.';
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _message = 'Could not send reservation: $error');
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final maximum = widget.maximumSeats ?? 8;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Reserve seats')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.routeLabel,
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Text('Seats'),
-                  const Spacer(),
-                  IconButton(
-                    onPressed:
-                        _seats > 1 ? () => setState(() => _seats -= 1) : null,
-                    icon: const Icon(Icons.remove),
-                  ),
-                  Text('$_seats'),
-                  IconButton(
-                    onPressed: _seats < maximum
-                        ? () => setState(() => _seats += 1)
-                        : null,
-                    icon: const Icon(Icons.add),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                  'Payment: Cash. Pay the driver directly outside SmartCar. SmartCar does not process this payment.'),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _submitting ? null : _submit,
-                  child: _submitting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Request reservation'),
-                ),
-              ),
-              if (_message != null) ...[
-                const SizedBox(height: 12),
-                Text(_message!),
-              ],
-              const SizedBox(height: 24),
-              const Expanded(child: _MyReservationsList()),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => RideJourney(tripId: tripId);
 }
 
 class MyReservationsPage extends StatelessWidget {
@@ -173,7 +78,8 @@ class _MyReservationsListState extends ConsumerState<_MyReservationsList> {
 
   bool _isHistoryItem(Reservation item) {
     final tripStatus = item.trip?.status;
-    return item.status == ReservationStatus.completed ||
+    return item.expired ||
+        item.status == ReservationStatus.completed ||
         item.status == ReservationStatus.cancelled ||
         item.status == ReservationStatus.rejected ||
         tripStatus == 'completed' ||
@@ -227,11 +133,10 @@ class _MyReservationsListState extends ConsumerState<_MyReservationsList> {
               final item = filtered[index];
               final trip = item.trip;
               final isCancelling = _cancellingIds.contains(item.id);
-              final canCancel =
-                  (item.status == ReservationStatus.pending ||
-                          item.status == ReservationStatus.confirmed) &&
-                      trip?.status != 'completed' &&
-                      trip?.status != 'cancelled';
+              final canCancel = (item.status == ReservationStatus.pending ||
+                      item.status == ReservationStatus.confirmed) &&
+                  trip?.status != 'completed' &&
+                  trip?.status != 'cancelled';
               final driverId = trip?.driver?.id;
               final canReview = item.status == ReservationStatus.completed &&
                   driverId != null &&
@@ -269,7 +174,10 @@ class _MyReservationsListState extends ConsumerState<_MyReservationsList> {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
-                      if (trip?.contributionDh != null) ...[
+                      if (item.offeredPrice != null)
+                        Text(
+                            "Fare · ${item.acceptedPrice ?? item.offeredPrice} MAD per seat")
+                      else if (trip?.contributionDh != null) ...[
                         const SizedBox(height: 4),
                         Text(
                           'Contribution: ${trip!.contributionDh} DH',
@@ -294,7 +202,21 @@ class _MyReservationsListState extends ConsumerState<_MyReservationsList> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          if (canCancel)
+                          if (item.offeredPrice != null)
+                            FilledButton(
+                                onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                        builder: (_) => RideJourney(
+                                            reservationId: item.id))),
+                                child: Text(item.expired
+                                    ? 'Expired'
+                                    : item.status ==
+                                                ReservationStatus.pending &&
+                                            item.driverPrice != null
+                                        ? 'View offer'
+                                        : 'Ride details')),
+                          if (canCancel && item.offeredPrice == null)
                             OutlinedButton(
                               onPressed:
                                   isCancelling ? null : () => _cancel(item),
