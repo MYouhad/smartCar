@@ -22,4 +22,53 @@ router.patch('/:id/cancel', validate(schemas.emptyAction), asyncHandler(controll
 router.patch('/:id/accept', validate(schemas.emptyAction), asyncHandler(controller.accept));
 router.patch('/:id/reject', validate(schemas.reject), asyncHandler(controller.reject));
 
+for (const action of ['quote', 'confirm']) {
+  router.patch('/:id/' + action, validate(schemas.idParam, 'params'), validate(schemas.price),
+    asyncHandler(async (req, res) => {
+      const service = require('../../services/reservations/reservations.service');
+      res.json(await service.respond(req.user.uid, req.params.id, req.body.price, action === 'confirm'));
+    }));
+}
+
+const repository = require('../../repositories/reservations/reservations.repository');
+const Joi = require('joi');
+
+router.patch('/:id/report', validate(schemas.idParam, 'params'),
+  validate(Joi.object({ message: Joi.string().trim().min(1).max(1000).required() }).required()),
+  asyncHandler(async (req, res) => {
+    const saved = await repository.transaction(async transaction => {
+      const userId = await repository.resolveUserId(req.user.uid, transaction);
+      const { booking } = await repository.findTripAndBookingForUpdate(req.params.id, transaction);
+      if (!booking || booking.passengerId !== userId || booking.passengerReport) return false;
+      await booking.update({ passengerReport: req.body.message }, { transaction });
+      return true;
+    });
+    res.status(saved ? 200 : 409).json({ saved });
+  }));
+
+router.patch('/:id/approach', validate(schemas.idParam, 'params'),
+  validate(Joi.object({
+    latitude: Joi.number().min(-90).max(90).required(),
+    longitude: Joi.number().min(-180).max(180).required(),
+    arrived: Joi.boolean().default(false),
+  }).required()), asyncHandler(async (req, res) => {
+    const saved = await repository.transaction(async transaction => {
+      const driverId = await repository.resolveUserId(req.user.uid, transaction);
+      const { trip, booking } = await repository.findTripAndBookingForUpdate(req.params.id, transaction);
+      if (!trip || trip.driverId !== driverId || booking?.status !== 'CONFIRMED' ||
+          trip.status !== 'published') return false;
+      const { latitude, longitude, arrived } = req.body;
+      await require('../../models/live-trip-location').upsert({
+        tripId: trip.id, latitude, longitude, updatedAt: new Date(),
+      }, { transaction });
+      if (arrived && !booking.arrivedAt) {
+        await booking.update({ arrivedAt: new Date() }, { transaction });
+        require('../../services/reservations/ride-notifications')(
+          transaction, booking.passengerId, booking.id, 'arrival');
+      }
+      return true;
+    });
+    res.status(saved ? 200 : 409).json({ saved });
+  }));
+
 module.exports = router;
