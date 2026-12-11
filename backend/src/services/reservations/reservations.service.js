@@ -1,6 +1,8 @@
 const reservationsRepository = require('../../repositories/reservations/reservations.repository');
 const { remainingSeats, confirmedSeatCount, findConfirmedBookings } = require('../../repositories/trips/trip-capacity');
 
+const notifyAfterCommit = require('./ride-notifications');
+
 function reservationError(statusCode, publicMessage) {
   return Object.assign(new Error(publicMessage), { statusCode, publicMessage });
 }
@@ -10,39 +12,96 @@ async function availableSeats(trip, transaction) {
   return remainingSeats(trip.seats, confirmedSeatCount(bookings));
 }
 
-async function create(firebaseUid, { tripId, seatsBooked }) {
+async function create(firebaseUid, payload) {
+  const {
+    tripId,
+    seatsBooked,
+    pickup_latitude: pickupLatSnake,
+    pickup_longitude: pickupLonSnake,
+    pickup_address: pickupAddrSnake,
+    pickupLatitude: pickupLatCamel,
+    pickupLongitude: pickupLonCamel,
+    pickupAddress: pickupAddrCamel,
+    destination_latitude: destLatSnake,
+    destination_longitude: destLonSnake,
+    destination_address: destAddrSnake,
+    destinationLatitude: destLatCamel,
+    destinationLongitude: destLonCamel,
+    destinationAddress: destAddrCamel,
+  } = payload;
+  const pickupLatitude = pickupLatSnake ?? pickupLatCamel ?? null;
+  const pickupLongitude = pickupLonSnake ?? pickupLonCamel ?? null;
+  const rawAddress = pickupAddrSnake ?? pickupAddrCamel;
+  const pickupAddress = typeof rawAddress === 'string' && rawAddress.trim().length > 0
+    ? rawAddress.trim()
+    : null;
+  const destinationLatitude = destLatSnake ?? destLatCamel ?? null;
+  const destinationLongitude = destLonSnake ?? destLonCamel ?? null;
+  const rawDestAddress = destAddrSnake ?? destAddrCamel;
+  const destinationAddress = typeof rawDestAddress === 'string' && rawDestAddress.trim().length > 0
+    ? rawDestAddress.trim()
+    : null;
+
   return reservationsRepository.transaction(async (transaction) => {
     const passengerId = await reservationsRepository.resolveVerifiedUserId(firebaseUid, transaction);
-    const trip = await reservationsRepository.findTripForUpdate(tripId, transaction);
-    if (!trip) {
-      throw reservationError(404, 'Trip not found');
+    const requestGroup = require('node:crypto').randomUUID();
+    const trips = [];
+    for (const id of [...new Set([tripId, ...(payload.alternatives || [])])].sort()) {
+      trips.push(await reservationsRepository.findTripForUpdate(id, transaction));
     }
+    const primary = trips.find(t => t?.id === tripId);
+    if (!primary) throw reservationError(404, "Trip not found");
+    let result;
+    for (const trip of trips) {
+      if (trip && (trip.origin !== primary.origin || trip.destination !== primary.destination ||
+          Math.abs(Date.parse(trip.departureAt) - Date.parse(primary.departureAt)) > 3600000)) {
+        throw reservationError(400, 'Choose trips on the same route within one hour');
+      }
+      if (!trip) {
+        throw reservationError(404, 'Trip not found');
+      }
 
-    if (trip.driverId === passengerId) {
-      throw reservationError(403, 'Drivers cannot reserve a seat on their own trip');
+      if (trip.driverId === passengerId) {
+        throw reservationError(403, 'Drivers cannot reserve a seat on their own trip');
+      }
+
+      if (trip.status !== 'published' || Date.parse(trip.departureAt) <= Date.now()) {
+        throw reservationError(409, 'Trip is not open for reservations');
+      }
+
+      const existing = await reservationsRepository.findActiveBookingForPassenger(
+        trip.id,
+        passengerId,
+        transaction,
+      );
+      if (existing) {
+        throw reservationError(409, 'You already have an active reservation for this trip');
+      }
+
+      if (await availableSeats(trip, transaction) < seatsBooked) {
+        throw reservationError(409, 'Not enough available seats');
+      }
+
+      const created = await reservationsRepository.createBooking(
+        {
+          tripId: trip.id,
+          offeredPrice: payload.offered_price,
+          requestGroup,
+          passengerId,
+          seatsBooked,
+          pickupLatitude,
+          pickupLongitude,
+          pickupAddress,
+          destinationLatitude,
+          destinationLongitude,
+          destinationAddress,
+        },
+        transaction,
+      );
+      if (trip.id === tripId) result = created;
+      notifyAfterCommit(transaction, trip.driverId, created.id, 'request');
     }
-
-    if (trip.status !== 'published' || Date.parse(trip.departureAt) <= Date.now()) {
-      throw reservationError(409, 'Trip is not open for reservations');
-    }
-
-    const existing = await reservationsRepository.findActiveBookingForPassenger(
-      tripId,
-      passengerId,
-      transaction,
-    );
-    if (existing) {
-      throw reservationError(409, 'You already have an active reservation for this trip');
-    }
-
-    if (await availableSeats(trip, transaction) < seatsBooked) {
-      throw reservationError(409, 'Not enough available seats');
-    }
-
-    return reservationsRepository.createBooking(
-      { tripId, passengerId, seatsBooked },
-      transaction,
-    );
+    return result;
   });
 }
 
@@ -65,11 +124,11 @@ async function listDriverRequests(firebaseUid, filters) {
   return reservationsRepository.listForDriver(firebaseUid, filters);
 }
 
-async function accept(firebaseUid, reservationId) {
+async function respond(firebaseUid, reservationId, price, confirming = false) {
   return reservationsRepository.transaction(async (transaction) => {
     const driverId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
     const { trip, booking } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
-    if (!booking || trip.driverId !== driverId) {
+    if (!booking || (confirming ? booking.passengerId : trip.driverId) !== driverId) {
       throw reservationError(404, 'Reservation not found');
     }
 
@@ -85,9 +144,25 @@ async function accept(firebaseUid, reservationId) {
       throw reservationError(409, 'Not enough available seats to accept this reservation');
     }
 
+    if (booking.offeredPrice != null) {
+      if (!confirming) {
+        if (booking.driverPrice != null) throw reservationError(409, 'Already responded');
+        notifyAfterCommit(transaction, booking.passengerId, booking.id, 'quote');
+        return reservationsRepository.updateBookingStatus(booking, 'PENDING', transaction,
+          { driverPrice: price ?? booking.offeredPrice });
+      }
+      if (!price || price !== booking.driverPrice) throw reservationError(409, 'Offer unavailable');
+      await reservationsRepository.closeAlternatives(booking, transaction);
+      notifyAfterCommit(transaction, trip.driverId, booking.id, 'confirmed');
+      return reservationsRepository.updateBookingStatus(booking, 'CONFIRMED', transaction,
+        { acceptedPrice: booking.driverPrice });
+    }
+    if (confirming || price) throw reservationError(409, 'No negotiated offer');
     return reservationsRepository.updateBookingStatus(booking, 'CONFIRMED', transaction);
   });
 }
+
+function accept(uid, id) { return respond(uid, id); }
 
 async function reject(firebaseUid, reservationId, reason = '') {
   if (typeof reason !== 'string') {
@@ -130,6 +205,7 @@ async function cancel(firebaseUid, reservationId) {
       throw reservationError(409, 'Cannot cancel a reservation after the trip has started, completed, or been cancelled');
     }
 
+    if (booking.status === 'PENDING') await reservationsRepository.closeAlternatives(booking, transaction);
     return reservationsRepository.updateBookingStatus(booking, 'CANCELLED', transaction);
   });
 }
@@ -142,6 +218,7 @@ module.exports = {
   listIncoming: listDriverRequests,
   listDriverRequests,
   accept,
+  respond,
   reject,
   cancel,
 };
