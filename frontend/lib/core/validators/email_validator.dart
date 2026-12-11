@@ -25,15 +25,10 @@ class EmailValidator {
 
   static String? validateLogin(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Please enter your campus email';
+      return 'Please enter your email address';
     }
 
-    final formatError = validate(value);
-    if (formatError != null) return formatError;
-    if (!isUniversityEmail(value)) {
-      return 'Only edu.uiz.ac.ma or uiz.ac.ma are accepted';
-    }
-    return null;
+    return validate(value);
   }
 
   static String? validate(String? value, {String? accountType}) {

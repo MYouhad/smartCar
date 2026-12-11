@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { DataTypes } = require('sequelize');
+const { DataTypes, Op } = require('sequelize');
 const sequelize = require('../../config/database');
 const {
   normalizeEmail,
@@ -17,9 +17,13 @@ const User = sequelize.models.User || sequelize.define('User', {
   firebaseUid: { type: DataTypes.STRING, allowNull: false, unique: true },
   fullName: { type: DataTypes.STRING, allowNull: false },
   email: { type: DataTypes.STRING, allowNull: false, unique: true },
-  universityEmail: { type: DataTypes.STRING, allowNull: true },
+  universityEmail: { type: DataTypes.STRING, allowNull: true, unique: true },
   universityEmailVerified: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   universityEmailVerifiedAt: { type: DataTypes.DATE, allowNull: true },
+  emailType: { type: DataTypes.ENUM('PERSONAL', 'UNIVERSITY'), allowNull: false, defaultValue: 'PERSONAL' },
+  personalEmailVerified: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  universityVerificationStatus: { type: DataTypes.ENUM('NOT_SUBMITTED', 'PENDING', 'VERIFIED', 'REJECTED'), allowNull: false, defaultValue: 'NOT_SUBMITTED' },
+  profileCompleted: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   accountType: {
     type: DataTypes.ENUM('STUDENT', 'STAFF'),
     allowNull: false,
@@ -118,6 +122,26 @@ async function ensureUserColumns() {
   await addColumn('submitted_at', { type: DataTypes.DATE, allowNull: true });
   await addColumn('reviewed_at', { type: DataTypes.DATE, allowNull: true });
   await addColumn('rejection_reason', { type: DataTypes.TEXT, allowNull: true });
+  await addColumn('email_type', {
+    type: DataTypes.ENUM('PERSONAL', 'UNIVERSITY'),
+    allowNull: false,
+    defaultValue: 'PERSONAL',
+  });
+  await addColumn('personal_email_verified', {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  });
+  await addColumn('university_verification_status', {
+    type: DataTypes.ENUM('NOT_SUBMITTED', 'PENDING', 'VERIFIED', 'REJECTED'),
+    allowNull: false,
+    defaultValue: 'NOT_SUBMITTED',
+  });
+  await addColumn('profile_completed', {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  });
   await addColumn('role', {
     type: DataTypes.ENUM('PASSENGER', 'DRIVER'),
     allowNull: false,
@@ -225,6 +249,11 @@ async function syncProfile(decodedToken, body = {}, options = {}) {
       university: body.university?.trim() || '',
       emailVerified: decodedToken.email_verified === true,
       universityVerified: false,
+      emailType: String(body.emailType || 'PERSONAL').trim().toUpperCase() === 'UNIVERSITY' ? 'UNIVERSITY' : 'PERSONAL',
+      personalEmailVerified: decodedToken.email_verified === true,
+      universityEmailVerified: false,
+      universityVerificationStatus: 'NOT_SUBMITTED',
+      profileCompleted: false,
       studentCardUrl,
       verificationStatus: studentCardUrl ? 'PENDING' : 'NOT_SUBMITTED',
       role: 'PASSENGER',
@@ -238,6 +267,7 @@ async function syncProfile(decodedToken, body = {}, options = {}) {
       fullName: body.fullName?.trim() || user.fullName,
       email,
       emailVerified: decodedToken.email_verified === true,
+      personalEmailVerified: decodedToken.email_verified === true,
       verificationStatus: user.universityVerified
         ? 'APPROVED'
         : (user.verificationStatus || 'NOT_SUBMITTED'),
@@ -426,6 +456,58 @@ async function switchMode(decodedToken, activeMode) {
   return user;
 }
 
+async function resolveLoginEmail(email) {
+  await ensureSchema();
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) {
+    const error = new Error('Enter a valid email address.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const personalUser = await User.findOne({ where: { email: normalizedEmail } });
+  if (personalUser) {
+    return { loginEmail: personalUser.email };
+  }
+
+  const universityUser = await User.findOne({ where: { universityEmail: normalizedEmail } });
+  if (universityUser) {
+    if (
+      universityUser.universityEmailVerified === true &&
+      universityUser.universityVerified === true &&
+      universityUser.verificationStatus === 'APPROVED'
+    ) {
+      return { loginEmail: universityUser.email };
+    }
+
+    const error = new Error('This university email is not confirmed for login yet. Complete account validation first.');
+    error.statusCode = 403;
+    throw error;
+  }
+
+  try {
+    const verificationService = require('../../modules/university-verification/verification.service');
+    const pendingChallenge = await verificationService.UniversityEmailChallenge.findOne({
+      where: {
+        universityEmail: normalizedEmail,
+        verified: { [Op.ne]: true },
+      },
+      order: [['created_at', 'DESC']],
+    });
+    if (pendingChallenge) {
+      const error = new Error('This university email is not confirmed for login yet. Verify the OTP sent to this address first.');
+      error.statusCode = 403;
+      throw error;
+    }
+  } catch (error) {
+    if (error.statusCode) throw error;
+  }
+
+  const error = new Error('No account is associated with this email address.');
+  error.statusCode = 404;
+  throw error;
+}
+
 async function markEmailVerified(decodedToken) {
   const user = await getProfile(decodedToken);
   if (user && decodedToken.email_verified === true) {
@@ -443,4 +525,5 @@ module.exports = {
   approveUniversity,
   activateDriver,
   switchMode,
+  resolveLoginEmail,
 };

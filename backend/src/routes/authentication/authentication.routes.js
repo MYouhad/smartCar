@@ -5,6 +5,7 @@ const asyncHandler = require('../../utils/async-handler');
 
 const router = express.Router();
 
+router.post('/resolve-login-email', asyncHandler(authenticationController.resolveLoginEmail));
 router.post('/register', authenticate, asyncHandler(authenticationController.register));
 router.post('/google', authenticate, asyncHandler(authenticationController.google));
 router.get('/verification-status', authenticate, asyncHandler(authenticationController.verificationStatus));

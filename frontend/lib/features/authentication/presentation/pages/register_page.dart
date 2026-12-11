@@ -29,6 +29,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _acceptedTerms = false;
+  bool _universityRegistration = false;
 
   @override
   void dispose() {
@@ -76,6 +77,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           university: '',
           email: _emailController.text.trim(),
           password: _passwordController.text,
+          emailType: _universityRegistration ? 'UNIVERSITY' : 'PERSONAL',
           accountType:
               EmailValidator.getAccountType(_emailController.text) ?? 'STUDENT',
           studentCardPayload: const <String, String>{},
@@ -384,6 +386,19 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                   icon: Icons.person_outline_rounded,
                                 ),
                               ),
+                            ),
+                            const SizedBox(height: 10),
+                            _fieldLabel('Registration email type'),
+                            const SizedBox(height: 5),
+                            SegmentedButton<bool>(
+                              segments: const [
+                                ButtonSegment<bool>(value: false, label: Text('Personal'), icon: Icon(Icons.person_outline)),
+                                ButtonSegment<bool>(value: true, label: Text('University'), icon: Icon(Icons.school_outlined)),
+                              ],
+                              selected: {_universityRegistration},
+                              onSelectionChanged: (selection) {
+                                setState(() => _universityRegistration = selection.first);
+                              },
                             ),
                             const SizedBox(height: 10),
                             _fieldLabel('Email address', trailing: 'required'),

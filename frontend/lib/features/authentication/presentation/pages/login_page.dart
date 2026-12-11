@@ -1,3 +1,6 @@
+import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
@@ -7,6 +10,8 @@ import '../../../../core/validators/required_validator.dart';
 import '../../../../shared/widgets/smartcar_logo.dart';
 import '../../../../core/widgets/auth_error_dialog.dart';
 import '../../../home/presentation/pages/home_page.dart';
+import '../../../email_verification/presentation/pages/email_verification_page.dart';
+import '../../../university_verification/presentation/pages/university_verification_page.dart';
 import '../providers/auth_provider.dart';
 import 'register_page.dart';
 

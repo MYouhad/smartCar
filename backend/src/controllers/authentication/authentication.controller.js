@@ -8,6 +8,11 @@ function publicUser(user) {
     fullName: user.fullName,
     email: user.email,
     universityEmail: user.universityEmail || null,
+    emailType: user.emailType || 'PERSONAL',
+    personalEmailVerified: user.personalEmailVerified === true,
+    universityEmailVerified: user.universityEmailVerified === true,
+    universityVerificationStatus: user.universityVerificationStatus || 'NOT_SUBMITTED',
+    profileCompleted: user.profileCompleted === true,
     accountType: user.accountType,
     universityVerified: user.universityVerified === true,
     role: user.role || 'PASSENGER',
@@ -76,6 +81,11 @@ async function switchMode(req, res) {
   return res.json({ user: publicUser(user) });
 }
 
+async function resolveLoginEmail(req, res) {
+  const result = await authenticationService.resolveLoginEmail(req.body.email);
+  return res.json(result);
+}
+
 async function logout(req, res) {
   return res.status(204).send();
 }
@@ -89,5 +99,6 @@ module.exports = {
   approveUniversity,
   activateDriver,
   switchMode,
+  resolveLoginEmail,
   logout,
 };

@@ -152,8 +152,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
+      final resolution = await _dio.post(
+        '/auth/resolve-login-email',
+        data: {'email': email.trim()},
+      );
+      final resolvedEmail = resolution.data is Map
+          ? (resolution.data['loginEmail']?.toString() ?? email.trim())
+          : email.trim();
+
       final credential = await _firebaseAuth.signIn(
-        email: email,
+        email: resolvedEmail,
         password: password,
       );
       final user = credential.user;
@@ -278,6 +286,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String email,
     required String password,
     required String accountType,
+    String emailType = 'PERSONAL',
     Map<String, String>? studentCardPayload,
     bool isDriver = false,
   }) async {
@@ -310,6 +319,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           'fullName': fullName,
           'university': university,
           'accountType': accountType,
+          'emailType': emailType,
           ...?studentCardPayload,
         },
         options: Options(headers: {'Authorization': 'Bearer $idToken'}),

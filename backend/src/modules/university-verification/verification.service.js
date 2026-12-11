@@ -173,7 +173,12 @@ function publicRequest(user, latestRequest = null) {
     accountType: latestRequest?.accountType || (user?.accountType ? String(user.accountType).toLowerCase() : null),
     universityId: latestRequest?.universityId || null,
     university: latestRequest?.universityName || user?.university || null,
-    universityEmail: latestRequest?.universityEmail || null,
+    universityEmail: latestRequest?.universityEmail || user?.universityEmail || null,
+    emailType: user?.emailType || 'PERSONAL',
+    personalEmailVerified: user?.personalEmailVerified === true,
+    universityEmailVerified: user?.universityEmailVerified === true,
+    universityVerificationStatus: user?.universityVerificationStatus || 'NOT_SUBMITTED',
+    profileCompleted: user?.profileCompleted === true,
     studentId: user?.studentId || null,
     faculty: user?.faculty || null,
     department: user?.department || null,
@@ -280,13 +285,19 @@ async function getStatus(decodedToken) {
   } else if (base.status === 'not_submitted') {
     if (matchedUniversity) {
       flowState = 'profile_completion_required';
-    } else if (challenge?.verified) {
+    } else if (challenge?.verified || user.universityEmailVerified) {
       flowState = 'profile_completion_required';
     } else if (challenge && new Date(challenge.expiresAt) > new Date()) {
       flowState = 'university_email_verification_required';
     } else {
       flowState = 'university_email_required';
     }
+  } else if (base.status === 'declined') {
+    flowState = 'declined';
+  } else if (base.status === 'pending') {
+    flowState = 'pending';
+  } else if (base.status === 'approved') {
+    flowState = user.profileCompleted ? 'approved' : 'profile_completion_required';
   }
 
   return {
@@ -430,6 +441,15 @@ async function confirmUniversityEmailVerification(decodedToken, { code }) {
     throw error;
   }
   await challenge.update({ verified: true });
+  const user = await User.findOne({ where: { firebaseUid: decodedToken.uid } });
+  if (user) {
+    await user.update({
+      universityEmail: challenge.universityEmail,
+      universityEmailVerified: true,
+      universityEmailVerifiedAt: new Date(),
+      universityVerificationStatus: 'VERIFIED',
+    });
+  }
   return {
     verified: true,
     universityId: challenge.universityId,
@@ -537,6 +557,18 @@ async function submitRequest(decodedToken, body, filesOrFile) {
   }
 
   if (!matchedPrimaryUni) {
+    const conflictingUser = await User.findOne({
+      where: {
+        universityEmail,
+        firebaseUid: { [Op.ne]: decodedToken.uid },
+      },
+    });
+    if (conflictingUser) {
+      const error = new Error('This university email is already associated with another account.');
+      error.statusCode = 409;
+      throw error;
+    }
+
     const verifiedChallenge = await UniversityEmailChallenge.findOne({
       where: {
         firebaseUid: decodedToken.uid,
@@ -595,6 +627,8 @@ async function submitRequest(decodedToken, body, filesOrFile) {
       universityEmail,
       universityEmailVerified: true,
       universityEmailVerifiedAt: user.universityEmailVerifiedAt || now,
+      universityVerificationStatus: 'PENDING',
+      profileCompleted: Boolean(profilePhotoPath),
       studentId: body.studentId ? String(body.studentId).trim() : user.studentId,
       faculty: body.faculty ? String(body.faculty).trim() : user.faculty,
       department: body.department ? String(body.department).trim() : user.department,
@@ -732,6 +766,8 @@ async function decideRequest(firebaseUid, actorUid, decision, reason) {
     await user.update({
       verificationStatus: isApproved ? 'APPROVED' : 'REJECTED',
       universityVerified: isApproved,
+      universityVerificationStatus: isApproved ? 'VERIFIED' : 'REJECTED',
+      profileCompleted: isApproved,
       status: isApproved ? 'ACTIVE' : 'PENDING',
       reviewedAt: now,
       rejectionReason: trimmedReason,
