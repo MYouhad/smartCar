@@ -140,7 +140,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String email,
     required String password,
   }) async {
-    final emailError = EmailValidator.validate(email);
+    final emailError = EmailValidator.validateLogin(email);
     if (emailError != null) {
       state = state.copyWith(
         isLoading: false,

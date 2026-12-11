@@ -297,7 +297,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   const SizedBox(height: 8),
                                   _CampusEmailInput(
                                     controller: _emailController,
-                                    validator: EmailValidator.validate,
+                                    validator: EmailValidator.validateLogin,
                                   ),
                                   const SizedBox(height: 16),
                                   Row(
