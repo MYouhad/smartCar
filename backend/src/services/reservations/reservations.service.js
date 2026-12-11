@@ -12,7 +12,7 @@ async function availableSeats(trip, transaction) {
 
 async function create(firebaseUid, { tripId, seatsBooked }) {
   return reservationsRepository.transaction(async (transaction) => {
-    const passengerId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
+    const passengerId = await reservationsRepository.resolveVerifiedUserId(firebaseUid, transaction);
     const trip = await reservationsRepository.findTripForUpdate(tripId, transaction);
     if (!trip) {
       throw reservationError(404, 'Trip not found');

@@ -90,6 +90,23 @@ async function resolveUserId(firebaseUid, transactionHandle) {
   return requireOwnerId(firebaseUid, transactionHandle);
 }
 
+async function resolveVerifiedUserId(firebaseUid, transactionHandle) {
+  const user = await User.findOne({
+    where: { firebaseUid },
+    attributes: ['id', 'firebaseUid', 'universityVerified'],
+    transaction: transactionHandle,
+  });
+  if (!user || user.firebaseUid !== firebaseUid) {
+    const message = 'SmartCar user profile not found';
+    throw Object.assign(new Error(message), { statusCode: 404, publicMessage: message });
+  }
+  if (user.universityVerified !== true) {
+    const message = 'Verified university membership required';
+    throw Object.assign(new Error(message), { statusCode: 403, publicMessage: message });
+  }
+  return user.id;
+}
+
 async function findOptionalUserId(firebaseUid, transactionHandle) {
   return findOwnerId(firebaseUid, transactionHandle);
 }
@@ -258,7 +275,11 @@ async function listForDriver(firebaseUid, { status, tripId } = {}) {
   if (!driverId) return [];
 
   const bookingWhere = {};
-  if (status) bookingWhere.status = status;
+  if (status === 'COMPLETED') {
+    bookingWhere.status = { [Op.in]: ['CONFIRMED', 'COMPLETED'] };
+  } else if (status) {
+    bookingWhere.status = status;
+  }
   if (tripId) bookingWhere.tripId = tripId;
 
   const bookings = await Booking.findAll({
@@ -281,12 +302,17 @@ async function listForDriver(firebaseUid, { status, tripId } = {}) {
     order: [['createdAt', 'DESC']],
   });
 
-  return serializeReservations(bookings);
+  const serialized = await serializeReservations(bookings);
+  if (status) {
+    return serialized.filter((reservation) => reservation.status === status);
+  }
+  return serialized;
 }
 
 module.exports = {
   transaction,
   resolveUserId,
+  resolveVerifiedUserId,
   findTripForUpdate,
   findTripAndBookingForUpdate,
   findActiveBookingForPassenger,
