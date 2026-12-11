@@ -46,15 +46,15 @@ async function initDatabase() {
   await ensureDatabaseExists();
   await sequelize.authenticate();
 
-  await User.sync({ alter: true });
-  await Vehicle.sync({ alter: true });
-  await Trip.sync({ alter: true });
+  await User.sync();
+  await Vehicle.sync();
+  await Trip.sync();
   // Keep the original table initialization behavior, but create only its
   // legacy columns. Versioned migrations own the rejection field and enum.
   await syncLegacyBookingTable();
   await verificationService.University.sync();
-  await verificationService.UniversityVerificationRequest.sync({ alter: true });
-  await verificationService.UniversityEmailChallenge.sync({ alter: true });
+  await verificationService.UniversityVerificationRequest.sync();
+  await verificationService.UniversityEmailChallenge.sync();
   await verificationService.VerificationAudit.sync();
   await runMigrations();
   await verificationService.listUniversities();
