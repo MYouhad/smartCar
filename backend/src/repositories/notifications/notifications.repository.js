@@ -48,6 +48,18 @@ function decodeCursor(cursor) {
   }
 }
 
+function normalizeNotificationData(value) {
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
 async function registerToken(firebaseUid, token, platform = null) {
   const userId = await findOwnerId(firebaseUid);
   if (!userId) return null;
@@ -97,7 +109,7 @@ async function list(firebaseUid, { limit: requestedLimit, cursor } = {}) {
       id: row.id,
       title: row.title,
       body: row.body,
-      data: row.data,
+      data: normalizeNotificationData(row.data),
       readAt: row.readAt,
       createdAt: row.createdAt,
     })),

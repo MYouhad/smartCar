@@ -67,6 +67,22 @@ test('lists and marks read only notifications owned by the mapped user', async (
   expect(await repository.list('unknown-user')).toBeNull();
 });
 
+test('normalizes MariaDB JSON text into the notification payload object', async () => {
+  Notification.findAll.mockResolvedValue([{
+    id: 'n-json', title: 'New message', body: 'hello',
+    data: '{"conversationId":"conversation-1","messageId":"message-1"}',
+    readAt: null, createdAt: new Date(0),
+  }]);
+  Notification.count.mockResolvedValue(1);
+
+  const page = await repository.list('known-user');
+
+  expect(page.notifications[0].data).toEqual({
+    conversationId: 'conversation-1',
+    messageId: 'message-1',
+  });
+});
+
 const notificationIds = [
   '00000000-0000-4000-8000-000000000001',
   '00000000-0000-4000-8000-000000000002',
