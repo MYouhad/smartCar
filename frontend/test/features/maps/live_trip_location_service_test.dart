@@ -8,9 +8,11 @@ import 'package:smartcar/features/maps/domain/entities/live_driver_position.dart
 
 class FakeLocationSocket implements LiveLocationSocket {
   void Function()? connectedCallback;
+  void Function(String)? endedCallback;
   void Function(Map<String, dynamic>)? positionCallback;
   final published = <MapLocation>[];
   final left = <String>[];
+  int disposals = 0;
   Map<String, dynamic> joinResponse = const {};
   @override
   void connect(String token) {
@@ -19,6 +21,8 @@ class FakeLocationSocket implements LiveLocationSocket {
 
   @override
   void onConnect(void Function() callback) => connectedCallback = callback;
+  @override
+  void onTripEnded(void Function(String) callback) => endedCallback = callback;
   @override
   void onPosition(void Function(Map<String, dynamic>) callback) =>
       positionCallback = callback;
@@ -30,7 +34,7 @@ class FakeLocationSocket implements LiveLocationSocket {
   @override
   void leave(String tripId) => left.add(tripId);
   @override
-  void dispose() {}
+  void dispose() => disposals++;
 }
 
 class FakeLocationSource implements LiveLocationSource {
@@ -140,5 +144,28 @@ void main() {
     expect(initial, isNotNull);
     await expectLater(service.positions.first, completion(initial));
     await service.dispose();
+  });
+
+  test('remote trip termination stops the driver GPS subscription', () async {
+    final socket = FakeLocationSocket();
+    final gps = FakeLocationSource();
+    final service = LiveTripLocationService(
+      socket: socket,
+      getIdToken: () async => 'firebase-token',
+      locationSource: gps,
+    );
+    await service.startPublishing('trip-1');
+    socket.endedCallback?.call('different-trip');
+    gps.controller.add(const MapLocation(latitude: 31.6, longitude: -8));
+    await Future<void>.delayed(Duration.zero);
+    expect(socket.published, hasLength(1));
+    socket.endedCallback?.call('trip-1');
+    await Future<void>.delayed(Duration.zero);
+    gps.controller.add(const MapLocation(latitude: 31.7, longitude: -8.1));
+    await Future<void>.delayed(Duration.zero);
+    expect(socket.published, hasLength(1));
+    expect(socket.left, ['trip-1']);
+    await service.dispose();
+    await gps.controller.close();
   });
 }

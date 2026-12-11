@@ -10,6 +10,7 @@ abstract interface class LiveLocationSocket {
   void connect(String token);
   void onConnect(void Function() callback);
   void onPosition(void Function(Map<String, dynamic>) callback);
+  void onTripEnded(void Function(String) callback);
   void join(String tripId, void Function(Map<String, dynamic>) callback);
   void publish(String tripId, MapLocation location);
   void leave(String tripId);
@@ -50,6 +51,13 @@ class SocketIoLiveLocationSocket implements LiveLocationSocket {
   void onPosition(void Function(Map<String, dynamic>) callback) {
     _socket?.on('driver:location', (value) {
       if (value is Map) callback(Map<String, dynamic>.from(value));
+    });
+  }
+
+  @override
+  void onTripEnded(void Function(String) callback) {
+    _socket?.on('trip:location:ended', (value) {
+      if (value is Map && value['tripId'] is String) callback(value['tripId'] as String);
     });
   }
 
@@ -149,6 +157,9 @@ class LiveTripLocationService {
     }
     _tripId = tripId;
     _socket.onPosition(_handlePosition);
+    _socket.onTripEnded((endedTripId) {
+      if (endedTripId == _tripId) unawaited(stop());
+    });
     _socket.onConnect(() {
       if (_publishing) {
         final latest = _lastPosition;
