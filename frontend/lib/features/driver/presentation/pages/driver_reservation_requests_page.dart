@@ -525,9 +525,10 @@ class _RequestCard extends StatelessWidget {
                       child: _RequestField(
                         'Cash contribution total',
                         switch (totalContribution) {
-                          null => 'Not provided',
+                          null => 'Calculating',
                           0 => 'Free',
-                          _ => '$totalContribution DH\n$contribution DH / seat',
+                          _ =>
+                            '${totalContribution.toStringAsFixed(2)} DH estimated\n${contribution!.toStringAsFixed(2)} DH / person',
                         },
                       ),
                     ),

@@ -55,6 +55,15 @@ class ReservationTrip {
     required this.paymentTiming,
     this.driver,
     this.vehicle,
+    this.routeDistanceKm,
+    this.vehicleCategory,
+    this.fuelType,
+    this.fuelPriceDh,
+    this.fuelConsumptionLPer100Km,
+    this.estimatedTotalCostDh,
+    this.confirmedPassengerCount = 0,
+    this.totalOccupants = 1,
+    this.pricingHistory = const [],
   });
 
   final String id;
@@ -63,7 +72,14 @@ class ReservationTrip {
   final DateTime? departureAt;
   final int seats;
   final String status;
-  final int? contributionDh;
+  final double? contributionDh;
+  final double? routeDistanceKm,
+      estimatedTotalCostDh,
+      fuelPriceDh,
+      fuelConsumptionLPer100Km;
+  final String? vehicleCategory, fuelType;
+  final int confirmedPassengerCount, totalOccupants;
+  final List<Map<String, dynamic>> pricingHistory;
   final String paymentMethod;
   final String paymentTiming;
   final ReservationPerson? driver;
@@ -93,6 +109,8 @@ class ReservationVehicle {
     required this.year,
     required this.passengerCapacity,
     required this.verificationStatus,
+    this.vehicleType,
+    this.fuelType,
   });
 
   final String id;
@@ -102,4 +120,5 @@ class ReservationVehicle {
   final int? year;
   final int passengerCapacity;
   final String verificationStatus;
+  final String? vehicleType, fuelType;
 }

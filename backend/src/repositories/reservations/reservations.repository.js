@@ -1,6 +1,7 @@
 const { Op, Transaction } = require('sequelize');
 const sequelize = require('../../config/database');
 const Booking = require('../../models/booking');
+const TripPricingAdjustment = require('../../models/trip-pricing-adjustment');
 const Trip = require('../../models/trip');
 const Vehicle = require('../../models/vehicle');
 const Review = require('../../models/review');
@@ -69,6 +70,17 @@ function serializeReservation(booking, { reviewedTripIds = new Set(), confirmedS
       contributionDh: trip.contributionDh === null || trip.contributionDh === undefined
         ? null
         : Number(trip.contributionDh),
+      routeDistanceKm: trip.routeDistanceKm == null ? null : Number(trip.routeDistanceKm),
+      vehicleCategory: trip.vehicleCategory ?? null,
+      fuelType: trip.fuelType ?? null,
+      fuelPriceDh: trip.fuelPriceDh == null ? null : Number(trip.fuelPriceDh),
+      fuelConsumptionLPer100Km: trip.fuelConsumptionLPer100Km == null
+        ? null : Number(trip.fuelConsumptionLPer100Km),
+      estimatedTotalCostDh: trip.estimatedTotalCostDh == null
+        ? null : Number(trip.estimatedTotalCostDh),
+      confirmedPassengerCount: Number(trip.confirmedPassengerCount || 0),
+      totalOccupants: Number(trip.totalOccupants || 1),
+      pricingFinalizedAt: trip.pricingFinalizedAt ?? null,
       status: trip.status,
       driver: driver ? {
         id: driver.id,
@@ -85,6 +97,8 @@ function serializeReservation(booking, { reviewedTripIds = new Set(), confirmedS
         color: vehicle.color,
         year: vehicle.year,
         passengerCapacity: Number(vehicle.passengerCapacity),
+        vehicleType: vehicle.vehicleType ?? null,
+        fuelType: vehicle.fuelType ?? null,
       } : undefined,
     } : undefined,
   };
@@ -92,11 +106,36 @@ function serializeReservation(booking, { reviewedTripIds = new Set(), confirmedS
 
 async function serializeReservations(bookings, transactionHandle, reviewedTripIds = new Set()) {
   const tripIds = [...new Set(bookings.map((booking) => booking.tripId))];
-  const confirmed = tripIds.length ? await findConfirmedBookings(tripIds, transactionHandle) : [];
-  return bookings.map((booking) => serializeReservation(booking, {
+  const [confirmed, history] = await Promise.all([
+    tripIds.length ? findConfirmedBookings(tripIds, transactionHandle) : [],
+    tripIds.length ? TripPricingAdjustment.findAll({
+      where: { tripId: tripIds }, order: [['createdAt', 'ASC']], transaction: transactionHandle,
+    }) : [],
+  ]);
+  const historyByTrip = new Map();
+  for (const row of history) {
+    const items = historyByTrip.get(row.tripId) || [];
+    items.push({
+      id: row.id,
+      reason: row.reason,
+      previousContributionDh: row.previousContributionDh == null
+        ? null : Number(row.previousContributionDh),
+      contributionDh: Number(row.contributionDh),
+      confirmedPassengerCount: Number(row.confirmedPassengerCount),
+      totalOccupants: Number(row.totalOccupants),
+      estimatedTotalCostDh: Number(row.estimatedTotalCostDh),
+      createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+    });
+    historyByTrip.set(row.tripId, items);
+  }
+  return bookings.map((booking) => {
+    const result = serializeReservation(booking, {
     reviewedTripIds,
     confirmedSeats: confirmedSeatCount(confirmed.filter((row) => row.tripId === booking.tripId)),
-  }));
+    });
+    if (result.trip) result.trip.pricingHistory = historyByTrip.get(booking.tripId) || [];
+    return result;
+  });
 }
 
 function transaction(operation) {
@@ -178,7 +217,7 @@ async function findByIdForParticipant(firebaseUid, reservationId) {
         as: 'trip',
         include: [
           { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity', 'vehicleType', 'fuelType'] },
         ],
       },
       {
@@ -256,7 +295,7 @@ async function createBooking({
         as: 'trip',
         include: [
           { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity', 'vehicleType', 'fuelType'] },
         ],
       },
     ],
@@ -265,8 +304,9 @@ async function createBooking({
   return reservation;
 }
 
-async function updateBookingStatus(booking, status, transactionHandle, extraFields) {
+async function updateBookingStatus(booking, status, transactionHandle, extraFields, afterUpdate) {
   await booking.update({ status, ...extraFields }, { transaction: transactionHandle });
+  if (afterUpdate) await afterUpdate();
   const full = await Booking.findByPk(booking.id, {
     transaction: transactionHandle,
     include: [
@@ -275,7 +315,7 @@ async function updateBookingStatus(booking, status, transactionHandle, extraFiel
         as: 'trip',
         include: [
           { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity', 'vehicleType', 'fuelType'] },
         ],
       },
       {
@@ -301,7 +341,7 @@ async function listForPassenger(firebaseUid, scope = 'all') {
         as: 'trip',
         include: [
           { model: User, as: 'driver', attributes: ['id', 'fullName', 'university', 'universityVerified'] },
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity', 'vehicleType', 'fuelType'] },
         ],
       },
     ],
@@ -345,7 +385,7 @@ async function listForDriver(firebaseUid, { status, tripId } = {}) {
         as: 'trip',
         where: { driverId },
         include: [
-          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity'] },
+          { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'registrationNumber', 'year', 'passengerCapacity', 'vehicleType', 'fuelType'] },
         ],
       },
       {

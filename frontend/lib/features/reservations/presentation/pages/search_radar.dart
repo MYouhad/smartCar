@@ -40,7 +40,10 @@ class SearchRadar extends StatelessWidget {
     final soft = dark ? const Color(0xff203b51) : const Color(0xffe3f0f8);
     final narrow = MediaQuery.sizeOf(context).width < 365;
     final trip = ride['trip'];
-    final int price = ride['offered_price'], seats = ride['seatsBooked'];
+    final int? negotiatedPrice = (ride['offered_price'] as num?)?.toInt();
+    final int price =
+        negotiatedPrice ?? ((trip['contributionDh'] as num?)?.ceil() ?? 0);
+    final int seats = (ride['seatsBooked'] as num).toInt();
     final String origin = trip['origin'], destination = trip['destination'];
     final time =
         TimeOfDay.fromDateTime(DateTime.parse(trip['departureAt']).toLocal())
@@ -57,7 +60,9 @@ class SearchRadar extends StatelessWidget {
             backgroundColor: up ? _sky : soft,
             foregroundColor: up ? Colors.white : ink,
             minimumSize: const Size.square(46)),
-        onPressed: onPrice == null || (up ? price >= 999999 : price <= 1)
+        onPressed: negotiatedPrice == null ||
+                onPrice == null ||
+                (up ? price >= 999999 : price <= 1)
             ? null
             : () => onPrice!(
                 up ? math.min(999999, price + 5) : math.max(1, price - 5)),
@@ -258,9 +263,15 @@ class SearchRadar extends StatelessWidget {
                                       spacing: 6,
                                       runSpacing: 4,
                                       children: [
-                                        Text('Votre offre',
+                                        Text(
+                                            negotiatedPrice == null
+                                                ? 'Part estimée automatiquement'
+                                                : 'Votre offre',
                                             style: _type(16, ink, bold: true)),
-                                        Text('Prix proposé par siège',
+                                        Text(
+                                            negotiatedPrice == null
+                                                ? 'Part par personne'
+                                                : 'Prix proposé par siège',
                                             style: _type(12, ink))
                                       ]),
                                   const SizedBox(height: 10),
@@ -272,20 +283,27 @@ class SearchRadar extends StatelessWidget {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 12, vertical: 6),
                                       child: Row(children: [
-                                        step(false),
+                                        if (negotiatedPrice != null)
+                                          step(false),
                                         Expanded(
                                             child: Column(children: [
                                           Semantics(
                                               liveRegion: true,
                                               child: FittedBox(
                                                   fit: BoxFit.scaleDown,
-                                                  child: Text('$price DH',
+                                                  child: Text(
+                                                      negotiatedPrice == null
+                                                          ? '${(trip['contributionDh'] as num?)?.toDouble().toStringAsFixed(2) ?? '—'} DH'
+                                                          : '$price DH',
                                                       style: _type(26, blue,
                                                           bold: true)))),
-                                          Text('par place',
+                                          Text(
+                                              negotiatedPrice == null
+                                                  ? 'par personne'
+                                                  : 'par place',
                                               style: _type(11, ink))
                                         ])),
-                                        step(true)
+                                        if (negotiatedPrice != null) step(true)
                                       ])),
                                   const SizedBox(height: 12),
                                   Row(children: [
@@ -298,7 +316,9 @@ class SearchRadar extends StatelessWidget {
                                     const SizedBox(width: 5),
                                     Expanded(
                                         child: Text(
-                                            '$seats place${seats == 1 ? "" : "s"} • ${price * seats} DH au total\n${hasReply ? "Tarif fixé après la première réponse." : "Chaque modification est envoyée aux conducteurs."}',
+                                            negotiatedPrice == null
+                                                ? '${trip['estimatedTotalCostDh'] ?? '—'} DH de carburant estimés • ${trip['confirmedPassengerCount'] ?? 0} passagers confirmés • ${trip['totalOccupants'] ?? 1} occupants avec conducteur. La contribution évolue avec les confirmations et annulations.'
+                                                : '$seats place${seats == 1 ? "" : "s"} • ${price * seats} DH au total\n${hasReply ? "Tarif fixé après la première réponse." : "Chaque modification est envoyée aux conducteurs."}',
                                             style: _type(12, ink)))
                                   ])
                                 ])),

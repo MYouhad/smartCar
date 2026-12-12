@@ -43,9 +43,12 @@ class ApiVehicleRepository implements VehicleRepository {
   @override
   Future<Vehicle> save(VehicleInput details,
       {String? id,
+      VehicleType? vehicleType,
+      FuelType? fuelType,
       Map<VehicleDocumentKind, Uint8List> documents = const {}}) async {
     if (id != null && documents.isNotEmpty) {
-      throw ArgumentError('Documents can only be uploaded when adding a vehicle.');
+      throw ArgumentError(
+          'Documents can only be uploaded when adding a vehicle.');
     }
     final fields = <String, Object?>{
       'make': details.make,
@@ -54,6 +57,8 @@ class ApiVehicleRepository implements VehicleRepository {
       'year': details.year,
       'registrationNumber': details.registrationNumber,
       'passengerCapacity': details.passengerCapacity,
+      if (vehicleType != null) 'vehicleType': vehicleType.name.toUpperCase(),
+      if (fuelType != null) 'fuelType': fuelType.name.toUpperCase(),
       if (id != null && details.photo == null) 'removePhoto': true,
       if (id != null && details.registrationPhoto == null)
         'removeRegistrationPhoto': true,
@@ -106,6 +111,16 @@ class ApiVehicleRepository implements VehicleRepository {
           _ => null,
         },
         rejectionReason: value['rejectionReason'] as String?,
+        vehicleType: switch (value['vehicleType']) {
+          'CAR' => VehicleType.car,
+          'MOTORCYCLE' => VehicleType.motorcycle,
+          _ => null,
+        },
+        fuelType: switch (value['fuelType']) {
+          'DIESEL' => FuelType.diesel,
+          'ESSENCE' => FuelType.essence,
+          _ => null,
+        },
         documentKinds: VehicleDocumentKind.values.where((kind) {
           final kinds = value['documentKinds'];
           return kinds is List && kinds.contains(kind.name);

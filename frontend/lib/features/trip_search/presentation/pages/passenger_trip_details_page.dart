@@ -49,7 +49,24 @@ class PassengerTripDetailsPage extends StatelessWidget {
                     ),
                     if (price != null) ...[
                       const SizedBox(height: 4),
-                      Text('Contribution: $price DH'),
+                      Text(
+                          'Estimated contribution: ${price.toStringAsFixed(2)} DH / person'),
+                    ],
+                    if (trip.routeDistanceKm != null) ...[
+                      const SizedBox(height: 10),
+                      const Divider(),
+                      Text('Automatic cost sharing',
+                          style: Theme.of(context).textTheme.titleSmall),
+                      Text(
+                          'Actual route · ${trip.routeDistanceKm!.toStringAsFixed(2)} km'),
+                      Text(
+                          'Vehicle · ${trip.vehicleCategory ?? vehicle?.vehicleType ?? '—'} · ${trip.fuelType ?? vehicle?.fuelType ?? '—'}'),
+                      Text(
+                          'Fuel · ${trip.fuelPriceDh?.toStringAsFixed(2) ?? '—'} DH/L · ${trip.fuelConsumptionLPer100Km?.toStringAsFixed(1) ?? '—'} L/100 km'),
+                      Text(
+                          'Estimated fuel cost · ${trip.estimatedTotalCostDh?.toStringAsFixed(2) ?? '—'} DH'),
+                      Text(
+                          'Confirmed passengers · ${trip.confirmedPassengerCount} · ${trip.totalOccupants} occupants including driver'),
                     ],
                   ],
                 ),

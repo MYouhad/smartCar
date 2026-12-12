@@ -55,7 +55,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
   late String? id = widget.reservationId;
   JourneyApi get api => ref.read(journeyApiProvider);
   _Stage stage = _Stage.offer;
-  final amount = TextEditingController(), comment = TextEditingController();
+  final comment = TextEditingController();
   final extra = <String>{};
   List<RideData> options = [], rides = [];
   RideData? initial;
@@ -64,7 +64,6 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
   bool busy = false, reading = false, reviewed = false;
   int seats = 1, rating = 0;
   double? lat, lon, endLat, endLon;
-  int get price => int.tryParse(amount.text) ?? 0;
   RideData get current =>
       rides.firstWhere((r) => r['id'] == selected, orElse: () => rides.first);
   bool valid(RideData r) => r['status'] == 'PENDING' && r['expired'] != true;
@@ -86,7 +85,6 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
   @override
   void dispose() {
     timer?.cancel();
-    amount.dispose();
     comment.dispose();
     super.dispose();
   }
@@ -101,16 +99,11 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
 
   late String destination = widget.destination?.trim() ?? '';
   List<RideData> departures = [];
-  bool editedPrice = false;
   bool get destinationMode => widget.destination != null && id == null;
 
   void selectDeparture(RideData trip, List<RideData> matches) {
     initial = trip;
     final d = trip['details'];
-    if (!editedPrice) {
-      final listed = d['contributionDh'] as num?;
-      amount.text = listed == null ? '' : '${listed.ceil()}';
-    }
     extra.clear();
     seats = 1;
     options = matches
@@ -280,7 +273,6 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
         await api.request('/reservations', method: 'POST', body: {
       'tripId': widget.tripId ?? initial!['id'],
       'seatsBooked': seats,
-      'offered_price': price,
       if (extra.isNotEmpty) 'alternatives': extra.toList(),
       if (lat != null) 'pickup_latitude': lat,
       if (lon != null) 'pickup_longitude': lon,
@@ -406,10 +398,27 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
         const Divider(height: 1),
         line(Icons.calendar_today_outlined, date(t['departureAt']))
       ]);
-  Widget total(int fare, int count) => panel([
-        Text('$fare MAD × $count passenger${count == 1 ? "" : "s"}'),
-        title('${fare * count} MAD total · Cash')
+  Widget total(num? fare, int count, [RideData? trip]) {
+    if (fare == null) {
+      final contribution = (trip?['contributionDh'] as num?)?.toDouble();
+      final totalCost = (trip?['estimatedTotalCostDh'] as num?)?.toDouble();
+      return panel([
+        Text(
+            'Estimated contribution · ${contribution?.toStringAsFixed(2) ?? '—'} DH per person'),
+        title(
+            'Estimated fuel cost · ${totalCost?.toStringAsFixed(2) ?? '—'} DH'),
+        Text(
+            '${trip?['confirmedPassengerCount'] ?? 0} confirmed passengers · ${trip?['totalOccupants'] ?? 1} occupants including driver'),
       ]);
+    }
+    final amount = fare.toDouble();
+    return panel([
+      Text(
+          '${amount.toStringAsFixed(2)} MAD × $count passenger${count == 1 ? "" : "s"}'),
+      title('${(amount * count).toStringAsFixed(2)} MAD total · Cash')
+    ]);
+  }
+
   Widget profile(RideData r) {
     final t = r['trip'], d = t['driver'], v = t['vehicle'];
     final String name = d?['fullName'] ?? 'Driver';
@@ -514,18 +523,22 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
                           : 'Aucun départ disponible pour le moment.',
           available: t?['seats'] ?? 0,
           seats: seats,
-          price: price,
-          listed: (t?['contributionDh'] as num?)?.ceil(),
+          contribution: (t?['contributionDh'] as num?)?.toDouble(),
+          totalCost: (t?['estimatedTotalCostDh'] as num?)?.toDouble(),
+          confirmedPassengers:
+              (t?['confirmedPassengerCount'] as num?)?.toInt() ?? 0,
+          totalOccupants: (t?['totalOccupants'] as num?)?.toInt() ?? 1,
+          routeDistanceKm: (t?['routeDistanceKm'] as num?)?.toDouble(),
+          vehicleCategory: t?['vehicleCategory'] as String?,
+          fuelType: t?['fuelType'] as String?,
+          fuelPriceDh: (t?['fuelPriceDh'] as num?)?.toDouble(),
+          fuelConsumption: (t?['fuelConsumptionLPer100Km'] as num?)?.toDouble(),
           driver: initial?['driver']?['fullName'],
           vehicle: vehicle == null
               ? null
               : [vehicle['color'], vehicle['make'], vehicle['model']]
                   .whereType<String>()
                   .join(' '),
-          onPrice: (value) => setState(() {
-                editedPrice = true;
-                amount.text = '$value';
-              }),
           onSeats: (value) => setState(() {
                 seats = value;
                 extra.removeWhere((id) => options.any(
@@ -609,7 +622,8 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
           setState(() => stage = _Stage.offers);
         },
         onCancel: cancel,
-        onPrice: busy ||
+        onPrice: r['offered_price'] == null ||
+                busy ||
                 error != null ||
                 rides.any((row) =>
                     row['status'] == 'PENDING' && row['driver_price'] != null)
@@ -689,7 +703,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
         ])
       ]),
       route(t),
-      total(r['accepted_price'], r['seatsBooked']),
+      total(r['accepted_price'] as num?, r['seatsBooked'], t),
       if (r['canCancel'] == true)
         TextButton(onPressed: cancel, child: const Text('Cancel Request'))
     ];
@@ -705,7 +719,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
         Text(
             'Trip duration · ${DateTime.parse(r["completedAt"]).difference(DateTime.parse(r["startedAt"])).inMinutes} min'),
       route(r['trip']),
-      total(r['accepted_price'], r['seatsBooked']),
+      total(r['accepted_price'] as num?, r['seatsBooked'], r['trip']),
       if (reviewed || r['hasReviewed'] == true)
         const Text('Review submitted')
       else if (r['canReview'] == true) ...[
@@ -761,8 +775,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
   Widget build(BuildContext context) {
     final pickup = stage == _Stage.pickup || stage == _Stage.tracking;
     final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final theme = CampusTheme.theme(
-        dark ? Brightness.dark : Brightness.light);
+    final theme = CampusTheme.theme(dark ? Brightness.dark : Brightness.light);
     /* color system is shared with the passenger home */
     final rideTheme = theme.copyWith(
         scaffoldBackgroundColor: dark

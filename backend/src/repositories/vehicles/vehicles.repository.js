@@ -45,6 +45,7 @@ function storedDocuments(vehicle) {
 async function serialize(vehicle, includeRegistration = true) {
   const {
     id, make, model, color, year, registrationNumber, passengerCapacity,
+    vehicleType, fuelType,
     photoKey, registrationPhotoKey, verificationStatus, rejectionReason,
   } = vehicle;
   const [photo, registrationPhoto] = await Promise.all([
@@ -53,6 +54,7 @@ async function serialize(vehicle, includeRegistration = true) {
   ]);
   return {
     id, make, model, color, year, registrationNumber, passengerCapacity,
+    vehicleType, fuelType,
     verificationStatus, rejectionReason,
     documentKinds: Object.keys(storedDocuments(vehicle)),
     photo, registrationPhoto, hasRegistrationPhoto: Boolean(registrationPhotoKey),
@@ -80,8 +82,8 @@ async function find(firebaseUid, id, { transaction, includeImages = true } = {})
   const vehicle = await findRow(firebaseUid, id, transaction);
   if (!vehicle) return undefined;
   if (includeImages) return serialize(vehicle);
-  const { passengerCapacity, verificationStatus } = vehicle;
-  return { passengerCapacity, verificationStatus };
+  const { passengerCapacity, verificationStatus, vehicleType, fuelType } = vehicle;
+  return { passengerCapacity, verificationStatus, vehicleType, fuelType };
 }
 
 async function create(firebaseUid, input, documents = {}) {

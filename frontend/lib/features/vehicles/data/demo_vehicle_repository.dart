@@ -22,6 +22,8 @@ class DemoVehicleRepository implements VehicleRepository {
         photo: null,
         registrationPhoto: null,
       ),
+      vehicleType: VehicleType.car,
+      fuelType: FuelType.essence,
     ),
   ];
 
@@ -39,6 +41,8 @@ class DemoVehicleRepository implements VehicleRepository {
   @override
   Future<Vehicle> save(VehicleInput details,
       {String? id,
+      VehicleType? vehicleType,
+      FuelType? fuelType,
       Map<VehicleDocumentKind, Uint8List> documents = const {}}) async {
     if (id != null && !_vehicles.containsKey(id)) {
       throw StateError('Vehicle not found.');
@@ -52,6 +56,8 @@ class DemoVehicleRepository implements VehicleRepository {
     final vehicle = Vehicle(
       id: id ?? newId,
       details: details,
+      vehicleType: vehicleType ?? previous?.vehicleType,
+      fuelType: fuelType ?? previous?.fuelType,
       verificationStatus: previous?.verificationStatus,
       rejectionReason: previous?.rejectionReason,
       documentKinds: List.unmodifiable(

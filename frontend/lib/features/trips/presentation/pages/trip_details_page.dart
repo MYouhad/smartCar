@@ -36,8 +36,7 @@ String tripStatusLabel(Trip trip, DateTime now) {
 
 String tripContributionLabel(Trip trip) {
   final amount = trip.details.contributionDh;
-  final formattedAmount =
-      NumberFormat.decimalPattern('en_US').format(amount ?? 0);
+  final formattedAmount = NumberFormat('0.00', 'en_US').format(amount ?? 0);
   return amount == null || amount == 0 ? 'Free' : '$formattedAmount DH';
 }
 
@@ -359,7 +358,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: const Text(
-                                        'Collect the contribution directly from passengers in cash.',
+                                        'Estimated fuel cost shared equally between the driver and confirmed passengers. SmartCar does not collect payments.',
                                         style: TextStyle(
                                             color: AppColors.onSurfaceVariant),
                                       ),
@@ -403,6 +402,57 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                 ],
                               ),
                             ),
+                            if (details.estimatedTotalCostDh != null) ...[
+                              const SizedBox(height: driverSectionGap),
+                              DriverCard(
+                                padding: 14,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Automatic cost sharing',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                        'Route · ${details.routeDistanceKm?.toStringAsFixed(2) ?? '—'} km'),
+                                    Text(
+                                        'Vehicle · ${details.vehicleCategory ?? '—'} · ${details.fuelType ?? '—'}'),
+                                    Text(
+                                        'Fuel · ${details.fuelPriceDh?.toStringAsFixed(2) ?? '—'} DH/L · ${details.fuelConsumptionLPer100Km?.toStringAsFixed(1) ?? '—'} L/100 km'),
+                                    Text(
+                                        'Estimated total · ${details.estimatedTotalCostDh!.toStringAsFixed(2)} DH'),
+                                    Text(
+                                        'Passengers · ${details.confirmedPassengerCount} confirmed · ${details.totalOccupants} occupants including driver'),
+                                    Text(
+                                        'Estimated share per person · ${details.contributionDh?.toStringAsFixed(2) ?? '—'} DH'),
+                                    if (details.pricingHistory.isNotEmpty) ...[
+                                      const Divider(),
+                                      ExpansionTile(
+                                        tilePadding: EdgeInsets.zero,
+                                        title: const Text(
+                                            'Pricing adjustment history'),
+                                        children: [
+                                          for (final row in details
+                                              .pricingHistory.reversed)
+                                            ListTile(
+                                              dense: true,
+                                              contentPadding: EdgeInsets.zero,
+                                              title: Text(
+                                                  '${row['reason'] ?? 'Updated'} · ${((row['contributionDh'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)} DH / person'),
+                                              subtitle: Text(
+                                                  row['previousContributionDh'] ==
+                                                          null
+                                                      ? 'Initial estimate'
+                                                      : 'Changed by ${(((row['contributionDh'] as num).toDouble() - (row['previousContributionDh'] as num).toDouble()).abs()).toStringAsFixed(2)} DH · ${row['confirmedPassengerCount'] ?? 0} passengers confirmed'),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: driverSectionGap),
                             DriverCard(
                               padding: 12,

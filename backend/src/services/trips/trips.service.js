@@ -1,5 +1,7 @@
 const vehicles = require('../../repositories/vehicles/vehicles.repository');
 const { tripsRepository } = require('../../repositories/trips/trips.repository');
+const tripPricing = require('./trip-pricing.service');
+const TripPricingAdjustment = require('../../models/trip-pricing-adjustment');
 const { clearTripLocation, notifyTripEndedSafely } = require('../../modules/live-trip-location/live-trip-location.cleanup');
 
 function tripError(statusCode, publicMessage) {
@@ -53,15 +55,25 @@ function validateTripDetails(details, vehicle) {
   }
 }
 
-function publish(ownerId, details) {
+async function publish(ownerId, details) {
+  const preliminaryVehicle = await vehicles.find(ownerId, details.vehicleId, { includeImages: false });
+  if (!preliminaryVehicle) throw tripError(404, 'Vehicle not found');
+  requireApprovedVehicle(preliminaryVehicle);
+  validateTripDetails(details, preliminaryVehicle);
+  const pricing = await tripPricing.buildPublishedPricing(details, preliminaryVehicle);
   return tripsRepository.transaction(async (transaction) => {
     const vehicle = await lockVehicle(ownerId, details.vehicleId, transaction);
     requireApprovedVehicle(vehicle);
     validateTripDetails(details, vehicle);
-    return tripsRepository.create(ownerId, {
+    if (vehicle.vehicleType !== preliminaryVehicle.vehicleType || vehicle.fuelType !== preliminaryVehicle.fuelType) {
+      throw tripError(409, 'Vehicle pricing profile changed. Please try again');
+    }
+    const trip = await tripsRepository.create(ownerId, {
       ...details,
-      contributionDh: details.contributionDh || null,
+      ...pricing,
     }, transaction);
+    await tripPricing.recordInitialPricing(trip, transaction);
+    return trip;
   });
 }
 
@@ -79,23 +91,80 @@ function requireUpcomingTrip(trip, action) {
   }
 }
 
-function update(ownerId, id, changes) {
-  return withTripVehicles(ownerId, id, changes.vehicleId, (trip, vehicle, transaction) => {
+async function update(ownerId, id, changes) {
+  const initial = await tripsRepository.find(ownerId, id);
+  if (!initial) throw tripError(404, 'Trip not found');
+  const proposed = { ...initial.details, ...changes };
+  const routeChanged = ['origin', 'destination', 'originLatitude', 'originLongitude',
+    'destinationLatitude', 'destinationLongitude', 'vehicleId']
+    .some((field) => proposed[field] !== initial.details[field]);
+  let pricing;
+  if (routeChanged) {
+    const preliminaryVehicle = await vehicles.find(ownerId, proposed.vehicleId, { includeImages: false });
+    if (!preliminaryVehicle) throw tripError(404, 'Vehicle not found');
+    requireApprovedVehicle(preliminaryVehicle);
+    pricing = await tripPricing.buildPublishedPricing(
+      proposed,
+      preliminaryVehicle,
+      initial.details.confirmedSeats,
+      initial.details.confirmedPassengerCount,
+    );
+  }
+  return withTripVehicles(ownerId, id, changes.vehicleId, async (trip, vehicle, transaction) => {
     requireUpcomingTrip(trip, 'modified');
     const details = { ...trip.details, ...changes };
     if (details.vehicleId !== trip.details.vehicleId) requireApprovedVehicle(vehicle);
+    if (routeChanged && ['origin', 'destination', 'originLatitude', 'originLongitude',
+      'destinationLatitude', 'destinationLongitude', 'vehicleId']
+      .some((field) => trip.details[field] !== initial.details[field])) {
+      throw tripError(409, 'Trip route or vehicle changed. Please retry');
+    }
+    if (routeChanged && (vehicle.vehicleType !== pricing.vehicleCategory || vehicle.fuelType !== pricing.fuelType)) {
+      throw tripError(409, 'Vehicle pricing profile changed. Please retry');
+    }
     validateTripDetails(details, vehicle);
     if (details.seats < trip.details.confirmedSeats) {
       throw tripError(409, 'Seats cannot be lower than the confirmed reservations');
     }
-    return tripsRepository.update(ownerId, id, {
+    const updated = await tripsRepository.update(ownerId, id, {
       origin: details.origin,
       destination: details.destination,
+      originLatitude: routeChanged ? pricing.originLatitude : details.originLatitude,
+      originLongitude: routeChanged ? pricing.originLongitude : details.originLongitude,
+      destinationLatitude: routeChanged ? pricing.destinationLatitude : details.destinationLatitude,
+      destinationLongitude: routeChanged ? pricing.destinationLongitude : details.destinationLongitude,
       departureAt: details.departureAt,
       vehicleId: details.vehicleId,
       seats: details.seats,
-      contributionDh: details.contributionDh || null,
+      ...(pricing || {}),
     }, transaction);
+    if (pricing && updated) {
+      const adjustment = await TripPricingAdjustment.create({
+        tripId: updated.id,
+        reason: 'TRIP_UPDATED',
+        previousContributionDh: trip.details.contributionDh,
+        contributionDh: pricing.contributionDh,
+        confirmedPassengerCount: pricing.confirmedPassengerCount,
+        totalOccupants: pricing.totalOccupants,
+        estimatedTotalCostDh: pricing.estimatedTotalCostDh,
+        createdAt: new Date(),
+      }, { transaction });
+      updated.details.pricingHistory = [
+        ...(updated.details.pricingHistory || []),
+        {
+          id: adjustment.id,
+          reason: adjustment.reason,
+          previousContributionDh: adjustment.previousContributionDh == null
+            ? null : Number(adjustment.previousContributionDh),
+          contributionDh: Number(adjustment.contributionDh),
+          confirmedPassengerCount: adjustment.confirmedPassengerCount,
+          totalOccupants: adjustment.totalOccupants,
+          estimatedTotalCostDh: Number(adjustment.estimatedTotalCostDh),
+          createdAt: adjustment.createdAt.toISOString(),
+        },
+      ];
+    }
+    return updated;
   });
 }
 
@@ -123,6 +192,7 @@ function complete(ownerId, id) {
     if (trip.status !== 'in_progress') {
       throw tripError(409, 'Only trips in progress can be completed');
     }
+    await tripPricing.finalize(trip, transaction);
     await clearTripLocation(id, transaction);
     return tripsRepository.setStatus(ownerId, id, 'completed', transaction);
   }).then(async (trip) => { await notifyTripEndedSafely(id); return trip; });

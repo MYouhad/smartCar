@@ -144,7 +144,22 @@ class ReservationsRemoteDataSource {
         seats: ((tripValue['availableSeats'] ?? tripValue['seats']) as num)
             .toInt(),
         status: tripValue['status'] as String,
-        contributionDh: (tripValue['contributionDh'] as num?)?.toInt(),
+        contributionDh: (tripValue['contributionDh'] as num?)?.toDouble(),
+        routeDistanceKm: (tripValue['routeDistanceKm'] as num?)?.toDouble(),
+        vehicleCategory: tripValue['vehicleCategory'] as String?,
+        fuelType: tripValue['fuelType'] as String?,
+        fuelPriceDh: (tripValue['fuelPriceDh'] as num?)?.toDouble(),
+        fuelConsumptionLPer100Km:
+            (tripValue['fuelConsumptionLPer100Km'] as num?)?.toDouble(),
+        estimatedTotalCostDh:
+            (tripValue['estimatedTotalCostDh'] as num?)?.toDouble(),
+        confirmedPassengerCount:
+            (tripValue['confirmedPassengerCount'] as num?)?.toInt() ?? 0,
+        totalOccupants: (tripValue['totalOccupants'] as num?)?.toInt() ?? 1,
+        pricingHistory: (tripValue['pricingHistory'] as List<dynamic>?)
+                ?.whereType<Map<String, dynamic>>()
+                .toList() ??
+            const [],
         paymentMethod: tripValue['paymentMethod'] as String? ?? 'CASH',
         paymentTiming: tripValue['paymentTiming'] as String? ??
             'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
@@ -161,6 +176,8 @@ class ReservationsRemoteDataSource {
                     (vehicleValue['passengerCapacity'] as num).toInt(),
                 verificationStatus:
                     vehicleValue['verificationStatus'] as String? ?? 'UNKNOWN',
+                vehicleType: vehicleValue['vehicleType'] as String?,
+                fuelType: vehicleValue['fuelType'] as String?,
               ),
       );
     }

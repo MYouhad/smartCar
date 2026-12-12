@@ -5,6 +5,10 @@ const departurePattern = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5
 const fields = Joi.object({
   origin: Joi.string().trim().max(65535, 'utf8'),
   destination: Joi.string().trim().max(65535, 'utf8'),
+  originLatitude: Joi.number().min(-90).max(90).allow(null),
+  originLongitude: Joi.number().min(-180).max(180).allow(null),
+  destinationLatitude: Joi.number().min(-90).max(90).allow(null),
+  destinationLongitude: Joi.number().min(-180).max(180).allow(null),
   departureAt: Joi.string().trim().custom((value, helpers) => {
     const date = departurePattern.exec(value)?.[1];
     const departure = new Date(value);
@@ -16,7 +20,6 @@ const fields = Joi.object({
   }),
   vehicleId: Joi.string().trim(),
   seats: Joi.number().integer().min(1).max(4294967295),
-  contributionDh: Joi.number().integer().min(0).max(40).allow(null),
 }).required().unknown(false);
 
 const create = fields.fork(

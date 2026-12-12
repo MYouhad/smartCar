@@ -307,7 +307,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           leading: const DrawerButton(),
           titleSpacing: 0,
           centerTitle: false,
-          toolbarHeight: 64,
+          toolbarHeight: 56,
           backgroundColor: campusSurface,
           surfaceTintColor: Colors.transparent,
           foregroundColor: campusInk,
@@ -315,7 +315,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           actions: [
             IconButton(
                 tooltip: 'Notifications',
-                icon: const Icon(Icons.notifications_none_rounded, size: 26),
+                icon: const Icon(Icons.notifications_none_rounded, size: 23),
                 onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute<void>(

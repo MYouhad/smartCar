@@ -11,6 +11,8 @@ const Vehicle = sequelize.define('Vehicle', {
   year: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: true },
   registrationNumber: { type: DataTypes.STRING(16), allowNull: false },
   passengerCapacity: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+  vehicleType: { type: DataTypes.ENUM('CAR', 'MOTORCYCLE'), allowNull: true },
+  fuelType: { type: DataTypes.ENUM('DIESEL', 'ESSENCE'), allowNull: true },
   photoKey: { type: DataTypes.STRING, allowNull: true },
   documentKeys: { type: DataTypes.JSON, allowNull: true },
   registrationPhotoKey: { type: DataTypes.STRING, allowNull: true },

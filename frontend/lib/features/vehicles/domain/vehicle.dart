@@ -26,6 +26,10 @@ enum VehicleDocumentKind {
 
 enum VehicleVerificationStatus { pending, approved, rejected }
 
+enum VehicleType { car, motorcycle }
+
+enum FuelType { diesel, essence }
+
 class Vehicle {
   const Vehicle({
     required this.id,
@@ -33,6 +37,8 @@ class Vehicle {
     this.verificationStatus,
     this.rejectionReason,
     this.documentKinds = const [],
+    this.vehicleType,
+    this.fuelType,
   });
 
   final String id;
@@ -40,6 +46,8 @@ class Vehicle {
   final VehicleVerificationStatus? verificationStatus;
   final String? rejectionReason;
   final List<VehicleDocumentKind> documentKinds;
+  final VehicleType? vehicleType;
+  final FuelType? fuelType;
 
   String get name => '${details.make} ${details.model}';
 }
@@ -48,7 +56,10 @@ abstract interface class VehicleRepository {
   Future<List<Vehicle>> list();
   Future<Vehicle> getById(String id);
   Future<Vehicle> save(VehicleInput details,
-      {String? id, Map<VehicleDocumentKind, Uint8List> documents = const {}});
+      {String? id,
+      VehicleType? vehicleType,
+      FuelType? fuelType,
+      Map<VehicleDocumentKind, Uint8List> documents = const {}});
   Future<Uint8List> readDocument(String id, VehicleDocumentKind kind);
   Future<void> delete(String id);
 }

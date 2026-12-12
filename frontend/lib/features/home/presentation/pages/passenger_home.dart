@@ -1,27 +1,38 @@
+import 'dart:async';
 import 'dart:io' show Platform;
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:maplibre/maplibre.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../maps/domain/entities/map_location.dart';
+import '../../../maps/domain/entities/place_suggestion.dart';
+import '../../../maps/domain/entities/road_route.dart';
+import '../../../maps/data/services/place_search_service.dart';
 import '../../../maps/presentation/providers/maps_provider.dart';
 import '../../../reservations/domain/entities/reservation.dart';
 import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../../../reservations/presentation/providers/reservation_provider.dart';
-import '../../../trip_search/domain/entities/search_trips.dart';
 import '../../../trip_search/domain/entities/trip_search_filter.dart';
 import '../../../reservations/presentation/pages/ride_journey.dart';
+import '../../../reservations/data/journey_api.dart';
 import '../../../trip_search/presentation/providers/trip_search_provider.dart';
 
-const campusSurface = Color(0xfff4faff),
-    campusInk = Color(0xff111d23),
-    campusBlue = Color(0xff0061a7);
-const _sky = Color(0xff0096ff),
-    _mist = Color(0xffe9f6fd),
-    _chip = Color(0xffddeaf2),
-    _sub = Color(0xff3f4753);
+const _filter = TripSearchFilter(page: 1, limit: 50, minSeats: 1);
+
+const campusSurface = Color(0xff160b24),
+    campusInk = Color(0xffffffff),
+    campusBlue = Color(0xff9565f0),
+    _card = Color(0xff28183b),
+    _raised = Color(0xff342248),
+    _border = Color(0xff45325b),
+    _lavender = Color(0xffc6aaff),
+    _success = Color(0xff36c995);
+const _sky = Color(0xff7040c8),
+    _mist = Color(0xff1e1030),
+    _chip = Color(0xff45325b),
+    _sub = Color(0xffb9adc9);
 TextStyle campusTitle(double size, [Color color = campusInk]) =>
     GoogleFonts.plusJakartaSans(
         fontSize: size,
@@ -30,38 +41,6 @@ TextStyle campusTitle(double size, [Color color = campusInk]) =>
         height: 1.32);
 TextStyle _body(double size, [Color color = _sub]) =>
     GoogleFonts.inter(fontSize: size, color: color, height: 1.36);
-const _defaults = [
-  'Maison / CROUS',
-  'Faculté Sciences',
-  'Technopôle R&D',
-  'Gare Centrale'
-];
-const _addresses = [
-  'Crous Einstein • Ch. 412',
-  'Amphi & Bâtiment 33',
-  "Av. de l’Innovation",
-  'TGV / Navette Campus'
-];
-const _tags = ['Favori', 'Campus', 'Stage', 'Transit'];
-const _icons = [
-  Icons.home_outlined,
-  Icons.school_outlined,
-  Icons.work_outline,
-  Icons.train_outlined
-];
-const _venues = ['Amphi Condorcet', 'CROUS Cévennes', 'Gare Centrale'];
-const _labels = [
-  'Amphi Condorcet • Campus Sciences',
-  'Résidence Universitaire CROUS Les Cévennes',
-  'Gare Centrale TGV / Hub Tram'
-];
-const _notes = [
-  'Bâtiment Fermat 404',
-  'Allée des Lauriers',
-  'Parvis Ouest • Connexion Ligne B'
-];
-const _symbols = [Icons.school_outlined, Icons.apartment, Icons.train_outlined];
-const _filter = TripSearchFilter(page: 1, limit: 50, minSeats: 1);
 
 class PassengerHome extends ConsumerStatefulWidget {
   const PassengerHome(
@@ -75,32 +54,23 @@ class PassengerHome extends ConsumerStatefulWidget {
 class _PassengerHomeState extends ConsumerState<PassengerHome> {
   final destination = TextEditingController();
   final focus = FocusNode();
-  List<String> places = _defaults;
-  String get storageKey => 'campus.places.${widget.userId}';
-  @override
-  void initState() {
-    super.initState();
-    loadPlaces();
-  }
+  final placeSearch = PlaceSearchService();
+  Timer? _debounce;
+  CancelToken? _searchToken;
+  DateTime? _lastSearchAt;
+  List<PlaceSuggestion> _suggestions = const [];
+  PlaceSuggestion? _selectedPlace;
+  RoadRoute? _route;
+  String? _searchError, _routeError;
+  bool _searching = false, _routing = false;
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    _searchToken?.cancel();
     destination.dispose();
     focus.dispose();
     super.dispose();
-  }
-
-  Future<void> loadPlaces() async {
-    if (widget.userId == null) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getStringList(storageKey);
-      if (mounted && saved != null && saved.length == 4) {
-        setState(() => places = saved);
-      }
-    } catch (_) {
-      /* The default campus shortcuts remain usable without local storage. */
-    }
   }
 
   void message(String text) {
@@ -109,53 +79,112 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> editPlaces() async {
-    final changes = places.toList();
-    final save = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-                title: const Text('Destinations fréquentes'),
-                content: SingleChildScrollView(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (int i = 0; i < 4; i++)
-                    Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: TextFormField(
-                            initialValue: places[i],
-                            maxLength: 100,
-                            decoration: InputDecoration(
-                                labelText: _tags[i], counterText: ''),
-                            onChanged: (v) => changes[i] = v.trim()))
-                ])),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c),
-                      child: const Text('Annuler')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Enregistrer'))
-                ]));
-    if (save != true || !mounted) return;
-    for (int i = 0; i < 4; i++) {
-      if (changes[i].isEmpty) changes[i] = _defaults[i];
-    }
-    setState(() => places = changes);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setStringList(storageKey, changes)) {
-        throw StateError('storage');
-      }
-    } catch (_) {
-      if (mounted) {
-        message('Modifications disponibles pour cette session uniquement.');
-      }
-    }
-  }
-
   void choose(String value) {
     focus.unfocus();
-    setState(() => destination.value = TextEditingValue(
-        text: value, selection: TextSelection.collapsed(offset: value.length)));
+    setState(() {
+      destination.value = TextEditingValue(
+          text: value,
+          selection: TextSelection.collapsed(offset: value.length));
+      _selectedPlace = null;
+      _route = null;
+      _routeError = null;
+      _routing = false;
+      _suggestions = const [];
+      _searchError = null;
+    });
+  }
+
+  void updateQuery(String query) {
+    _debounce?.cancel();
+    _searchToken?.cancel('Search query changed');
+    _selectedPlace = null;
+    _route = null;
+    _routeError = null;
+    if (query.trim().length < 2) {
+      setState(() {
+        _suggestions = const [];
+        _searching = false;
+        _searchError = null;
+      });
+      return;
+    }
+    setState(() {
+      _suggestions = const [];
+      _searching = true;
+      _searchError = null;
+    });
+    _debounce = Timer(const Duration(milliseconds: 600), () async {
+      final last = _lastSearchAt;
+      if (last != null) {
+        final wait =
+            const Duration(seconds: 1) - DateTime.now().difference(last);
+        if (wait > Duration.zero) await Future<void>.delayed(wait);
+      }
+      if (!mounted || query.trim() != destination.text.trim()) return;
+      final token = CancelToken();
+      _searchToken = token;
+      _lastSearchAt = DateTime.now();
+      try {
+        final near = ref.read(currentLocationProvider).valueOrNull;
+        final results =
+            await placeSearch.search(query, near: near, cancelToken: token);
+        if (!mounted ||
+            token.isCancelled ||
+            query.trim() != destination.text.trim()) return;
+        setState(() {
+          _suggestions = results;
+          _searching = false;
+        });
+      } on DioException catch (error) {
+        if (!mounted || CancelToken.isCancel(error)) return;
+        setState(() {
+          _searching = false;
+          _searchError = 'Suggestions indisponibles. Vérifiez votre connexion.';
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _searching = false;
+          _searchError = 'Suggestions indisponibles. Réessayez.';
+        });
+      }
+    });
+  }
+
+  Future<void> selectPlace(PlaceSuggestion place) async {
+    focus.unfocus();
+    _debounce?.cancel();
+    _searchToken?.cancel('Place selected');
+    setState(() {
+      _selectedPlace = place;
+      destination.value = TextEditingValue(
+        text: place.name,
+        selection: TextSelection.collapsed(offset: place.name.length),
+      );
+      _suggestions = const [];
+      _searching = false;
+      _searchError = null;
+      _route = null;
+      _routeError = null;
+      _routing = true;
+    });
+    try {
+      final origin = await ref.read(currentLocationProvider.future);
+      final response = await ref.read(journeyApiProvider).directions(
+            startLat: origin.latitude,
+            startLng: origin.longitude,
+            endLat: place.location.latitude,
+            endLng: place.location.longitude,
+          );
+      if (!mounted || _selectedPlace != place) return;
+      setState(() => _route = RoadRoute.fromJson(response));
+    } catch (_) {
+      if (!mounted || _selectedPlace != place) return;
+      setState(() => _routeError =
+          'Itinéraire indisponible. Vérifiez la localisation et réessayez.');
+    } finally {
+      if (mounted && _selectedPlace == place) setState(() => _routing = false);
+    }
   }
 
   Future<void> search() async {
@@ -167,34 +196,22 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
     if (mounted) ref.invalidate(myReservationsProvider);
   }
 
-  Widget pill(IconData icon, String text,
-          {Color fill = _chip, Color color = campusBlue}) =>
-      Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-              color: fill, borderRadius: BorderRadius.circular(40)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 15, color: color),
-            const SizedBox(width: 6),
-            Flexible(
-                child: Text(text,
-                    style: campusTitle(
-                        11, fill == Colors.white ? color : campusInk)))
-          ]));
   Widget tile(
           {required Widget child,
-          Color color = Colors.white,
+          Color color = _card,
           VoidCallback? tap,
           double padding = 10,
-          bool raised = false}) =>
+          bool raised = false,
+          bool selected = false}) =>
       DecoratedBox(
           decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: selected ? campusBlue : _border),
               boxShadow: [
                 BoxShadow(
                     color: raised
-                        ? const Color(0x140061a7)
-                        : const Color(0x10001d33),
+                        ? const Color(0x407040c8)
+                        : const Color(0x30000000),
                     offset: Offset(0, raised ? 6 : 1),
                     blurRadius: raised ? 20 : 3)
               ]),
@@ -206,16 +223,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                   onTap: tap,
                   child: Padding(
                       padding: EdgeInsets.all(padding), child: child))));
-  Widget bubble(IconData icon, {bool muted = false}) => CircleAvatar(
-      radius: 18,
-      backgroundColor: muted ? _chip : const Color(0xffd1e5ff),
-      child: Icon(icon, size: 19, color: muted ? _sub : campusBlue));
-  Widget suggestions(List<SearchTripResult> trips) {
-    final query = destination.text.toLowerCase().trim();
-    final matches = trips
-        .where((t) => t.destination.toLowerCase().contains(query))
-        .take(3)
-        .toList();
+  Widget destinationSearch() {
     return tile(
         raised: true,
         padding: 8,
@@ -225,23 +233,23 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
               focusNode: focus,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => search(),
-              onChanged: (_) => setState(() {}),
+              onChanged: updateQuery,
               style: campusTitle(15),
               decoration: InputDecoration(
                   filled: true,
-                  fillColor: _mist,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                  fillColor: _raised,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(40),
-                      borderSide: BorderSide.none),
+                      borderSide: const BorderSide(color: _border)),
                   enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(40),
-                      borderSide: BorderSide.none),
+                      borderSide: const BorderSide(color: _border)),
                   hintText: 'Où souhaitez-vous aller ?',
                   hintStyle: campusTitle(14),
                   focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(40),
-                      borderSide: const BorderSide(color: campusBlue)),
+                      borderSide: const BorderSide(color: _lavender)),
                   prefixIcon: IconButton(
                       tooltip: 'Rechercher',
                       onPressed: search,
@@ -265,81 +273,175 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                         icon: const Icon(Icons.mic_none,
                             size: 19, color: campusBlue))
                   ]))),
-          SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+          if (_searching ||
+              _searchError != null ||
+              _suggestions.isNotEmpty ||
+              destination.text.trim().length >= 2)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              decoration: BoxDecoration(
+                color: _card,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x10001d33),
+                    offset: Offset(0, 2),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _suggestionResults(),
+                  if (_suggestions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 2, 10, 7),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Text('© OpenStreetMap contributors · Photon',
+                            style: _body(9)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (_selectedPlace != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
               child: Row(children: [
-                for (int i = 0; i < 3; i++)
-                  InkWell(
-                      onTap: () => choose(_venues[i]),
-                      child: Padding(
-                          padding: const EdgeInsets.only(
-                              right: 6, top: 8, bottom: 8),
-                          child: pill(_symbols[i], _venues[i])))
-              ])),
-          if (matches.isNotEmpty)
-            for (final t in matches)
-              row(
-                  Icons.directions_car_outlined,
-                  t.destination,
-                  'Depuis ${t.origin}',
-                  TimeOfDay.fromDateTime(t.departureAt.toLocal())
-                      .format(context), () async {
-                await Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                        builder: (_) => RideJourney(tripId: t.id)));
-                if (mounted) ref.invalidate(myReservationsProvider);
-              })
-          else ...[
-            for (int i = 0; i < 3; i++)
-              if (_labels[i].toLowerCase().contains(query) ||
-                  _venues[i].toLowerCase().contains(query))
-                row(_symbols[i], _labels[i], _notes[i], null,
-                    () => choose(_venues[i])),
-            if (query.isNotEmpty)
-              row(Icons.search, destination.text, 'Rechercher ce trajet', null,
-                  search)
-          ]
+                const Icon(Icons.alt_route, size: 16, color: campusBlue),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    _routing
+                        ? 'Calcul de l’itinéraire…'
+                        : _route != null
+                            ? '${_route!.distanceKm.toStringAsFixed(1)} km · ${_route!.durationMinutes} min estimées'
+                            : _routeError ?? 'Destination sélectionnée',
+                    style: _body(11),
+                  ),
+                ),
+                if (_routeError != null)
+                  IconButton(
+                    tooltip: 'Réessayer',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => selectPlace(_selectedPlace!),
+                    icon: const Icon(Icons.refresh, size: 18),
+                  ),
+              ]),
+            ),
         ]));
   }
 
-  Widget row(IconData icon, String title, String note, String? time,
-          VoidCallback tap) =>
-      InkWell(
-          onTap: tap,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-              decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: Color(0xffe3f0f8)))),
+  IconData _placeIcon(PlaceSuggestion place) {
+    final category = place.category;
+    if (category.contains('education') || category.contains('university')) {
+      return Icons.school_outlined;
+    }
+    if (category.contains('beach')) return Icons.beach_access_outlined;
+    if (category.contains('shop') || category.contains('market')) {
+      return Icons.storefront_outlined;
+    }
+    if (category.contains('railway') || category.contains('station')) {
+      return Icons.train_outlined;
+    }
+    if (category.contains('amenity')) return Icons.place_outlined;
+    return Icons.location_on_outlined;
+  }
+
+  Widget _suggestionResults() {
+    if (_searching) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Row(children: [
+          SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: 10),
+          Text('Recherche de lieux…'),
+        ]),
+      );
+    }
+    if (_searchError != null) {
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(_searchError!, style: _body(12)),
+      );
+    }
+    if (_suggestions.isEmpty && destination.text.trim().length >= 2) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Text('Aucun lieu correspondant.'),
+      );
+    }
+    if (_suggestions.isEmpty) return const SizedBox.shrink();
+    final origin = ref.watch(currentLocationProvider).valueOrNull;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 250),
+      child: ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(top: 6),
+        itemCount: _suggestions.length,
+        separatorBuilder: (_, __) => const Divider(height: 1, indent: 48),
+        itemBuilder: (context, index) {
+          final place = _suggestions[index];
+          final distance = place.distanceFrom(origin);
+          return InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => selectPlace(place),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
               child: Row(children: [
-                bubble(icon, muted: icon == Icons.train_outlined),
-                const SizedBox(width: 9),
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: _mist,
+                  child: Icon(_placeIcon(place), size: 18, color: campusBlue),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(title,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(place.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: campusTitle(14)),
-                      Text(note,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _body(12))
-                    ])),
-                const SizedBox(width: 6),
-                if (time != null)
-                  Text(time, style: campusTitle(11, campusBlue))
-                else
-                  const Icon(Icons.north_west, size: 16, color: campusBlue)
-              ])));
+                          style: campusTitle(13)),
+                      if (place.address.isNotEmpty)
+                        Text(place.address,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _body(11)),
+                    ],
+                  ),
+                ),
+                if (distance.isFinite)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      distance < 1
+                          ? '${(distance * 1000).round()} m'
+                          : '${distance.toStringAsFixed(1)} km',
+                      style: _body(10),
+                    ),
+                  ),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget transport(bool car, int? price) =>
       Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
             child: tile(
-                color: car ? Colors.white : _mist,
+                color: car ? _card : _mist,
                 raised: car,
+                selected: car,
                 tap: car
                     ? search
                     : () => message(
@@ -355,7 +457,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                       Row(children: [
                         CircleAvatar(
                             radius: 19,
-                            backgroundColor: car ? campusBlue : _chip,
+                            backgroundColor: car ? _sky : _chip,
                             child: Icon(
                                 car
                                     ? Icons.directions_car_outlined
@@ -370,7 +472,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                               Text(car ? 'Voiture' : 'Moto',
                                   style: campusTitle(15)),
                               Text(car ? '1–4 places' : '1 place',
-                                  style: _body(11, car ? campusBlue : _sub))
+                                  style: _body(11, car ? _lavender : _sub))
                             ]))
                       ]),
                       const SizedBox(height: 14),
@@ -388,7 +490,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                                         ? 'Sur offre'
                                         : 'Dès $price DH')
                                     : 'Indisponible',
-                                style: campusTitle(13, car ? campusBlue : _sub))
+                                style: campusTitle(13, car ? _success : _sub))
                           ])
                     ]))),
         if (car)
@@ -400,45 +502,10 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 9, vertical: 5),
                       decoration: BoxDecoration(
-                          color: campusBlue,
-                          borderRadius: BorderRadius.circular(30)),
+                          color: _sky, borderRadius: BorderRadius.circular(30)),
                       child: Text('RECOMMANDÉ',
                           style: campusTitle(9, Colors.white)))))
       ]);
-  Widget favorite(int i) => tile(
-      tap: () {
-        choose(places[i]);
-        search();
-      },
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          bubble(_icons[i], muted: i == 3),
-          const Spacer(),
-          Flexible(
-              flex: 5,
-              child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                  decoration: BoxDecoration(
-                      color: i == 3 ? _chip : const Color(0xffecf5ff),
-                      borderRadius: BorderRadius.circular(20)),
-                  child: Text(_tags[i],
-                      style: campusTitle(10, i == 3 ? _sub : campusBlue))))
-        ]),
-        const SizedBox(height: 20),
-        Text(places[i],
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: campusTitle(14)),
-        const SizedBox(height: 3),
-        Text(
-            places[i] == _defaults[i]
-                ? _addresses[i]
-                : 'Destination enregistrée',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: _body(11))
-      ]));
   Widget pair(Widget left, Widget right) => IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(child: left),
@@ -449,9 +516,6 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
   Widget build(BuildContext context) {
     final gps = ref.watch(currentLocationProvider);
     final rides = ref.watch(tripSearchProvider(_filter));
-    final trips = rides.valueOrNull?.items ?? const <SearchTripResult>[];
-    final prices = trips.map((t) => t.contributionDh).whereType<int>().toList()
-      ..sort();
     final active =
         (ref.watch(myReservationsProvider).valueOrNull ?? const <Reservation>[])
             .where((r) =>
@@ -482,35 +546,15 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: EdgeInsets.fromLTRB(
-                            narrow ? 12 : 20, 4, narrow ? 12 : 20, 20),
+                            narrow ? 12 : 20, 4, narrow ? 12 : 20, 10),
                         children: [
-                          Row(children: [
-                            Expanded(
-                                flex: 2,
-                                child: InkWell(
-                                    onTap: () =>
-                                        ref.invalidate(currentLocationProvider),
-                                    child: pill(
-                                        Icons.gps_fixed,
-                                        gps.hasValue
-                                            ? 'GPS actif • Campus universitaire'
-                                            : gps.isLoading
-                                                ? 'Localisation en cours…'
-                                                : 'Activer le GPS'))),
-                            if (widget.verified) ...[
-                              const SizedBox(width: 5),
-                              Expanded(
-                                  child: pill(
-                                      Icons.verified_user, 'Étudiant Certifié',
-                                      fill: Colors.white))
-                            ]
-                          ]),
-                          const SizedBox(height: 9),
-                          suggestions(trips),
+                          destinationSearch(),
                           const SizedBox(height: 10),
                           _CampusMap(
                               location: gps.valueOrNull,
                               tripCount: rides.valueOrNull?.pagination.total,
+                              destination: _selectedPlace?.location,
+                              route: _route,
                               retry: () =>
                                   ref.invalidate(currentLocationProvider),
                               search: search),
@@ -534,42 +578,27 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                                       color: campusBlue)
                                 ]))
                           ],
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 12),
                           Row(children: [
                             Expanded(
                                 child: Text('Mode de transport',
                                     style: campusTitle(15))),
                             Text('Tarifs campus', style: _body(11, campusBlue))
                           ]),
-                          const SizedBox(height: 14),
-                          pair(transport(true, prices.firstOrNull),
-                              transport(false, null)),
-                          const SizedBox(height: 8),
-                          Row(children: [
-                            const Icon(Icons.bookmark_border,
-                                color: campusBlue, size: 20),
-                            const SizedBox(width: 6),
-                            Expanded(
-                                child: Text('Destinations fréquentes',
-                                    style: campusTitle(narrow ? 15 : 17))),
-                            TextButton(
-                                onPressed: editPlaces,
-                                child: Text('Gérer',
-                                    style: campusTitle(11, campusBlue)))
-                          ]),
-                          pair(favorite(0), favorite(1)),
                           const SizedBox(height: 9),
-                          pair(favorite(2), favorite(3)),
-                          const SizedBox(height: 16),
+                          pair(transport(true, null), transport(false, null)),
+                          const SizedBox(height: 10),
                           ElevatedButton.icon(
                               onPressed: search,
                               style: ElevatedButton.styleFrom(
                                   backgroundColor: _sky,
                                   foregroundColor: Colors.white,
                                   shadowColor: _sky,
-                                  elevation: 6,
-                                  minimumSize: const Size.fromHeight(54),
-                                  shape: const StadiumBorder(),
+                                  elevation: 5,
+                                  minimumSize: const Size.fromHeight(52),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(19),
+                                      side: const BorderSide(color: _lavender)),
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 12)),
                               icon: const Icon(Icons.navigation_outlined),
@@ -585,10 +614,14 @@ class _CampusMap extends StatefulWidget {
   const _CampusMap(
       {required this.location,
       required this.tripCount,
+      required this.destination,
+      required this.route,
       required this.retry,
       required this.search});
   final MapLocation? location;
   final int? tripCount;
+  final MapLocation? destination;
+  final RoadRoute? route;
   final VoidCallback retry, search;
   @override
   State<_CampusMap> createState() => _CampusMapState();
@@ -611,25 +644,44 @@ class _CampusMapState extends State<_CampusMap> {
   void didUpdateWidget(_CampusMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.location == null && widget.location != null) center();
+    if (widget.destination != null &&
+        (oldWidget.destination?.latitude != widget.destination!.latitude ||
+            oldWidget.destination?.longitude !=
+                widget.destination!.longitude)) {
+      controller?.animateCamera(CameraUpdate.position(
+          center: Geographic(
+              lat: widget.destination!.latitude,
+              lon: widget.destination!.longitude),
+          zoom: 14));
+    }
+    if (widget.route != null && oldWidget.route != widget.route) {
+      final route = widget.route!;
+      controller?.animateCamera(CameraUpdate.points([
+        ...route.points.map(
+            (point) => Geographic(lat: point.latitude, lon: point.longitude)),
+      ], padding: const EdgeInsets.all(48)));
+    }
   }
 
   Widget control(String label, IconData icon, VoidCallback onTap) => Material(
       elevation: 4,
       shadowColor: Colors.black26,
-      color: Colors.white,
+      color: _raised,
       shape: const CircleBorder(),
       child: IconButton(
           tooltip: label,
           onPressed: onTap,
-          icon: Icon(icon, color: campusInk, size: 20)));
+          icon: Icon(icon, color: _lavender, size: 20)));
   @override
   Widget build(BuildContext context) {
     final mobile = kIsWeb || Platform.isAndroid || Platform.isIOS;
     final count = widget.tripCount;
+    final mapHeight =
+        (MediaQuery.sizeOf(context).height * .34).clamp(220.0, 310.0);
     return ClipRRect(
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(20),
         child: SizedBox(
-            height: 320,
+            height: mapHeight,
             child: Stack(fit: StackFit.expand, children: [
               const CustomPaint(painter: _CampusPlan()),
               if (mobile)
@@ -637,46 +689,76 @@ class _CampusMapState extends State<_CampusMap> {
                     key: ValueKey(alternate),
                     options: MapOptions(
                         style: MapStyle.url(
-                            'https://tiles.openfreemap.org/styles/${alternate ? "liberty" : "positron"}'),
+                            'https://tiles.openfreemap.org/styles/${alternate ? "liberty" : "dark"}'),
                         initCamera: CameraUpdate.position(
                             center: widget.location == null
                                 ? const Geographic(lat: 30.4278, lon: -9.5981)
                                 : point,
                             zoom: widget.location == null ? 12 : 15)),
                     onMapCreated: (c) => controller = c,
+                    layers: [
+                      if (widget.route != null)
+                        PolylineLayer(
+                          id: 'destination-route',
+                          polylines: [
+                            Feature<LineString>(
+                              id: 'destination-route-line',
+                              geometry: LineString.from(widget.route!.points
+                                  .map((point) => Geographic(
+                                      lat: point.latitude,
+                                      lon: point.longitude))
+                                  .toList()),
+                            ),
+                          ],
+                          color: const Expression<Color>.literal(_lavender),
+                          width: const Expression<num>.literal(5),
+                        ),
+                    ],
                     children: [
-                      if (widget.location != null)
+                      if (widget.location != null || widget.destination != null)
                         WidgetLayer(markers: [
-                          Marker(
-                              point: point,
-                              size: const Size(110, 80),
-                              child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const SizedBox(height: 25),
-                                    const CircleAvatar(
-                                        radius: 14,
-                                        backgroundColor: Color(0x550061a7),
-                                        child: Icon(Icons.radio_button_checked,
-                                            color: campusBlue, size: 20)),
-                                    Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 4, horizontal: 12),
-                                        decoration: BoxDecoration(
-                                            color: const Color(0xff263238),
-                                            borderRadius:
-                                                BorderRadius.circular(22)),
-                                        child: Text('Vous êtes ici',
-                                            style:
-                                                campusTitle(10, Colors.white)))
-                                  ]))
+                          if (widget.location != null)
+                            Marker(
+                                point: point,
+                                size: const Size(110, 80),
+                                child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const SizedBox(height: 25),
+                                      const CircleAvatar(
+                                          radius: 14,
+                                          backgroundColor: Color(0x667040c8),
+                                          child: Icon(
+                                              Icons.radio_button_checked,
+                                              color: _lavender,
+                                              size: 20)),
+                                      Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 4, horizontal: 12),
+                                          decoration: BoxDecoration(
+                                              color: _raised,
+                                              borderRadius:
+                                                  BorderRadius.circular(22)),
+                                          child: Text('Vous êtes ici',
+                                              style: campusTitle(
+                                                  10, Colors.white)))
+                                    ])),
+                          if (widget.destination != null)
+                            Marker(
+                              point: Geographic(
+                                  lat: widget.destination!.latitude,
+                                  lon: widget.destination!.longitude),
+                              size: const Size(40, 48),
+                              child: const Icon(Icons.location_on,
+                                  color: _lavender, size: 36),
+                            ),
                         ])
                     ]),
               Positioned(
                   left: 12,
                   top: 12,
                   child: Material(
-                      color: Colors.white,
+                      color: _raised,
                       borderRadius: BorderRadius.circular(24),
                       elevation: 2,
                       shadowColor: Colors.black26,
@@ -687,7 +769,7 @@ class _CampusMapState extends State<_CampusMap> {
                                   horizontal: 12, vertical: 8),
                               child: Row(children: [
                                 const Icon(Icons.circle,
-                                    size: 12, color: campusBlue),
+                                    size: 12, color: _success),
                                 const SizedBox(width: 7),
                                 Text(
                                     count == null

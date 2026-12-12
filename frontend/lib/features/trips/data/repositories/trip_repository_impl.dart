@@ -54,7 +54,10 @@ class ApiTripRepository implements TripRepository {
         'departureAt': details.departureAt.toUtc().toIso8601String(),
         'vehicleId': details.vehicleId,
         'seats': details.seats,
-        'contributionDh': details.contributionDh,
+        'originLatitude': details.originLatitude,
+        'originLongitude': details.originLongitude,
+        'destinationLatitude': details.destinationLatitude,
+        'destinationLongitude': details.destinationLongitude,
       };
 
   @override
@@ -88,10 +91,8 @@ class ApiTripRepository implements TripRepository {
   static Trip _decode(Map<String, dynamic> value) {
     final details = value['details'] as Map<String, dynamic>;
     final amount = details['contributionDh'];
-    final contribution = amount == null ? null : num.parse(amount.toString());
-    if (contribution != null && contribution != contribution.toInt()) {
-      throw const FormatException('Trip contribution must be a whole number.');
-    }
+    final contribution =
+        amount == null ? null : num.parse(amount.toString()).toDouble();
     return Trip(
       id: value['id'] as String,
       confirmedPassengerNames:
@@ -110,7 +111,32 @@ class ApiTripRepository implements TripRepository {
         departureAt: DateTime.parse(details['departureAt'] as String),
         vehicleId: details['vehicleId'] as String,
         seats: details['seats'] as int,
-        contributionDh: contribution?.toInt(),
+        contributionDh: contribution,
+        originLatitude: (details['originLatitude'] as num?)?.toDouble(),
+        originLongitude: (details['originLongitude'] as num?)?.toDouble(),
+        destinationLatitude:
+            (details['destinationLatitude'] as num?)?.toDouble(),
+        destinationLongitude:
+            (details['destinationLongitude'] as num?)?.toDouble(),
+        routeDistanceKm: (details['routeDistanceKm'] as num?)?.toDouble(),
+        vehicleCategory: details['vehicleCategory'] as String?,
+        fuelType: details['fuelType'] as String?,
+        fuelPriceDh: (details['fuelPriceDh'] as num?)?.toDouble(),
+        fuelConsumptionLPer100Km:
+            (details['fuelConsumptionLPer100Km'] as num?)?.toDouble(),
+        estimatedTotalCostDh:
+            (details['estimatedTotalCostDh'] as num?)?.toDouble(),
+        confirmedPassengerCount:
+            (details['confirmedPassengerCount'] as num?)?.toInt() ?? 0,
+        confirmedSeats: (details['confirmedSeats'] as num?)?.toInt() ?? 0,
+        totalOccupants: (details['totalOccupants'] as num?)?.toInt() ?? 1,
+        pricingFinalizedAt: details['pricingFinalizedAt'] == null
+            ? null
+            : DateTime.tryParse(details['pricingFinalizedAt'] as String),
+        pricingHistory: (details['pricingHistory'] as List<dynamic>?)
+                ?.whereType<Map<String, dynamic>>()
+                .toList() ??
+            const [],
       ),
     );
   }

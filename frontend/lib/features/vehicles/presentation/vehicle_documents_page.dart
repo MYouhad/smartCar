@@ -14,10 +14,14 @@ class VehicleDocumentsPage extends ConsumerStatefulWidget {
   const VehicleDocumentsPage({
     super.key,
     required this.vehicle,
+    required this.vehicleType,
+    required this.fuelType,
     required this.isCurrentAccount,
   });
 
   final VehicleInput vehicle;
+  final VehicleType vehicleType;
+  final FuelType fuelType;
   final bool Function() isCurrentAccount;
 
   @override
@@ -82,6 +86,8 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
     try {
       final saved = await ref.read(vehiclesProvider.notifier).save(
             widget.vehicle,
+            vehicleType: widget.vehicleType,
+            fuelType: widget.fuelType,
             documents: Map.unmodifiable(_documents),
           );
       if (mounted && widget.isCurrentAccount()) {

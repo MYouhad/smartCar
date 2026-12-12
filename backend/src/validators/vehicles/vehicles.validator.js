@@ -18,16 +18,23 @@ const fields = Joi.object({
     return `${serial} | ${letter.toUpperCase()} | ${province}`;
   }),
   passengerCapacity: Joi.number().integer().min(1).max(4294967295),
+  vehicleType: Joi.string().valid('CAR', 'MOTORCYCLE'),
+  fuelType: Joi.string().valid('DIESEL', 'ESSENCE'),
   photo: Joi.binary().strict().min(1).max(maxImageBytes),
   registrationPhoto: Joi.binary().strict().min(1).max(maxImageBytes),
-}).unknown(false);
+}).unknown(false).custom((value, helpers) => {
+  if (value.vehicleType === 'MOTORCYCLE' && value.fuelType === 'DIESEL') {
+    return helpers.message({ custom: 'Motorcycles must use the essence profile.' });
+  }
+  return value;
+});
 
 const documentImages = Object.fromEntries(vehicleDocumentKinds.map((kind) => [
   kind, Joi.binary().strict().min(1).max(maxImageBytes),
 ]));
 
 const create = fields.keys(documentImages).fork(
-  ['make', 'model', 'color', 'registrationNumber', 'passengerCapacity'],
+  ['make', 'model', 'color', 'registrationNumber', 'passengerCapacity', 'vehicleType', 'fuelType'],
   (field) => field.required(),
 ).and(...requiredVehicleDocuments)
   .with('technicalInspection', 'registrationFront')

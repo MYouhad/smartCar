@@ -219,7 +219,8 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                                   label: label,
                                                   value: value,
                                                   onTap: switch (label) {
-                                                    'Upcoming' => widget.onTrips,
+                                                    'Upcoming' =>
+                                                      widget.onTrips,
                                                     'In progress'
                                                         when featured?.status ==
                                                             TripStatus
@@ -247,8 +248,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                               else if (widget.onRetryTrips != null)
                                 DriverCard(
                                   child: Column(children: [
-                                    const Text(
-                                        'Could not load your trips.'),
+                                    const Text('Could not load your trips.'),
                                     TextButton(
                                         onPressed: widget.onRetryTrips,
                                         child: const Text('Try again')),
@@ -344,6 +344,20 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                             ],
                                           ),
                                           const SizedBox(height: 8),
+                                          if (details?.estimatedTotalCostDh !=
+                                              null) ...[
+                                            Text(
+                                                'Estimated trip cost · ${details!.estimatedTotalCostDh!.toStringAsFixed(2)} DH'),
+                                            Text(
+                                                '${details.confirmedPassengerCount} confirmed passengers · ${details.totalOccupants} occupants including you'),
+                                            if (details
+                                                .pricingHistory.isNotEmpty)
+                                              Text(
+                                                'Latest adjustment · ${details.pricingHistory.last['reason']} · ${details.pricingHistory.last['previousContributionDh'] == null ? 'initial estimate' : '${((details.pricingHistory.last['previousContributionDh'] as num).toDouble()).toStringAsFixed(2)} → ${((details.pricingHistory.last['contributionDh'] as num).toDouble()).toStringAsFixed(2)} DH / person'}',
+                                                style: text.bodySmall,
+                                              ),
+                                            const SizedBox(height: 8),
+                                          ],
                                           Row(
                                             children: [
                                               const DriverIconTile(
@@ -405,8 +419,8 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                                       foregroundColor:
                                                           driverOnAccent),
                                                   onPressed: openDetails,
-                                                  child: const Text(
-                                                      'View trip'),
+                                                  child:
+                                                      const Text('View trip'),
                                                 ),
                                             ],
                                           ),

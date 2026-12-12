@@ -39,12 +39,12 @@ class _TripFormState extends ConsumerState<TripForm>
   late DateTime _day = _tomorrow;
   int _minutes = 480;
   int _seats = 3;
-  int _price = 15;
   double _turns = 0;
   String? _vehicleId;
   String? _error;
   bool _saving = false;
   bool _published = false;
+  Trip? _publishedTrip;
   bool _validateDeparture = false;
 
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
@@ -62,10 +62,22 @@ class _TripFormState extends ConsumerState<TripForm>
     final departure = details.departureAt.toLocal();
     _origin.text = details.origin;
     _destination.text = details.destination;
+    if (details.originLatitude != null && details.originLongitude != null) {
+      _originCoordinates = MapLocation(
+        latitude: details.originLatitude!,
+        longitude: details.originLongitude!,
+      );
+    }
+    if (details.destinationLatitude != null &&
+        details.destinationLongitude != null) {
+      _destinationCoordinates = MapLocation(
+        latitude: details.destinationLatitude!,
+        longitude: details.destinationLongitude!,
+      );
+    }
     _day = DateUtils.dateOnly(departure);
     _minutes = departure.hour * 60 + departure.minute;
     _seats = details.seats;
-    _price = details.contributionDh ?? 0;
     _vehicleId = details.vehicleId;
   }
 
@@ -257,16 +269,22 @@ class _TripFormState extends ConsumerState<TripForm>
         departureAt: departure,
         vehicleId: vehicleId,
         seats: math.min(_seats, capacity),
-        contributionDh: _price == 0 ? null : _price,
+        originLatitude: _originCoordinates?.latitude,
+        originLongitude: _originCoordinates?.longitude,
+        destinationLatitude: _destinationCoordinates?.latitude,
+        destinationLongitude: _destinationCoordinates?.longitude,
       );
       if (tripToEdit != null) {
         updatedTrip = await repository.update(tripToEdit.id, details);
       } else {
-        await repository.publish(details);
+        updatedTrip = await repository.publish(details);
         if (mounted) ref.invalidate(myTripsProvider);
         if (mounted) {
           _drift.stop();
-          setState(() => _published = true);
+          setState(() {
+            _publishedTrip = updatedTrip;
+            _published = true;
+          });
         }
       }
     } catch (error) {
@@ -294,11 +312,11 @@ class _TripFormState extends ConsumerState<TripForm>
       _originCoordinates = null;
       _destinationCoordinates = null;
       _published = false;
+      _publishedTrip = null;
       _validateDeparture = false;
       _day = _tomorrow;
       _minutes = 480;
       _seats = 3;
-      _price = 15;
       _turns = 0;
       _vehicleId = null;
     });
@@ -620,41 +638,22 @@ class _TripFormState extends ConsumerState<TripForm>
         ],
       );
 
-  Widget _contributionControl(int seats) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Flexible(child: TripNote('Contribution per passenger')),
-            Text(_price == 0 ? 'Free' : '$_price DH',
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          ]),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 6,
-              trackShape: const RoundedRectSliderTrackShape(),
-              tickMarkShape: SliderTickMarkShape.noTickMark,
-              activeTrackColor: driverHighlight,
-              inactiveTrackColor: driverHighlight,
-              thumbColor: driverAccent,
-              thumbShape: const TripSliderThumb(),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 17),
-              showValueIndicator: ShowValueIndicator.never,
-            ),
-            child: Slider(
-              min: 0,
-              max: 40,
-              divisions: 40,
-              value: _price.toDouble(),
-              semanticFormatterCallback: (value) =>
-                  '${value.round()} MAD per passenger',
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _price = value.round()),
+  Widget _automaticPricingNotice() => const DriverCard(
+        child: Row(children: [
+          Icon(Icons.auto_awesome, color: driverAccent),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Automatic cost sharing',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                TripNote(
+                    'The real route and vehicle fuel profile determine the estimate. Contributions update when passengers confirm or cancel.'),
+              ],
             ),
           ),
-          TripNote('Up to ${seats * _price} DH for this trip'),
-        ],
+        ]),
       );
 
   Widget _halo(Color color, double phase) => AnimatedBuilder(
@@ -693,7 +692,9 @@ class _TripFormState extends ConsumerState<TripForm>
         ),
         child: _published
             ? TripPublishConfirmation(
-                isPreview: widget.isPreview, onDone: _finish)
+                isPreview: widget.isPreview,
+                trip: _publishedTrip,
+                onDone: _finish)
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Expanded(
                     child: Stack(fit: StackFit.expand, children: [
@@ -757,7 +758,7 @@ class _TripFormState extends ConsumerState<TripForm>
                             const SizedBox(height: 12),
                             _reveal(5, _seatControl(capacity, seats)),
                             const SizedBox(height: 18),
-                            _reveal(6, _contributionControl(seats)),
+                            _reveal(6, _automaticPricingNotice()),
                             const SizedBox(height: 12),
                             _reveal(6, _vehicleCard(vehicles, selected)),
                             if (_error case final error?) ...[

@@ -39,7 +39,13 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
   String get name => trip['driver']?['fullName'] ?? 'Conducteur';
   String get reference => r['id'].toString().split('-').first.toUpperCase();
   bool get arrived => r['arrivedAt'] != null;
-  int get total => r['accepted_price'] * r['seatsBooked'];
+  double get total {
+    final accepted = (r['accepted_price'] as num?)?.toDouble();
+    return accepted == null
+        ? ((trip['contributionDh'] as num?)?.toDouble() ?? 0)
+        : accepted * (r['seatsBooked'] as num).toInt();
+  }
+
   bool get dark => Theme.of(context).brightness == Brightness.dark;
   Color get ink => dark ? Colors.white : const Color(0xff111d23);
   Color get blue => dark ? const Color(0xff99d3ff) : _primary;
@@ -103,7 +109,7 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
 
   Future<void> share() async {
     final summary =
-        'SmartCar · #$reference\n$pickup → $destination\n$departure\nConducteur : $name\n$total DH · Paiement en espèces';
+        'SmartCar · #$reference\n$pickup → $destination\n$departure\nConducteur : $name\n${total.toStringAsFixed(2)} DH · Contribution estimée par personne';
     final copy = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
@@ -479,12 +485,46 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
             Row(children: [
               Icon(Icons.payments_outlined, color: blue, size: 19),
               const SizedBox(width: 8),
-              Expanded(child: Text('Tarif convenu fixe', style: type(12))),
-              Text('$total DH', style: type(18, color: blue, bold: true))
+              Expanded(
+                  child: Text(
+                      r['accepted_price'] == null
+                          ? 'Part estimée par personne'
+                          : 'Tarif convenu fixe',
+                      style: type(12))),
+              Text('${total.toStringAsFixed(2)} DH',
+                  style: type(18, color: blue, bold: true))
             ]),
-            Text(
-                '${r["seatsBooked"]} × ${r["accepted_price"]} DH • Paiement en espèces',
-                style: type(12, color: muted))
+            if (r['accepted_price'] == null) ...[
+              Text(
+                  'Actual route · ${(trip['routeDistanceKm'] as num?)?.toDouble().toStringAsFixed(2) ?? '—'} km',
+                  style: type(12, color: muted)),
+              Text(
+                  'Vehicle · ${trip['vehicleCategory'] ?? '—'} · ${trip['fuelType'] ?? '—'}',
+                  style: type(12, color: muted)),
+              Text(
+                  'Fuel profile · ${(trip['fuelPriceDh'] as num?)?.toDouble().toStringAsFixed(2) ?? '—'} DH/L · ${(trip['fuelConsumptionLPer100Km'] as num?)?.toDouble().toStringAsFixed(1) ?? '—'} L/100 km',
+                  style: type(12, color: muted)),
+              Text(
+                  'Coût total estimé · ${((trip['estimatedTotalCostDh'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)} DH',
+                  style: type(12, color: muted)),
+              Text(
+                  '${trip['confirmedPassengerCount'] ?? 0} passagers confirmés · ${trip['totalOccupants'] ?? 1} occupants avec conducteur',
+                  style: type(12, color: muted)),
+            ] else
+              Text(
+                  '${r["seatsBooked"]} × ${r["accepted_price"]} DH • Paiement en espèces',
+                  style: type(12, color: muted)),
+            if ((trip['pricingHistory'] as List<dynamic>?)?.isNotEmpty ==
+                true) ...[
+              const SizedBox(height: 8),
+              Text('Historique des ajustements', style: type(12, bold: true)),
+              for (final item
+                  in (trip['pricingHistory'] as List<dynamic>).reversed.take(4))
+                Text(
+                  '${item['reason']} · ${item['previousContributionDh'] == null ? 'estimation initiale' : '${((item['previousContributionDh'] as num).toDouble()).toStringAsFixed(2)} → ${((item['contributionDh'] as num).toDouble()).toStringAsFixed(2)} DH / personne'}',
+                  style: type(11, color: muted),
+                ),
+            ],
           ]),
           white: true,
           padding: 12)

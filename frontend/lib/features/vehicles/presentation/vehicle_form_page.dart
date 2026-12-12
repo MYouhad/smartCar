@@ -51,6 +51,8 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
   late Uint8List? _photo = widget.vehicle?.details.photo;
   late Uint8List? _registrationPhoto =
       widget.vehicle?.details.registrationPhoto;
+  late VehicleType? _vehicleType = widget.vehicle?.vehicleType;
+  late FuelType? _fuelType = widget.vehicle?.fuelType;
   late final _entry = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1100));
   late final _shake = AnimationController(
@@ -132,6 +134,12 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
       });
       return;
     }
+    if (_vehicleType == null || _fuelType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose the vehicle category and fuel type.')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final input = (
@@ -149,7 +157,10 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
         final saved =
             await Navigator.of(context).push<Vehicle>(MaterialPageRoute(
           builder: (_) => VehicleDocumentsPage(
-              vehicle: input, isCurrentAccount: accountCheck),
+              vehicle: input,
+              vehicleType: _vehicleType!,
+              fuelType: _fuelType!,
+              isCurrentAccount: accountCheck),
         ));
         if (!mounted) return;
         setState(() => _saving = false);
@@ -162,9 +173,10 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
         }
         return;
       }
-      final saved = await ref
-          .read(vehiclesProvider.notifier)
-          .save(input, id: widget.vehicle?.id);
+      final saved = await ref.read(vehiclesProvider.notifier).save(input,
+          id: widget.vehicle?.id,
+          vehicleType: _vehicleType,
+          fuelType: _fuelType);
       if (mounted) setState(() => _saved = saved);
     } catch (_) {
       if (!mounted) return;
@@ -376,6 +388,40 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
             _field('Make *', _make, hint: 'Select'),
             const SizedBox(height: 6),
             _field('Model *', _model, hint: 'Clio 4'),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<VehicleType>(
+              value: _vehicleType,
+              decoration:
+                  const InputDecoration(labelText: 'Vehicle category *'),
+              items: const [
+                DropdownMenuItem(value: VehicleType.car, child: Text('Car')),
+                DropdownMenuItem(
+                    value: VehicleType.motorcycle, child: Text('Motorcycle')),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() {
+                        _vehicleType = value;
+                        if (value == VehicleType.motorcycle) {
+                          _fuelType = FuelType.essence;
+                        }
+                      }),
+            ),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<FuelType>(
+              value: _fuelType,
+              decoration: const InputDecoration(labelText: 'Fuel type *'),
+              items: [
+                if (_vehicleType == VehicleType.car)
+                  const DropdownMenuItem(
+                      value: FuelType.diesel, child: Text('Diesel')),
+                const DropdownMenuItem(
+                    value: FuelType.essence, child: Text('Essence')),
+              ],
+              onChanged: _busy || _vehicleType == null
+                  ? null
+                  : (value) => setState(() => _fuelType = value),
+            ),
             const SizedBox(height: 8),
             _field('Year', _year, year: true, hint: '2021'),
             const SizedBox(height: 6),

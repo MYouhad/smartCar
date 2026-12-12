@@ -3,12 +3,19 @@ const sequelize = require('../../config/database');
 const Trip = require('../../models/trip');
 const Vehicle = require('../../models/vehicle');
 const Booking = require('../../models/booking');
+const TripPricingAdjustment = require('../../models/trip-pricing-adjustment');
 const { User } = require('../../services/authentication/authentication.service');
 const { findOwnerId, requireOwnerId } = require('../driver-owner');
 const { confirmedSeatCount, remainingSeats, findConfirmedBookings } = require('./trip-capacity');
 
-function serialize(trip, confirmedBookings = [], passengerNames = new Map()) {
-  const { id, status, origin, destination, departureAt, vehicleId, seats, contributionDh } = trip;
+function serialize(trip, confirmedBookings = [], passengerNames = new Map(), pricingHistory = []) {
+  const {
+    id, status, origin, destination, originLatitude, originLongitude,
+    destinationLatitude, destinationLongitude, departureAt, vehicleId, seats,
+    contributionDh, routeDistanceKm, vehicleCategory, fuelType, fuelPriceDh,
+    fuelConsumptionLPer100Km, estimatedTotalCostDh, confirmedPassengerCount,
+    totalOccupants, pricingFinalizedAt,
+  } = trip;
   const confirmedSeats = confirmedSeatCount(confirmedBookings);
   return {
     id,
@@ -19,12 +26,28 @@ function serialize(trip, confirmedBookings = [], passengerNames = new Map()) {
     details: {
       origin,
       destination,
+      originLatitude,
+      originLongitude,
+      destinationLatitude,
+      destinationLongitude,
       departureAt: departureAt.toISOString(),
       vehicleId,
       seats,
       availableSeats: remainingSeats(seats, confirmedSeats),
       confirmedSeats,
-      contributionDh,
+      contributionDh: contributionDh == null ? null : Number(contributionDh),
+      routeDistanceKm: routeDistanceKm == null ? null : Number(routeDistanceKm),
+      vehicleCategory,
+      fuelType,
+      fuelPriceDh: fuelPriceDh == null ? null : Number(fuelPriceDh),
+      fuelConsumptionLPer100Km: fuelConsumptionLPer100Km == null
+        ? null : Number(fuelConsumptionLPer100Km),
+      estimatedTotalCostDh: estimatedTotalCostDh == null
+        ? null : Number(estimatedTotalCostDh),
+      confirmedPassengerCount: Number(confirmedPassengerCount || 0),
+      totalOccupants: Number(totalOccupants || 1),
+      pricingFinalizedAt: pricingFinalizedAt?.toISOString?.() ?? pricingFinalizedAt ?? null,
+      pricingHistory,
       paymentMethod: 'CASH',
       paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     },
@@ -43,7 +66,27 @@ async function findPassengerNames(bookings, transaction) {
 
 async function serializeWithBookings(trip, transaction) {
   const bookings = await findConfirmedBookings([trip.id], transaction);
-  return serialize(trip, bookings, await findPassengerNames(bookings, transaction));
+  const [names, history] = await Promise.all([
+    findPassengerNames(bookings, transaction),
+    TripPricingAdjustment.findAll({
+      where: { tripId: trip.id }, order: [['createdAt', 'ASC']], transaction,
+    }),
+  ]);
+  return serialize(trip, bookings, names, history.map(serializePricingAdjustment));
+}
+
+function serializePricingAdjustment(row) {
+  return {
+    id: row.id,
+    reason: row.reason,
+    previousContributionDh: row.previousContributionDh == null
+      ? null : Number(row.previousContributionDh),
+    contributionDh: Number(row.contributionDh),
+    confirmedPassengerCount: Number(row.confirmedPassengerCount),
+    totalOccupants: Number(row.totalOccupants),
+    estimatedTotalCostDh: Number(row.estimatedTotalCostDh),
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+  };
 }
 
 async function findRow(firebaseUid, id, transaction) {
@@ -62,11 +105,23 @@ async function list(firebaseUid) {
   const trips = await Trip.findAll({ where: { driverId } });
   if (!trips.length) return [];
   const bookings = await findConfirmedBookings(trips.map((trip) => trip.id));
-  const passengerNames = await findPassengerNames(bookings);
+  const [passengerNames, history] = await Promise.all([
+    findPassengerNames(bookings),
+    TripPricingAdjustment.findAll({
+      where: { tripId: trips.map((trip) => trip.id) }, order: [['createdAt', 'ASC']],
+    }),
+  ]);
+  const byTrip = new Map();
+  for (const row of history) {
+    const rows = byTrip.get(row.tripId) || [];
+    rows.push(serializePricingAdjustment(row));
+    byTrip.set(row.tripId, rows);
+  }
   return trips.map((trip) => serialize(
     trip,
     bookings.filter((booking) => booking.tripId === trip.id),
     passengerNames,
+    byTrip.get(trip.id) || [],
   ));
 }
 
@@ -140,10 +195,25 @@ function publicTripResponse(trip) {
     details: {
       origin: trip.origin,
       destination: trip.destination,
+      originLatitude: trip.originLatitude,
+      originLongitude: trip.originLongitude,
+      destinationLatitude: trip.destinationLatitude,
+      destinationLongitude: trip.destinationLongitude,
       departureAt,
       seats: calculateAvailableSeats(trip),
       capacity: Number(trip.seats),
       contributionDh: contribution,
+      routeDistanceKm: trip.routeDistanceKm == null ? null : Number(trip.routeDistanceKm),
+      vehicleCategory: trip.vehicleCategory ?? vehicle?.vehicleType ?? null,
+      fuelType: trip.fuelType ?? vehicle?.fuelType ?? null,
+      fuelPriceDh: trip.fuelPriceDh == null ? null : Number(trip.fuelPriceDh),
+      fuelConsumptionLPer100Km: trip.fuelConsumptionLPer100Km == null
+        ? null : Number(trip.fuelConsumptionLPer100Km),
+      estimatedTotalCostDh: trip.estimatedTotalCostDh == null
+        ? null : Number(trip.estimatedTotalCostDh),
+      confirmedPassengerCount: Number(trip.confirmedPassengerCount || 0),
+      totalOccupants: Number(trip.totalOccupants || 1),
+      pricingFinalizedAt: trip.pricingFinalizedAt ?? null,
       paymentMethod: 'CASH',
       paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     },
@@ -161,6 +231,8 @@ function publicTripResponse(trip) {
       year: vehicle.year,
       passengerCapacity: vehicle.passengerCapacity,
       verificationStatus: vehicle.verificationStatus,
+      vehicleType: vehicle.vehicleType ?? null,
+      fuelType: vehicle.fuelType ?? null,
     } : null,
   };
 }
@@ -269,7 +341,7 @@ async function search(filters, { firebaseUid } = {}) {
         as: 'vehicle',
         required: true,
         where: { verificationStatus: 'APPROVED' },
-        attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity', 'verificationStatus'],
+        attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity', 'verificationStatus', 'vehicleType', 'fuelType'],
       },
       {
         model: User,
@@ -354,7 +426,7 @@ async function findPassengerTrip(id) {
         as: 'vehicle',
         required: true,
         where: { verificationStatus: 'APPROVED' },
-        attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity', 'verificationStatus'],
+        attributes: ['id', 'make', 'model', 'color', 'year', 'passengerCapacity', 'verificationStatus', 'vehicleType', 'fuelType'],
       },
       {
         model: User,

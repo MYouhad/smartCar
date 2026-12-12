@@ -23,10 +23,14 @@ class VehiclesNotifier extends AsyncNotifier<List<Vehicle>> {
 
   Future<Vehicle> save(VehicleInput input,
       {String? id,
+      VehicleType? vehicleType,
+      FuelType? fuelType,
       Map<VehicleDocumentKind, Uint8List> documents = const {}}) async {
-    final saved = await ref
-        .read(vehicleRepositoryProvider)
-        .save(input, id: id, documents: documents);
+    final saved = await ref.read(vehicleRepositoryProvider).save(input,
+        id: id,
+        vehicleType: vehicleType,
+        fuelType: fuelType,
+        documents: documents);
     final current = state.valueOrNull;
     if (current != null) {
       state = AsyncData([

@@ -65,9 +65,8 @@ class ApiDriverReservationRepository implements DriverReservationRepository {
         trip?['departureAt'] as String? ?? DateTime.now().toIso8601String(),
       ),
       seats: (json['seatsBooked'] as num?)?.toInt() ?? 1,
-      contributionDh: (trip?['contributionDh'] as num?)?.toInt(),
-      isUniversityVerified:
-          passenger?['universityVerified'] as bool? ?? false,
+      contributionDh: (trip?['contributionDh'] as num?)?.toDouble(),
+      isUniversityVerified: passenger?['universityVerified'] as bool? ?? false,
       status: status,
     );
   }

@@ -8,6 +8,14 @@ class SearchTripResult {
     required this.availableSeats,
     required this.capacity,
     required this.contributionDh,
+    this.routeDistanceKm,
+    this.fuelPriceDh,
+    this.fuelConsumptionLPer100Km,
+    this.vehicleCategory,
+    this.fuelType,
+    this.estimatedTotalCostDh,
+    this.confirmedPassengerCount = 0,
+    this.totalOccupants = 1,
     this.paymentMethod = 'CASH',
     this.paymentTiming = 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     this.matchScore,
@@ -23,7 +31,13 @@ class SearchTripResult {
   final DateTime departureAt;
   final int availableSeats;
   final int capacity;
-  final int? contributionDh;
+  final double? contributionDh;
+  final double? routeDistanceKm,
+      estimatedTotalCostDh,
+      fuelPriceDh,
+      fuelConsumptionLPer100Km;
+  final String? vehicleCategory, fuelType;
+  final int confirmedPassengerCount, totalOccupants;
   final String paymentMethod;
   final String paymentTiming;
   final int? matchScore;
@@ -55,6 +69,8 @@ class SearchTripVehicle {
     required this.year,
     required this.passengerCapacity,
     required this.verificationStatus,
+    this.vehicleType,
+    this.fuelType,
   });
 
   final String id;
@@ -64,6 +80,7 @@ class SearchTripVehicle {
   final int? year;
   final int passengerCapacity;
   final String verificationStatus;
+  final String? vehicleType, fuelType;
 }
 
 class TripSearchPageResult {

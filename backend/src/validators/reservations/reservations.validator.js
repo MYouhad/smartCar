@@ -6,7 +6,7 @@ const fare = Joi.number().integer().min(1).max(999999);
 const price = Joi.object({ price: fare.required() }).required().unknown(false);
 const create = Joi.object({
   tripId: uuid.required(),
-  offered_price: fare.required(),
+  offered_price: Joi.forbidden(),
   alternatives: Joi.array().items(uuid.required()).unique().max(5),
   seatsBooked: Joi.number().integer().min(1).max(4294967295).default(1),
   pickup_latitude: Joi.number().min(-90).max(90).allow(null),

@@ -26,13 +26,14 @@ class DriverReservationRequest {
   final String pickup;
   final DateTime departureAt;
   final int seats;
-  final int? contributionDh, offeredPrice;
+  final double? contributionDh;
+  final int? offeredPrice;
   final String? photoUrl;
   final double? rating;
   final bool isUniversityVerified;
   final DriverReservationStatus status;
 
-  int? get totalContributionDh {
+  double? get totalContributionDh {
     final rate = contributionDh;
     return rate == null ? null : rate * seats;
   }
@@ -84,7 +85,7 @@ class ApiDriverReservationRepository implements DriverReservationRepository {
         departureAt: DateTime.parse(trip['departureAt'] as String),
         seats: (map['seatsBooked'] as num).toInt(),
         contributionDh:
-            contribution == null ? null : num.parse('$contribution').toInt(),
+            contribution == null ? null : num.parse('$contribution').toDouble(),
         isUniversityVerified: passenger?['universityVerified'] == true,
       );
     }).toList();

@@ -65,8 +65,18 @@ class TripSearchRemoteDataSource {
       departureAt: DateTime.parse(details['departureAt'] as String),
       availableSeats: (details['seats'] as num).toInt(),
       capacity: (details['capacity'] as num).toInt(),
-      contributionDh:
-          contribution == null ? null : (contribution as num).toInt(),
+      contributionDh: (contribution as num?)?.toDouble(),
+      routeDistanceKm: (details['routeDistanceKm'] as num?)?.toDouble(),
+      vehicleCategory: details['vehicleCategory'] as String?,
+      fuelType: details['fuelType'] as String?,
+      fuelPriceDh: (details['fuelPriceDh'] as num?)?.toDouble(),
+      fuelConsumptionLPer100Km:
+          (details['fuelConsumptionLPer100Km'] as num?)?.toDouble(),
+      estimatedTotalCostDh:
+          (details['estimatedTotalCostDh'] as num?)?.toDouble(),
+      confirmedPassengerCount:
+          (details['confirmedPassengerCount'] as num?)?.toInt() ?? 0,
+      totalOccupants: (details['totalOccupants'] as num?)?.toInt() ?? 1,
       paymentMethod: details['paymentMethod'] as String? ?? 'CASH',
       paymentTiming: details['paymentTiming'] as String? ??
           'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
@@ -91,6 +101,8 @@ class TripSearchRemoteDataSource {
               year: (vehicle['year'] as num?)?.toInt(),
               passengerCapacity: (vehicle['passengerCapacity'] as num).toInt(),
               verificationStatus: vehicle['verificationStatus'] as String,
+              vehicleType: vehicle['vehicleType'] as String?,
+              fuelType: vehicle['fuelType'] as String?,
             ),
     );
   }

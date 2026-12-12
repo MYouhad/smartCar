@@ -3,7 +3,13 @@ const { tripsRepository } = require('../../repositories/trips/trips.repository')
 const service = require('../../services/trips/trips.service');
 
 function tripResponse(trip) {
-  const { origin, destination, departureAt, vehicleId, seats, contributionDh } = trip.details;
+  const {
+    origin, destination, originLatitude, originLongitude,
+    destinationLatitude, destinationLongitude, departureAt, vehicleId, seats, contributionDh,
+    routeDistanceKm, vehicleCategory, fuelType, fuelPriceDh,
+    fuelConsumptionLPer100Km, estimatedTotalCostDh,
+    confirmedPassengerCount, totalOccupants, pricingFinalizedAt, pricingHistory,
+  } = trip.details;
   return {
     id: trip.id,
     status: trip.status,
@@ -11,11 +17,25 @@ function tripResponse(trip) {
     details: {
       origin,
       destination,
+      originLatitude,
+      originLongitude,
+      destinationLatitude,
+      destinationLongitude,
       departureAt,
       vehicleId,
       seats,
       availableSeats: trip.details.availableSeats,
       contributionDh: contributionDh ?? null,
+      routeDistanceKm,
+      vehicleCategory,
+      fuelType,
+      fuelPriceDh,
+      fuelConsumptionLPer100Km,
+      estimatedTotalCostDh,
+      confirmedPassengerCount,
+      totalOccupants,
+      pricingFinalizedAt,
+      pricingHistory,
       paymentMethod: 'CASH',
       paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     },

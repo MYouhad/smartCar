@@ -2,6 +2,7 @@ const reservationsRepository = require('../../repositories/reservations/reservat
 const { remainingSeats, confirmedSeatCount, findConfirmedBookings } = require('../../repositories/trips/trip-capacity');
 
 const notifyAfterCommit = require('./ride-notifications');
+const tripPricing = require('../trips/trip-pricing.service');
 
 function reservationError(statusCode, publicMessage) {
   return Object.assign(new Error(publicMessage), { statusCode, publicMessage });
@@ -85,7 +86,6 @@ async function create(firebaseUid, payload) {
       const created = await reservationsRepository.createBooking(
         {
           tripId: trip.id,
-          offeredPrice: payload.offered_price,
           requestGroup,
           passengerId,
           seatsBooked,
@@ -155,10 +155,18 @@ async function respond(firebaseUid, reservationId, price, confirming = false) {
       await reservationsRepository.closeAlternatives(booking, transaction);
       notifyAfterCommit(transaction, trip.driverId, booking.id, 'confirmed');
       return reservationsRepository.updateBookingStatus(booking, 'CONFIRMED', transaction,
-        { acceptedPrice: booking.driverPrice });
+        { acceptedPrice: booking.driverPrice },
+        () => tripPricing.adjustForConfirmedBookings(trip, transaction, 'PASSENGER_JOINED'));
     }
     if (confirming || price) throw reservationError(409, 'No negotiated offer');
-    return reservationsRepository.updateBookingStatus(booking, 'CONFIRMED', transaction);
+    notifyAfterCommit(transaction, booking.passengerId, booking.id, 'confirmed');
+    return reservationsRepository.updateBookingStatus(
+      booking,
+      'CONFIRMED',
+      transaction,
+      undefined,
+      () => tripPricing.adjustForConfirmedBookings(trip, transaction, 'PASSENGER_JOINED'),
+    );
   });
 }
 
@@ -205,8 +213,17 @@ async function cancel(firebaseUid, reservationId) {
       throw reservationError(409, 'Cannot cancel a reservation after the trip has started, completed, or been cancelled');
     }
 
-    if (booking.status === 'PENDING') await reservationsRepository.closeAlternatives(booking, transaction);
-    return reservationsRepository.updateBookingStatus(booking, 'CANCELLED', transaction);
+    const wasConfirmed = booking.status === 'CONFIRMED';
+    if (!wasConfirmed) await reservationsRepository.closeAlternatives(booking, transaction);
+    return reservationsRepository.updateBookingStatus(
+      booking,
+      'CANCELLED',
+      transaction,
+      undefined,
+      wasConfirmed
+        ? () => tripPricing.adjustForConfirmedBookings(trip, transaction, 'PASSENGER_CANCELLED')
+        : undefined,
+    );
   });
 }
 
