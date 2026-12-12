@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../maps/presentation/providers/maps_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:maplibre/maplibre.dart';
 import '../../../maps/data/datasources/maps_remote_datasource.dart';
 import '../../data/journey_api.dart';
@@ -237,10 +236,14 @@ class JourneyMap extends ConsumerWidget {
       return const Text(
           'No map pins available. Driver location has not been shared recently.');
     }
-    final distance = driver != null && target != null
-        ? Geolocator.distanceBetween(driver.lat.toDouble(),
-            driver.lon.toDouble(), target.lat.toDouble(), target.lon.toDouble())
-        : null;
+    final geometry = route == null
+        ? <Geographic>[]
+        : (route['points'] as List)
+            .map((point) => Geographic(
+                lon: (point[0] as num).toDouble(),
+                lat: (point[1] as num).toDouble()))
+            .toList();
+    final cameraPoints = [...points, ...geometry];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (rideMapsAvailable)
         SizedBox(
@@ -253,8 +256,8 @@ class JourneyMap extends ConsumerWidget {
                 child: MapLibreMap(
                     options: MapOptions(
                         style: MapStyle.url(_style),
-                        initCamera: distance != null && distance > 50
-                            ? CameraUpdate.points(points,
+                        initCamera: cameraPoints.length > 1
+                            ? CameraUpdate.points(cameraPoints,
                                 padding: embedded
                                     ? const EdgeInsets.fromLTRB(40, 95, 40, 110)
                                     : const EdgeInsets.all(52))
@@ -290,9 +293,9 @@ class JourneyMap extends ConsumerWidget {
         if (route != null)
           Text(
               '${(route["meters"] / 1000).toStringAsFixed(1)} km · ${(route["seconds"] / 60).ceil()} min to $key')
-        else if (distance != null)
-          Text(
-              '${(distance / 1000).toStringAsFixed(2)} km to $key · straight line'),
+        else if (driver != null && target != null)
+          const Text(
+              'Road distance and ETA are unavailable. Retry when connected.'),
         if (driver == null)
           const Text('Waiting for the driver to share GPS.')
         else

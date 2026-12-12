@@ -291,9 +291,11 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
                   ? 'Arrivée signalée à ${DateFormat("HH:mm").format(DateTime.parse(r["arrivedAt"]).toLocal())}.'
                   : live
                       ? 'Point de rendez-vous : $pickup.'
-                      : widget.online
-                          ? 'La position de $name apparaîtra dès qu’elle sera partagée.'
-                          : 'Suivi indisponible. Vérifiez votre connexion.',
+                      : r['location']?['updatedAt'] != null
+                          ? 'Dernière position connue : ${DateFormat("HH:mm").format(DateTime.parse(r["location"]["updatedAt"]).toLocal())}. Position GPS ancienne; ETA indisponible.'
+                          : widget.online
+                              ? 'La position de $name apparaîtra dès qu’elle sera partagée.'
+                              : 'Suivi indisponible. Vérifiez votre connexion.',
               style: type(13, color: muted))
         ])),
         if (!arrived && seconds != null) ...[
@@ -303,6 +305,7 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
                 Icon(Icons.schedule, color: blue),
                 Text('${(seconds / 60).ceil()} min',
                     style: type(17, color: blue, bold: true)),
+                Text('ETA estimée', style: type(10, color: muted)),
                 if (meters != null)
                   Text('${(meters / 1000).toStringAsFixed(1)} km',
                       style: type(12))
