@@ -42,4 +42,17 @@ class JourneyApi {
   Future<void> patch(String id, String action, RideData body) async {
     await request('/reservations/$id/$action', method: 'PATCH', body: body);
   }
+
+  Future<RideData> directions({
+    required double startLat,
+    required double startLng,
+    required double endLat,
+    required double endLng,
+  }) async =>
+      (await request('/routes/directions', query: {
+        'startLat': startLat,
+        'startLng': startLng,
+        'endLat': endLat,
+        'endLng': endLng,
+      })) as RideData;
 }

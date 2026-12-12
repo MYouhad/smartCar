@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:maplibre/maplibre.dart';
 import '../../../maps/data/datasources/maps_remote_datasource.dart';
 import '../../data/journey_api.dart';
+import '../../../maps/domain/entities/road_route.dart';
 
 const _style = 'https://tiles.openfreemap.org/styles/liberty';
 Marker _marker(Geographic point, IconData icon, String label, Color color) =>
@@ -20,15 +21,54 @@ Marker _marker(Geographic point, IconData icon, String label, Color color) =>
 
 bool get rideMapsAvailable => kIsWeb || Platform.isIOS || Platform.isAndroid;
 
-class PinPicker extends StatefulWidget {
+class PinPicker extends ConsumerStatefulWidget {
   const PinPicker({super.key});
   @override
-  State<PinPicker> createState() => _PinPickerState();
+  ConsumerState<PinPicker> createState() => _PinPickerState();
 }
 
-class _PinPickerState extends State<PinPicker> {
+class _PinPickerState extends ConsumerState<PinPicker> {
   Geographic? a, b;
   MapController? controller;
+  RoadRoute? route;
+  bool routing = false;
+  String? routeError;
+
+  Future<void> calculateRoute() async {
+    final start = a;
+    final end = b;
+    if (start == null || end == null) return;
+    setState(() {
+      routing = true;
+      routeError = null;
+      route = null;
+    });
+    try {
+      final response = await ref.read(journeyApiProvider).directions(
+          startLat: start.lat.toDouble(),
+          startLng: start.lon.toDouble(),
+          endLat: end.lat.toDouble(),
+          endLng: end.lon.toDouble());
+      if (!mounted || a != start || b != end) return;
+      setState(() => route = RoadRoute.fromJson(response));
+      final bounds = [
+        Geographic(lon: start.lon, lat: start.lat),
+        ...route!.points
+            .map((p) => Geographic(lon: p.longitude, lat: p.latitude)),
+        Geographic(lon: end.lon, lat: end.lat)
+      ];
+      await controller?.animateCamera(
+          CameraUpdate.points(bounds, padding: const EdgeInsets.all(56)));
+    } catch (_) {
+      if (mounted) {
+        setState(() => routeError =
+            'Could not calculate a road route. Check your connection and retry.');
+      }
+    } finally {
+      if (mounted) setState(() => routing = false);
+    }
+  }
+
   Future<void> locate() async {
     try {
       final p = await MapsRemoteDataSource().getCurrentLocation();
@@ -72,13 +112,34 @@ class _PinPickerState extends State<PinPicker> {
                         center: const Geographic(lat: 30.42, lon: -9.59),
                         zoom: 12)),
                 onMapCreated: (c) => controller = c,
-                onClick: (event) => setState(() {
-                      if (a == null) {
-                        a = event.point;
-                      } else {
-                        b = event.point;
-                      }
-                    }),
+                onClick: (event) {
+                  setState(() {
+                    if (a == null || b != null) {
+                      a = event.point;
+                      b = null;
+                      route = null;
+                      routeError = null;
+                    } else {
+                      b = event.point;
+                    }
+                  });
+                  if (a != null && b != null) calculateRoute();
+                },
+                layers: [
+              if (route != null)
+                PolylineLayer(
+                    id: 'selected-road-route',
+                    polylines: [
+                      Feature<LineString>(
+                          id: 'route',
+                          geometry: LineString.from(route!.points
+                              .map((p) =>
+                                  Geographic(lon: p.longitude, lat: p.latitude))
+                              .toList()))
+                    ],
+                    color: const Expression<Color>.literal(Color(0xff0061a7)),
+                    width: const Expression<num>.literal(5))
+            ],
                 children: [
               WidgetLayer(markers: [
                 if (a != null)
@@ -89,6 +150,23 @@ class _PinPickerState extends State<PinPicker> {
                       b!, Icons.place, 'Destination', const Color(0xff263238))
               ])
             ])),
+        if (routing) const LinearProgressIndicator(),
+        if (route != null)
+          Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                  '${route!.distanceKm.toStringAsFixed(1)} km · ${route!.durationMinutes} min estimated')),
+        if (routeError != null)
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(children: [
+                Expanded(
+                    child: Text(routeError!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error))),
+                TextButton(
+                    onPressed: calculateRoute, child: const Text('Retry'))
+              ])),
         const Padding(
             padding: EdgeInsets.all(12),
             child:
@@ -100,7 +178,7 @@ class _PinPickerState extends State<PinPicker> {
                   }),
               child: const Text('Reset')),
           FilledButton(
-              onPressed: b == null || a == b
+              onPressed: b == null || a == b || route == null || routing
                   ? null
                   : () => Navigator.pop(context, [
                         a!.lat.toDouble(),

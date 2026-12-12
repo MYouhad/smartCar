@@ -5,6 +5,7 @@ module.exports = {
   port: Number(process.env.PORT || 3000),
   databaseUrl: process.env.MYSQL_URL || process.env.DATABASE_URL,
   clientOrigin: process.env.CLIENT_ORIGIN || '*',
+  osrmBaseUrl: process.env.SMARTCAR_OSRM_URL || 'https://router.project-osrm.org',
   googleApplicationCredentials: process.env.GOOGLE_APPLICATION_CREDENTIALS,
   universityName: process.env.UNIVERSITY_NAME || 'Universite Ibn Zohr',
   studentEmailDomain: process.env.STUDENT_EMAIL_DOMAIN || 'edu.uiz.ac.ma',
