@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart'
@@ -25,7 +26,11 @@ class _TripMapPageState extends ConsumerState<TripMapPage> {
   Widget build(BuildContext context) {
     final location = ref.watch(currentLocationProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Choose a location')),
+      drawer: const AppDrawer(),
+      appBar: AppBar(
+          leadingWidth: 96,
+          leading: const DrawerNavigation(),
+          title: const Text('Choose a location')),
       body: location.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _LocationError(

@@ -39,7 +39,9 @@ const reject = Joi.object({
   reason: Joi.string().trim().max(500).allow('').default(''),
 }).unknown(false);
 
-module.exports = { price,
+module.exports = {
+  price,
+  revision: price.keys({ previous: fare.required() }),
   create,
   idParam,
   emptyAction,

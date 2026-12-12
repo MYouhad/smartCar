@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -108,8 +109,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content:
-            Text('Could not load this image. Try another photo.'),
+        content: Text('Could not load this image. Try another photo.'),
       ));
     } finally {
       if (mounted) setState(() => _pickingRegistration = null);
@@ -281,8 +281,7 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                     ),
                   ),
                   const Text('|'),
-                  Expanded(
-                      child: _platePart(_region, 'Region code', '33', 2)),
+                  Expanded(child: _platePart(_region, 'Region code', '33', 2)),
                 ],
               ),
             ),
@@ -549,9 +548,8 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                         const Icon(Icons.photo_camera_outlined,
                             color: driverAccent),
                         const SizedBox(height: 6),
-                        Text(picking
-                            ? 'Preparing image…'
-                            : 'Add a clear photo'),
+                        Text(
+                            picking ? 'Preparing image…' : 'Add a clear photo'),
                       ]),
                     ),
                   ),
@@ -586,14 +584,14 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
 
   @override
   Widget build(BuildContext context) {
-    final title =
-        widget.vehicle == null ? 'Add a vehicle' : 'Edit vehicle';
+    final title = widget.vehicle == null ? 'Add a vehicle' : 'Edit vehicle';
     final saved = _saved;
     return Theme(
       data: driverTheme(),
       child: PopScope(
         canPop: !_busy,
         child: Scaffold(
+          drawer: const AppDrawer(),
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -635,7 +633,9 @@ class _VehicleFormPageState extends ConsumerState<VehicleFormPage>
                                                         child:
                                                             DriverSectionHeader(
                                                                 title))),
-                                                const SizedBox(width: 44),
+                                                const SizedBox(
+                                                    width: 44,
+                                                    child: DrawerButton()),
                                               ],
                                             ),
                                             if (widget.documentAccountCheck !=

@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -200,6 +201,7 @@ class _RequestsScreenState extends State<_RequestsScreen> {
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
+      drawer: const AppDrawer(),
       backgroundColor: driverSurface,
       body: SafeArea(
         child: Align(
@@ -229,7 +231,7 @@ class _RequestsScreenState extends State<_RequestsScreen> {
                             ? 'Demandes (${_pending.length})'
                             : 'Demandes',
                       ))),
-                      const SizedBox(width: 42),
+                      const SizedBox(width: 42, child: DrawerButton()),
                     ],
                   ),
                   if (widget.isPreview) const Text('Local preview · demo data'),

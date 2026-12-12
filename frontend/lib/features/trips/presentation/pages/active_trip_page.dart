@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 
 import '../../../vehicles/presentation/vehicle_theme.dart';
@@ -27,6 +28,7 @@ class ActiveTripPage extends StatelessWidget {
       data: driverTheme(),
       child: Builder(
         builder: (context) => Scaffold(
+          drawer: const AppDrawer(),
           backgroundColor: driverSurface,
           bottomNavigationBar: SafeArea(
             minimum: const EdgeInsets.fromLTRB(
@@ -67,7 +69,7 @@ class ActiveTripPage extends StatelessWidget {
                         const Expanded(
                             child: Center(
                                 child: DriverSectionHeader('Active trip'))),
-                        const SizedBox(width: 44),
+                        const SizedBox(width: 44, child: DrawerButton()),
                       ],
                     ),
                     const SizedBox(height: driverSectionGap),

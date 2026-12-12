@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -116,7 +117,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     });
     return Scaffold(
       backgroundColor: AppColors.background,
+      drawer: const AppDrawer(selectedLabel: 'Messages'),
       appBar: AppBar(
+        leadingWidth: 96,
+        leading: const DrawerNavigation(),
         titleSpacing: 0,
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,

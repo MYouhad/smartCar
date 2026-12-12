@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 
 import '../../../vehicles/presentation/vehicle_theme.dart';
@@ -14,6 +15,7 @@ class PublishTripPage extends StatelessWidget {
   Widget build(BuildContext context) => Theme(
         data: driverTheme(),
         child: Scaffold(
+          drawer: const AppDrawer(),
           backgroundColor: driverSurface,
           body: SafeArea(
             child: Center(

@@ -391,7 +391,8 @@ class _TripFormState extends ConsumerState<TripForm>
         child: Row(children: [
           Expanded(
               child: Column(children: [
-            _placeField(_origin, 'Departure', 'Marrakech Train Station', origin: true),
+            _placeField(_origin, 'Departure', 'Marrakech Train Station',
+                origin: true),
             const SizedBox(height: 3),
             _placeField(_destination, 'Destination', 'University campus',
                 origin: false),
@@ -726,11 +727,10 @@ class _TripFormState extends ConsumerState<TripForm>
                                 Expanded(
                                     child: Center(
                                         child: DriverSectionHeader(
-                                  editing
-                                      ? 'Edit trip'
-                                      : 'Publish a trip',
+                                  editing ? 'Edit trip' : 'Publish a trip',
                                 ))),
-                                const SizedBox(width: 44),
+                                const SizedBox(
+                                    width: 44, child: DrawerButton()),
                               ],
                             ),
                             if (widget.isPreview)
@@ -783,12 +783,8 @@ class _TripFormState extends ConsumerState<TripForm>
                       ),
                       child: Text(
                           editing
-                              ? (_saving
-                                  ? 'Enregistrement…'
-                                  : 'Save changes')
-                              : (_saving
-                                  ? 'Publication…'
-                                  : 'Publish trip'),
+                              ? (_saving ? 'Enregistrement…' : 'Save changes')
+                              : (_saving ? 'Publication…' : 'Publish trip'),
                           style: const TextStyle(
                               fontSize: 15, fontWeight: FontWeight.w700)),
                     ),

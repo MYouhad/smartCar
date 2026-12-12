@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,7 +26,10 @@ class VehiclesPage extends ConsumerWidget {
       data: driverTheme(),
       child: Builder(
         builder: (context) => Scaffold(
+          drawer: const AppDrawer(),
           appBar: AppBar(
+            leadingWidth: 96,
+            leading: const DrawerNavigation(),
             centerTitle: true,
             title: const Text('My Vehicles'),
           ),
@@ -447,7 +451,10 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
     return PopScope(
       canPop: !_deleting,
       child: Scaffold(
+        drawer: const AppDrawer(),
         appBar: AppBar(
+          leadingWidth: 96,
+          leading: const DrawerNavigation(),
           centerTitle: true,
           title: const Text('Vehicle details'),
         ),
@@ -617,8 +624,7 @@ class _VehicleDetailsPageState extends ConsumerState<_VehicleDetailsPage> {
                                   side: const BorderSide(color: driverError)),
                               onPressed: _deleting ? null : _confirmDelete,
                               icon: const Icon(Icons.delete_outline),
-                              label: Text(
-                                  _deleting ? 'Deleting…' : 'Delete'),
+                              label: Text(_deleting ? 'Deleting…' : 'Delete'),
                             ),
                           ],
                         ),

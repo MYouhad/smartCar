@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+
+<html lang="fr"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "tertiary-container": "#4196ea", "on-error": "#ffffff", "on-surface": "#111d23", "on-secondary": "#ffffff", "secondary-fixed-dim": "#95ccff", "on-secondary-fixed": "#001d32", "on-primary-fixed": "#001c37", "on-error-container": "#93000a", "outline": "#707884", "primary-fixed": "#d2e4ff", "on-tertiary": "#ffffff", "surface-container": "#e3f0f8", "on-primary-container": "#002d52", "error": "#ba1a1a", "on-secondary-container": "#003f63", "inverse-surface": "#263238", "background": "#f4faff", "surface-dim": "#cfdce4", "tertiary": "#0061a6", "surface-variant": "#d7e4ec", "surface-container-lowest": "#ffffff", "on-primary-fixed-variant": "#00487f", "inverse-on-surface": "#e6f3fb", "error-container": "#ffdad6", "on-surface-variant": "#3f4753", "surface-tint": "#0061a7", "surface": "#f4faff", "on-secondary-fixed-variant": "#004a75", "on-background": "#111d23", "primary-container": "#0096ff", "secondary-fixed": "#cde5ff", "inverse-primary": "#a1c9ff", "on-tertiary-container": "#002d51", "surface-container-high": "#ddeaf2", "on-primary": "#ffffff", "secondary-container": "#35adff", "tertiary-fixed": "#d2e4ff", "surface-container-low": "#e9f6fd", "primary-fixed-dim": "#a1c9ff", "primary": "#0061a7", "surface-container-highest": "#d7e4ec", "surface-bright": "#f4faff", "secondary": "#006399", "outline-variant": "#bfc7d5", "on-tertiary-fixed": "#001c37", "tertiary-fixed-dim": "#a0c9ff", "on-tertiary-fixed-variant": "#00497f" }, borderRadius: { "DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px" }, spacing: { "space-sm": "0.5rem", "gutter-sm": "0.75rem", "margin-sm": "1rem", "space-xs": "0.25rem", "margin": "1.25rem", "space-md": "1rem", "space-lg": "1.25rem", "space-xxl": "2.5rem", "space-xl": "1.75rem", "gutter": "1rem" }, fontFamily: { "body-md": ["Inter"], "label-md": ["Plus Jakarta Sans"], "title-md": ["Plus Jakarta Sans"], "headline-xl": ["Plus Jakarta Sans"], "body-lg": ["Inter"], "headline-lg": ["Plus Jakarta Sans"], "label-lg": ["Plus Jakarta Sans"], "label-sm": ["Plus Jakarta Sans"], "body-sm": ["Inter"], "headline-sm": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"] }, fontSize: { "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-md": ["13px", { "lineHeight": "18px", "fontWeight": "600" }], "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }], "headline-xl": ["30px", { "lineHeight": "38px", "fontWeight": "700" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "700" }], "label-lg": ["15px", { "lineHeight": "20px", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }], "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }], "headline-md": ["20px", { "lineHeight": "26px", "fontWeight": "600" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-20 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm"><button aria-label="Retour" class="w-11 h-11 flex items-center justify-center rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface active:scale-95 transition-all" onclick="history.back()" type="button"><span class="material-symbols-outlined text-[22px]">arrow_back</span></button><div class="flex flex-col ml-space-xs"><div class="flex items-center gap-space-xs"><h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-tight">Available Drivers</h1><span class="px-space-xs py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm leading-none">6 offres</span></div><p class="font-body-sm text-body-sm text-on-surface-variant leading-tight">Choose the driver that suits you best</p></div></div><div class="flex items-center gap-space-xs"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-sm"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex flex-col relative w-full px-margin pt-20 pb-safe bg-surface min-h-screen"><div class="flex flex-col w-full pb-10">
+<!-- TOP PULSE BAR & TIMER -->
+<div class="flex items-center justify-between py-space-sm px-space-xs mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="relative flex h-2.5 w-2.5">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-container opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+</span>
+<span class="font-label-md text-label-md text-on-surface">3 offres reçues</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-body-sm text-body-sm text-tertiary font-medium">En direct</span>
+</div>
+<!-- Expiration countdown ticker -->
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant shadow-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">timer</span>
+<span class="font-label-sm text-label-sm tracking-tight" id="live-timer">Valables 02:45 min</span>
+</div>
+</div>
+<!-- TRIP SUMMARY CARD -->
+<div class="w-full bg-surface-container-lowest rounded-DEFAULT p-space-md shadow-[0_4px_20px_rgba(0,150,255,0.06),0_2px_6px_rgba(38,50,56,0.04)] mb-space-md">
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<div class="w-7 h-7 rounded-full bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">directions_car</span>
+</div>
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Trajet UIZ Express</span>
+<p class="font-title-md text-title-md text-on-surface leading-tight">Campus UIZ → Hay Salam</p>
+</div>
+</div>
+<button class="px-3 py-1 rounded-full bg-surface-container hover:bg-surface-variant text-primary font-label-sm text-label-sm transition-all active:scale-95 flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-[14px]">edit</span>
+<span>Modifier</span>
+</button>
+</div>
+<!-- Route Specs Line -->
+<div class="flex items-center gap-3 py-1.5 px-3 rounded-xl bg-surface-container-low mb-space-sm">
+<div class="flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[15px] text-tertiary">near_me</span>
+<span>14.2 km</span>
+</div>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<div class="flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[15px] text-tertiary">schedule</span>
+<span>~22 min</span>
+</div>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<div class="flex items-center gap-1 font-label-sm text-label-sm text-on-surface ml-auto">
+<span class="text-outline font-normal">Offre :</span>
+<span class="text-primary font-bold">25 DH</span>
+</div>
+</div>
+<!-- Campus Gate note -->
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant px-1">
+<span class="truncate">Départ : Faculté des Sciences (Porte A)</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm shrink-0">1 passager</span>
+</div>
+</div>
+<!-- COLLAPSIBLE MAP ACCORDION -->
+<div class="w-full bg-surface-container-lowest rounded-DEFAULT overflow-hidden shadow-sm mb-space-md">
+<button class="w-full px-space-md py-3 flex items-center justify-between text-left hover:bg-surface-container-low transition-colors" id="map-toggle-btn" type="button">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary">map</span>
+<span class="font-label-md text-label-md text-on-surface">Aperçu carte (3 conducteurs à proximité)</span>
+</div>
+<span class="material-symbols-outlined text-outline transition-transform duration-300" id="map-chevron">expand_more</span>
+</button>
+<div class="hidden transition-all duration-300" id="map-panel">
+<div class="relative w-full h-44 bg-surface-container overflow-hidden">
+<!-- Map Canvas Preview with Styled UI Overlay -->
+<div class="w-full h-full bg-cover bg-center" data-location="Universite Ibn Zohr, Agadir, Morocco" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBd78CmDKdKsWm_QSsUVOfJzjYWWHVIH5IxuzNwN1O_FtouaSogoPktw4NgPIMOmSiYinN34DgWmOW6yOg1nYbWZpcYBVg4y5Ez0lZARWCtyIBPTRp6Nf7e7uMyq8_qjtcA6BwS_F0NSf8Fw8JRnuIa-5Fdld5sRY4PtUcK0NcxPP4eMMam3AqRks0vbQn_sW3_V3-CFaG6Dsyv7mronCGAer2BPtWscd7N56eA6vU')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/40 via-transparent to-transparent pointer-events-none"></div>
+<!-- Simulated Floating Driver Markers -->
+<div class="absolute top-4 left-6 px-2.5 py-1 rounded-full bg-surface-container-lowest/95 backdrop-blur-md shadow-md flex items-center gap-1.5 animate-bounce">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-label-sm text-label-sm text-on-surface">Mehdi (4 min)</span>
+</div>
+<div class="absolute bottom-6 left-1/3 px-2.5 py-1 rounded-full bg-surface-container-lowest/95 backdrop-blur-md shadow-md flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+<span class="font-label-sm text-label-sm text-on-surface">Sara (6 min)</span>
+</div>
+<div class="absolute top-8 right-6 px-2.5 py-1 rounded-full bg-surface-container-lowest/95 backdrop-blur-md shadow-md flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-tertiary-container"></span>
+<span class="font-label-sm text-label-sm text-on-surface">Dr. Youssef (9 min)</span>
+</div>
+<!-- Passenger Origin Pin Badge -->
+<div class="absolute bottom-3 right-4 px-2 py-1 rounded-lg bg-inverse-surface/85 backdrop-blur-sm text-inverse-on-surface flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-primary-fixed-dim">location_on</span>
+<span class="font-label-sm text-label-sm">Votre repère : UIZ Porte 1</span>
+</div>
+</div>
+</div>
+</div>
+<!-- FILTER / SORT CHIPS SCROLLER -->
+<div class="flex items-center gap-2 overflow-x-auto pb-space-sm mb-space-sm scrollbar-none -mx-margin px-margin">
+<button class="shrink-0 px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1.5 shadow-sm active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">check</span>
+<span>Recommandé</span>
+</button>
+<button class="shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md flex items-center gap-1 shadow-sm active:scale-95 transition-all" type="button">
+<span>Prix le plus bas</span>
+</button>
+<button class="shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md flex items-center gap-1 shadow-sm active:scale-95 transition-all" type="button">
+<span>Plus proche</span>
+</button>
+<button class="shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md flex items-center gap-1 shadow-sm active:scale-95 transition-all" type="button">
+<span class="text-tertiary font-bold">★</span>
+<span>Mieux noté (4.8+)</span>
+</button>
+</div>
+<!-- OFFERS LIST -->
+<div class="flex flex-col gap-space-md" id="offers-stack">
+<!-- DRIVER CARD 1: DIRECT ACCEPTANCE -->
+<div class="w-full bg-surface-container-lowest rounded-DEFAULT p-space-md shadow-[0_4px_20px_rgba(0,150,255,0.06),0_2px_6px_rgba(38,50,56,0.04)] relative transition-transform active:scale-[0.99]">
+<!-- Status Badge -->
+<div class="flex items-center justify-between mb-space-sm">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[15px] text-tertiary">check_circle</span>
+<span>A accepté votre tarif (25 DH)</span>
+</div>
+<div class="text-right">
+<span class="font-headline-md text-headline-md text-primary font-bold">25 DH</span>
+<span class="font-label-sm text-label-sm text-outline block -mt-1">/ siège</span>
+</div>
+</div>
+<!-- Driver Main Details -->
+<div class="flex items-start gap-space-sm mb-3">
+<div class="relative shrink-0">
+<img alt="Mehdi Benali" class="w-13 h-13 rounded-full object-cover shadow-inner" data-alt="Portrait photo of a young Moroccan student with a warm smile, wearing a casual denim jacket, natural campus lighting at Ibn Zohr University in Agadir." height="52" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmjzO9T1HW_JVn-ilIM-ewcWnlSDsdkjMPbPuHqA3ZcF9cG_j7Kzw2DVmCa-ef4vuWLHwmcKUtG1owRUziXjriefU7QcWCjw0QcMEHMd-aw4TgybsmF0xAPZkmaZA_3c5rXOP-qV1IW1Kw5FFEum7xBnFwUxCY_ScOSeGxffXUAlD3bQzRhIUPQsb7W1aLspdixjqfl1MSIimrNNskJtIiF8BxkssRvU4LbKy5_5M" width="52"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary flex items-center justify-center text-on-primary shadow-sm" title="Vérifié Étudiant UIZ">
+<span class="material-symbols-outlined text-[12px]">verified</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">Mehdi Benali</h2>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">FST Agadir</span>
+</div>
+<p class="font-body-sm text-body-sm text-outline truncate">Master Informatique &amp; Mobilité</p>
+<div class="flex items-center gap-2 mt-0.5">
+<div class="flex items-center gap-0.5 text-on-surface font-label-sm text-label-sm">
+<span class="text-primary font-bold text-[13px]">★</span>
+<span>4.9</span>
+</div>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">124 trajets</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-body-sm text-body-sm text-secondary font-medium">98% régularité</span>
+</div>
+</div>
+</div>
+<!-- Vehicle & Proximity Pod -->
+<div class="bg-surface-container-low rounded-xl p-space-sm mb-space-md flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-on-surface font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px] text-tertiary">directions_car</span>
+<span>Peugeot 208 • Gris foncé</span>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant">••• 45 | A | 33</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant pt-1">
+<div class="flex items-center gap-1.5 text-tertiary font-medium">
+<span class="material-symbols-outlined text-[16px]">navigation</span>
+<span>Arrive dans 4 min (1.2 km)</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="flex items-center gap-1 text-on-surface-variant text-[12px]">
+<span class="material-symbols-outlined text-[14px]">ac_unit</span> Clim
+            </span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">3 places libres</span>
+</div>
+</div>
+</div>
+<!-- Card CTA Actions -->
+<div class="flex items-center gap-2">
+<button class="h-11 px-4 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center justify-center transition-all active:scale-95" type="button">
+          Profil
+        </button>
+<button class="h-11 flex-1 rounded-full bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,150,255,0.35)] transition-all active:scale-95" onclick="openConfirmModal('Mehdi Benali', 'Peugeot 208', '4 min', '25 DH', 'Campus UIZ Porte 1')" type="button">
+<span>Accepter l'offre</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- DRIVER CARD 2: COUNTER-OFFER (+5 DH) -->
+<div class="w-full bg-surface-container-lowest rounded-DEFAULT p-space-md shadow-[0_4px_20px_rgba(0,150,255,0.06),0_2px_6px_rgba(38,50,56,0.04)] relative transition-transform active:scale-[0.99]">
+<!-- Status Badge -->
+<div class="flex items-center justify-between mb-space-sm">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high text-on-secondary-container font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[15px] text-tertiary">swap_driving_apps_wheel</span>
+<span>Contre-offre du conducteur</span>
+</div>
+<div class="text-right">
+<div class="flex items-baseline gap-1 justify-end">
+<span class="line-through text-outline font-label-sm text-label-sm">25 DH</span>
+<span class="font-headline-md text-headline-md text-secondary font-bold">30 DH</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline block -mt-1">/ siège</span>
+</div>
+</div>
+<!-- Driver Main Details -->
+<div class="flex items-start gap-space-sm mb-2">
+<div class="relative shrink-0">
+<img alt="Sara Amrani" class="w-13 h-13 rounded-full object-cover shadow-inner" data-alt="Portrait photo of a young female Moroccan university business student smiling warmly with campus trees in the background, warm afternoon Agadir sunlight." height="52" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAHl9wmF_PanWObKOuN3xCjvw-2oOA8JhYEUkD4iuKQEm0dCLYMbWIhYTKE1ZODA61VESunIiqs3MzwcuSUE0lVgtVvtqi6PUrbDmT8yYnAA73Nkm9aJE3DE7WIn-dsGt5eTp0YEAPPjP8zCY6RjKzVAnnlC6TstPfOc_86_AA7AML4Pi5nUEpCIK5Yu6w3k68Qx_0U0bnyGNIjHLctqC5I4J1neBMNIMTXr1pDHng" width="52"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary flex items-center justify-center text-on-primary shadow-sm" title="Vérifié Étudiante ENCG">
+<span class="material-symbols-outlined text-[12px]">verified</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">Sara Amrani</h2>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">ENCG Agadir</span>
+</div>
+<p class="font-body-sm text-body-sm text-outline truncate">4ème Année Marketing Campus</p>
+<div class="flex items-center gap-2 mt-0.5">
+<div class="flex items-center gap-0.5 text-on-surface font-label-sm text-label-sm">
+<span class="text-primary font-bold text-[13px]">★</span>
+<span>4.8</span>
+</div>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">89 trajets</span>
+</div>
+</div>
+</div>
+<!-- Counter offer justification note -->
+<div class="px-3 py-1.5 mb-2 rounded-lg bg-surface-container text-on-secondary-container font-label-sm text-label-sm flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-tertiary shrink-0">info</span>
+<span class="truncate">+5 DH (Détour direct devant votre faculté)</span>
+</div>
+<!-- Vehicle & Proximity Pod -->
+<div class="bg-surface-container-low rounded-xl p-space-sm mb-space-md flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-on-surface font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px] text-tertiary">directions_car</span>
+<span>Renault Clio 4 • Blanc Nacré</span>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant">••• 12 | B | 33</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant pt-1">
+<div class="flex items-center gap-1.5 text-tertiary font-medium">
+<span class="material-symbols-outlined text-[16px]">navigation</span>
+<span>Arrive dans 6 min (2.4 km)</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="flex items-center gap-1 text-on-surface-variant text-[12px]">
+<span class="material-symbols-outlined text-[14px]">luggage</span> Coffre
+            </span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">2 places libres</span>
+</div>
+</div>
+</div>
+<!-- Card CTA Actions -->
+<div class="flex items-center gap-2">
+<button class="h-11 px-4 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center justify-center transition-all active:scale-95" type="button">
+          Profil
+        </button>
+<button class="h-11 flex-1 rounded-full bg-secondary hover:bg-secondary-container text-on-secondary font-label-md text-label-md flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95" onclick="openConfirmModal('Sara Amrani', 'Renault Clio 4', '6 min', '30 DH', 'Devant votre faculté')" type="button">
+<span>Accepter à 30 DH</span>
+<span class="material-symbols-outlined text-[18px]">done_all</span>
+</button>
+</div>
+</div>
+<!-- DRIVER CARD 3: SOLIDARITY FACULTY FARE -->
+<div class="w-full bg-surface-container-lowest rounded-DEFAULT p-space-md shadow-[0_4px_20px_rgba(0,150,255,0.06),0_2px_6px_rgba(38,50,56,0.04)] relative transition-transform active:scale-[0.99]">
+<!-- Status Badge -->
+<div class="flex items-center justify-between mb-space-sm">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[15px] text-primary">volunteer_activism</span>
+<span>Covoiturage Solidaire UIZ</span>
+</div>
+<div class="text-right">
+<span class="font-headline-md text-headline-md text-primary font-bold">25 DH</span>
+<span class="font-label-sm text-label-sm text-outline block -mt-1">/ siège</span>
+</div>
+</div>
+<!-- Driver Main Details -->
+<div class="flex items-start gap-space-sm mb-3">
+<div class="relative shrink-0">
+<img alt="Dr. Youssef El Mansouri" class="w-13 h-13 rounded-full object-cover shadow-inner" data-alt="Professional portrait of a Moroccan university professor in his forties with gentle eyes and glasses, wearing a smart casual blazer on campus grounds." height="52" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBvkYZgYXNBSKzG2n1JDsbzNSE8Qv4V8nxU7Jsof8HV3GlKhIQ0jrnA9aGW_aywJoRzFYaT8RMYmqzXQtNFh4kcXfIjLeTeLo5m1iemVwViEhRMYe0pByNWVdQZaLOtsf97EucMqNB5eRdOXmlAtt5aT_JLML_jRIfR_UmVKhbRl9P-qFoDEp_mbhoOvdk9MRm1MIHvf0xN3Aqp1ihW1e6P2tqbqgY2bVfkvBQD7BQ" width="52"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-tertiary flex items-center justify-center text-on-tertiary shadow-sm" title="Personnel Certifié Enseignant">
+<span class="material-symbols-outlined text-[12px]">school</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">Dr. Youssef E.</h2>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">FS Agadir</span>
+</div>
+<p class="font-body-sm text-body-sm text-outline truncate">Enseignant Chercheur (UIZ)</p>
+<div class="flex items-center gap-2 mt-0.5">
+<div class="flex items-center gap-0.5 text-on-surface font-label-sm text-label-sm">
+<span class="text-primary font-bold text-[13px]">★</span>
+<span>5.0</span>
+</div>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">42 trajets</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-body-sm text-body-sm text-secondary font-medium">100% ponctuel</span>
+</div>
+</div>
+</div>
+<!-- Vehicle & Proximity Pod -->
+<div class="bg-surface-container-low rounded-xl p-space-sm mb-space-md flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-on-surface font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px] text-tertiary">directions_car</span>
+<span>Dacia Stepway • Bleu Azur</span>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant">••• 88 | D | 33</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant pt-1">
+<div class="flex items-center gap-1.5 text-tertiary font-medium">
+<span class="material-symbols-outlined text-[16px]">navigation</span>
+<span>Arrive dans 9 min (3.1 km)</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">3 places libres</span>
+</div>
+</div>
+<!-- Card CTA Actions -->
+<div class="flex items-center gap-2">
+<button class="h-11 px-4 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center justify-center transition-all active:scale-95" type="button">
+          Profil
+        </button>
+<button class="h-11 flex-1 rounded-full bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,150,255,0.35)] transition-all active:scale-95" onclick="openConfirmModal('Dr. Youssef El Mansouri', 'Dacia Stepway', '9 min', '25 DH', 'Campus UIZ Porte 1')" type="button">
+<span>Accepter l'offre</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- INTERACTIVE ACCEPTANCE MODAL (BOTTOM-SHEET OVERLAY) -->
+<div class="fixed inset-0 bg-inverse-surface/50 backdrop-blur-sm z-50 hidden transition-opacity flex items-end justify-center" id="confirm-sheet-backdrop">
+<div class="w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-space-lg shadow-2xl flex flex-col gap-space-md transform translate-y-full transition-transform duration-300" id="confirm-sheet-card">
+<!-- Drag handle -->
+<div class="w-12 h-1.5 rounded-full bg-surface-variant mx-auto mb-1"></div>
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wide text-primary">Confirmation du trajet</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Bloquer votre place</h3>
+</div>
+<button class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface" onclick="closeConfirmModal()" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- Driver recap in sheet -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface" id="modal-driver-name">Conducteur</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm" id="modal-pickup-time">4 min</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant" id="modal-vehicle-info">Véhicule</p>
+<div class="flex items-center justify-between pt-2">
+<span class="font-body-sm text-body-sm text-outline">Prise en charge à</span>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold" id="modal-pickup-spot">UIZ Porte Principale</span>
+</div>
+</div>
+<!-- Payment / Price Box -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-lowest shadow-sm">
+<div class="flex items-center gap-2">
+<div class="w-9 h-9 rounded-full bg-secondary-fixed flex items-center justify-center text-on-secondary-fixed">
+<span class="material-symbols-outlined text-[18px]">payments</span>
+</div>
+<div>
+<span class="font-label-sm text-label-sm text-outline block">Paiement en espèces ou SmartPay</span>
+<span class="font-title-md text-title-md text-on-surface font-bold" id="modal-final-price">25 DH</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary">Tarif garanti</span>
+</div>
+<!-- Action buttons -->
+<div class="flex flex-col gap-2 pt-2">
+<button class="w-full h-13 rounded-full bg-primary hover:bg-primary-container text-on-primary font-title-md text-title-md flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,150,255,0.35)] active:scale-[0.98] transition-all" onclick="finalizeBooking()" type="button">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+<span>Confirmer et bloquer le trajet</span>
+</button>
+<button class="w-full h-11 rounded-full bg-transparent hover:bg-surface-container text-on-surface-variant font-label-md text-label-md" onclick="closeConfirmModal()" type="button">
+          Annuler
+        </button>
+</div>
+</div>
+</div>
+<!-- DEMO STATE SWITCHER TOOLBAR -->
+<div class="mt-8 pt-4 flex flex-col items-center">
+<span class="font-label-sm text-label-sm text-outline mb-2">Simulateur d'états :</span>
+<div class="inline-flex p-1 rounded-full bg-surface-container-high text-on-surface-variant">
+<button class="px-3 py-1 rounded-full bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-sm transition-all" id="btn-state-offers" onclick="showState('offers')" type="button">
+        Offres (3)
+      </button>
+<button class="px-3 py-1 rounded-full text-on-surface-variant font-label-sm text-label-sm transition-all" id="btn-state-waiting" onclick="showState('waiting')" type="button">
+        En attente
+      </button>
+<button class="px-3 py-1 rounded-full text-on-surface-variant font-label-sm text-label-sm transition-all" id="btn-state-empty" onclick="showState('empty')" type="button">
+        Aucune offre
+      </button>
+</div>
+</div>
+<!-- EMPTY STATE CONTAINER (Hidden by default) -->
+<div class="hidden flex-col items-center text-center py-8 px-4" id="empty-state-view">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-outline mb-3">
+<span class="material-symbols-outlined text-[32px]">no_crash</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-1">Aucune offre pour l'instant</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant max-w-xs mb-4">Les conducteurs autour du Campus UIZ n'ont pas encore répondu. Vous pouvez ajuster votre offre de départ.</p>
+<button class="h-11 px-6 rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center gap-2 shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">replay</span>
+<span>Relancer avec 30 DH</span>
+</button>
+</div>
+<!-- WAITING STATE CONTAINER (Hidden by default) -->
+<div class="hidden flex-col items-center text-center py-10 px-4" id="waiting-state-view">
+<div class="relative w-16 h-16 flex items-center justify-center mb-3">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-fixed opacity-60"></span>
+<div class="w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-[24px]">radar</span>
+</div>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-1">Recherche de conducteurs UIZ...</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant max-w-xs">Notification envoyée aux 14 étudiants circulant vers Hay Salam.</p>
+</div>
+</div>
+<script>
+  // Accordion Map Preview
+  const mapBtn = document.getElementById('map-toggle-btn');
+  const mapPanel = document.getElementById('map-panel');
+  const mapChevron = document.getElementById('map-chevron');
+
+  if (mapBtn && mapPanel && mapChevron) {
+    mapBtn.addEventListener('click', () => {
+      const isHidden = mapPanel.classList.contains('hidden');
+      if (isHidden) {
+        mapPanel.classList.remove('hidden');
+        mapChevron.style.transform = 'rotate(180deg)';
+      } else {
+        mapPanel.classList.add('hidden');
+        mapChevron.style.transform = 'rotate(0deg)';
+      }
+    });
+  }
+
+  // Countdown timer simulation
+  let secondsLeft = 165;
+  const timerElem = document.getElementById('live-timer');
+  if (timerElem) {
+    setInterval(() => {
+      if (secondsLeft > 0) {
+        secondsLeft--;
+        const m = Math.floor(secondsLeft / 60);
+        const s = secondsLeft % 60;
+        timerElem.textContent = `Valables 0${m}:${s < 10 ? '0' : ''}${s} min`;
+      }
+    }, 1000);
+  }
+
+  // Interactive Bottom Sheet Modal Logic
+  function openConfirmModal(driverName, vehicle, arrivalTime, price, spot) {
+    const backdrop = document.getElementById('confirm-sheet-backdrop');
+    const card = document.getElementById('confirm-sheet-card');
+    
+    document.getElementById('modal-driver-name').textContent = driverName;
+    document.getElementById('modal-vehicle-info').textContent = vehicle;
+    document.getElementById('modal-pickup-time').textContent = 'Arrive dans ' + arrivalTime;
+    document.getElementById('modal-final-price').textContent = price;
+    document.getElementById('modal-pickup-spot').textContent = spot;
+
+    backdrop.classList.remove('hidden');
+    setTimeout(() => {
+      card.classList.remove('translate-y-full');
+    }, 10);
+  }
+
+  function closeConfirmModal() {
+    const backdrop = document.getElementById('confirm-sheet-backdrop');
+    const card = document.getElementById('confirm-sheet-card');
+    card.classList.add('translate-y-full');
+    setTimeout(() => {
+      backdrop.classList.add('hidden');
+    }, 280);
+  }
+
+  function finalizeBooking() {
+    closeConfirmModal();
+    alert('Trajet confirmé avec succès ! Le conducteur a été notifié de votre arrivée.');
+  }
+
+  // State Switcher (for previewing alternative empty & waiting conditions)
+  function showState(state) {
+    const offersStack = document.getElementById('offers-stack');
+    const emptyView = document.getElementById('empty-state-view');
+    const waitingView = document.getElementById('waiting-state-view');
+    
+    const btnOffers = document.getElementById('btn-state-offers');
+    const btnWait = document.getElementById('btn-state-waiting');
+    const btnEmpty = document.getElementById('btn-state-empty');
+
+    [btnOffers, btnWait, btnEmpty].forEach(b => {
+      b.className = 'px-3 py-1 rounded-full text-on-surface-variant font-label-sm text-label-sm transition-all';
+    });
+
+    offersStack.classList.add('hidden');
+    emptyView.classList.add('hidden');
+    waitingView.classList.add('hidden');
+
+    if (state === 'offers') {
+      offersStack.classList.remove('hidden');
+      btnOffers.className = 'px-3 py-1 rounded-full bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-sm transition-all';
+    } else if (state === 'waiting') {
+      waitingView.classList.remove('hidden');
+      waitingView.classList.add('flex');
+      btnWait.className = 'px-3 py-1 rounded-full bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-sm transition-all';
+    } else if (state === 'empty') {
+      emptyView.classList.remove('hidden');
+      emptyView.classList.add('flex');
+      btnEmpty.className = 'px-3 py-1 rounded-full bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-sm transition-all';
+    }
+  }
+</script></main></body></html>

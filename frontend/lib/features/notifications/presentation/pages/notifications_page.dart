@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -32,7 +33,10 @@ class NotificationsPage extends ConsumerWidget {
 
     final unreadCount = inbox.valueOrNull?.unreadCount;
     return Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(
+        leadingWidth: 96,
+        leading: const DrawerNavigation(),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

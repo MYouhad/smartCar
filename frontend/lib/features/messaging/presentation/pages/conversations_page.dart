@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,7 +25,10 @@ class ConversationsPage extends ConsumerWidget {
     }
     return Scaffold(
       backgroundColor: AppColors.background,
+      drawer: const AppDrawer(selectedLabel: 'Messages'),
       appBar: AppBar(
+        leadingWidth: 96,
+        leading: const DrawerNavigation(),
         title: Text('Messages', style: AppTypography.headlineSm),
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,

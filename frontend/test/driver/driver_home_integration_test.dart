@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:smartcar/features/reservations/presentation/pages/ride_journey.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -151,7 +152,8 @@ void main() {
                 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFFcAAAAASUVORK5CYII=')),
         driverApiDioProvider.overrideWithValue(dio),
         apiDriverReservationRepositoryProvider.overrideWithValue(
-          ApiDriverReservationRepository.withToken(dio, () async => 'test-token'),
+          ApiDriverReservationRepository.withToken(
+              dio, () async => 'test-token'),
         ),
         tripRepositoryProvider.overrideWithValue(
           ApiTripRepository(dio, () async => 'test-token'),
@@ -179,8 +181,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    expect(find.text('Find a campus ride'), findsOneWidget);
+    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+    Navigator.of(tester.element(find.byType(HomePage))).push(
+      MaterialPageRoute<void>(
+          builder: (_) => const RideJourney(destination: '')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tarification du trajet'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
     await switchMode('Switch to Driver Mode');
+    expect(find.byType(RideJourney), findsNothing);
     expect(find.byType(DriverHomePage), findsOneWidget);
     expect(find.textContaining('Salam,'), findsNothing);
     expect(find.text('Marrakech Train Station'), findsNothing);
@@ -272,7 +283,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await switchMode('Switch to Passenger Mode');
-    expect(find.text('Find a campus ride'), findsOneWidget);
+    expect(find.text('Accueil'), findsOneWidget);
     expect(find.byType(DriverHomePage), findsNothing);
     auth.requireActivation();
     vehicleRequestFails = true;

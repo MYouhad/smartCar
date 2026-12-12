@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -110,6 +111,7 @@ class _MyTripsPageState extends ConsumerState<MyTripsPage> {
       data: driverTheme(),
       child: Builder(
           builder: (context) => Scaffold(
+                drawer: const AppDrawer(),
                 backgroundColor: driverSurface,
                 body: SafeArea(
                   child: Center(
@@ -158,7 +160,8 @@ class _MyTripsPageState extends ConsumerState<MyTripsPage> {
                                               ? 'History'
                                               : 'My trips',
                                         ))),
-                                        const SizedBox(width: 44),
+                                        const SizedBox(
+                                            width: 44, child: DrawerButton()),
                                       ]),
                                       if (!widget.showHistory && count != null)
                                         Align(
@@ -477,7 +480,8 @@ class _TripCard extends StatelessWidget {
                   _TripMeta(Icons.event_outlined, date.split(' · ').first),
                   if (date.contains(' · '))
                     _TripMeta(Icons.schedule_outlined, date.split(' · ').last),
-                  _TripMeta(Icons.event_seat_outlined,
+                  _TripMeta(
+                      Icons.event_seat_outlined,
                       trip.availableSeats == null
                           ? '${trip.details.seats} seats offered'
                           : '${trip.availableSeats} seats available'),

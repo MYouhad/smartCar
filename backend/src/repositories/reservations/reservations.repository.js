@@ -372,7 +372,16 @@ async function closeAlternatives(booking, transaction) {
   });
 }
 
+async function pendingGroup(booking, transaction) {
+  if (!booking.requestGroup) return [booking];
+  return Booking.findAll({
+    where: { requestGroup: booking.requestGroup, passengerId: booking.passengerId, status: 'PENDING' },
+    order: [['id', 'ASC']], transaction, lock: transaction.LOCK.UPDATE,
+  });
+}
+
 module.exports = {
+  pendingGroup,
   closeAlternatives,
   transaction,
   resolveUserId,

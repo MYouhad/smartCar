@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +12,10 @@ class PassengerActiveTripsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final trips = ref.watch(activeBookedTripsProvider);
     return Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(
+        leadingWidth: 96,
+        leading: const DrawerNavigation(),
         title: const Text('Trips in progress'),
         actions: [
           IconButton(

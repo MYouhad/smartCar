@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -44,7 +45,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     return Scaffold(
       backgroundColor: const Color(0xFF090710),
       extendBodyBehindAppBar: true,
+      drawer: const AppDrawer(selectedLabel: 'Profile'),
       appBar: AppBar(
+        leadingWidth: 96,
+        leading: const DrawerNavigation(),
         centerTitle: true,
         foregroundColor: Colors.white,
         title: Text(

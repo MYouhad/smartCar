@@ -33,6 +33,12 @@ for (const action of ['quote', 'confirm']) {
 const repository = require('../../repositories/reservations/reservations.repository');
 const Joi = require('joi');
 
+router.patch('/:id/fare', validate(schemas.idParam, 'params'), validate(schemas.revision),
+  asyncHandler(async (req, res) => {
+    const service = require('../../services/reservations/reservations.service');
+    res.json(await service.reviseFare(req.user.uid, req.params.id, req.body.price, req.body.previous));
+  }));
+
 router.patch('/:id/report', validate(schemas.idParam, 'params'),
   validate(Joi.object({ message: Joi.string().trim().min(1).max(1000).required() }).required()),
   asyncHandler(async (req, res) => {

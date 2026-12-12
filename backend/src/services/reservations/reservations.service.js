@@ -210,7 +210,31 @@ async function cancel(firebaseUid, reservationId) {
   });
 }
 
+async function reviseFare(uid, id, price, previous) {
+  return reservationsRepository.transaction(async transaction => {
+    const passengerId = await reservationsRepository.resolveUserId(uid, transaction);
+    const { booking, trip } = await reservationsRepository.findTripAndBookingForUpdate(id, transaction);
+    if (!booking || booking.passengerId !== passengerId) {
+      throw reservationError(404, 'Reservation not found');
+    }
+    if (booking.status !== 'PENDING' || booking.offeredPrice == null ||
+        trip.status !== 'published' || Date.parse(trip.departureAt) <= Date.now() ||
+        await availableSeats(trip, transaction) < booking.seatsBooked) {
+      throw reservationError(409, 'This request is no longer available');
+    }
+    const group = await reservationsRepository.pendingGroup(booking, transaction);
+    if (!group.length || group.some(row => row.driverPrice != null || row.offeredPrice !== previous)) {
+      throw reservationError(409, 'Offer changed or a driver has already replied');
+    }
+    for (const row of group) {
+      await row.update({ offeredPrice: price }, { transaction });
+    }
+    return { offered_price: price };
+  });
+}
+
 module.exports = {
+  reviseFare,
   create,
   listMine,
   get: getById,

@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,7 +47,10 @@ class _PinPickerState extends State<PinPicker> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(
+          leadingWidth: 96,
+          leading: const DrawerNavigation(),
           title: Text(a == null
               ? 'Tap pickup'
               : b == null
@@ -110,7 +114,12 @@ class _PinPickerState extends State<PinPicker> {
 }
 
 class JourneyMap extends ConsumerWidget {
-  const JourneyMap({super.key, required this.ride, required this.moving});
+  const JourneyMap(
+      {super.key,
+      required this.ride,
+      required this.moving,
+      this.embedded = false});
+  final bool embedded;
   final RideData ride;
   final bool moving;
   @override
@@ -157,8 +166,10 @@ class JourneyMap extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (rideMapsAvailable)
         SizedBox(
-            height: MediaQuery.sizeOf(context).height *
-                (moving || driver != null ? 0.49 : 0.3),
+            height: embedded
+                ? 365
+                : MediaQuery.sizeOf(context).height *
+                    (moving || driver != null ? 0.49 : 0.3),
             child: ClipRRect(
                 borderRadius: BorderRadius.circular(18),
                 child: MapLibreMap(
@@ -166,7 +177,9 @@ class JourneyMap extends ConsumerWidget {
                         style: MapStyle.url(_style),
                         initCamera: distance != null && distance > 50
                             ? CameraUpdate.points(points,
-                                padding: const EdgeInsets.all(52))
+                                padding: embedded
+                                    ? const EdgeInsets.fromLTRB(40, 95, 40, 110)
+                                    : const EdgeInsets.all(52))
                             : CameraUpdate.position(
                                 center: points.first, zoom: 15)),
                     layers: [
@@ -195,17 +208,19 @@ class JourneyMap extends ConsumerWidget {
                               const Color(0xff263238))
                       ])
                     ]))),
-      if (route != null)
-        Text(
-            '${(route["meters"] / 1000).toStringAsFixed(1)} km · ${(route["seconds"] / 60).ceil()} min to $key')
-      else if (distance != null)
-        Text(
-            '${(distance / 1000).toStringAsFixed(2)} km to $key · straight line'),
-      if (driver == null)
-        const Text('Waiting for the driver to share GPS.')
-      else
-        Text(
-            'GPS updated ${TimeOfDay.fromDateTime(DateTime.parse(l["updatedAt"]).toLocal()).format(context)}')
+      if (!embedded) ...[
+        if (route != null)
+          Text(
+              '${(route["meters"] / 1000).toStringAsFixed(1)} km · ${(route["seconds"] / 60).ceil()} min to $key')
+        else if (distance != null)
+          Text(
+              '${(distance / 1000).toStringAsFixed(2)} km to $key · straight line'),
+        if (driver == null)
+          const Text('Waiting for the driver to share GPS.')
+        else
+          Text(
+              'GPS updated ${TimeOfDay.fromDateTime(DateTime.parse(l["updatedAt"]).toLocal()).format(context)}')
+      ]
     ]);
   }
 }

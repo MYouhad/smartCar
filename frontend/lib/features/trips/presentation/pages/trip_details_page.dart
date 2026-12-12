@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'pickup_sharing.dart';
 import 'dart:async';
 
@@ -223,10 +224,11 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
       return Theme(
         data: driverTheme(),
         child: Scaffold(
+          drawer: const AppDrawer(),
           appBar: AppBar(
-              leading: BackButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-          )),
+            leadingWidth: 96,
+            leading: const DrawerNavigation(),
+          ),
           body: Center(
             child: _loading
                 ? const CircularProgressIndicator(
@@ -298,6 +300,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
       data: driverTheme(),
       child: Builder(
           builder: (context) => Scaffold(
+                drawer: const AppDrawer(),
                 backgroundColor: driverSurface,
                 body: SafeArea(
                   child: Align(
@@ -320,7 +323,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
                                   child: Center(
                                       child:
                                           DriverSectionHeader('Trip details'))),
-                              const SizedBox(width: 44),
+                              const SizedBox(width: 44, child: DrawerButton()),
                             ]),
                             DriverCard(
                               padding: 14,

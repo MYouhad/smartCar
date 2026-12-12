@@ -1,0 +1,693 @@
+SMARTCAR PROJECT CONTEXT
+========================
+
+Purpose
+-------
+This file explains the complete SmartCar repository so an AI assistant can work
+on the project without repeatedly guessing the architecture.
+
+SmartCar is a university carpooling platform for the Universite Ibn Zohr
+community. It contains:
+
+1. A Flutter mobile application for students, staff, passengers and drivers.
+2. An Express/Node.js REST API and Socket.IO real-time backend.
+3. A React/TypeScript/Vite administration dashboard.
+4. A MySQL database managed with Sequelize and versioned SQL migrations.
+5. Firebase Authentication, Firebase Admin, Firebase Messaging and Firebase push
+   notifications.
+
+Repository layout
+-----------------
+/
+  backend/             Node.js REST API, Socket.IO services, MySQL models
+  frontend/            Flutter mobile application
+  admin-dashboard/     React/TypeScript admin web application
+  backend/migrations/  SQL migration files
+  backend/sql/         Additional SQL schema files
+  backend/tests/       Jest tests and integration scripts
+  frontend/test/       Flutter unit and widget tests
+
+System architecture
+-------------------
+Mobile App (Flutter)
+  -> REST API over HTTP (base API /api/v1)
+  -> Firebase Authentication bearer tokens
+  -> Socket.IO for messaging, typing, live location and notifications
+  -> Firebase Cloud Messaging for push notifications
+  -> MapLibre and device location services for maps
+
+Administration Dashboard (React)
+  -> REST API over HTTP
+  -> Firebase Authentication
+  -> Admin role claims
+
+Backend
+  -> Express HTTP server
+  -> Sequelize ORM
+  -> MySQL
+  -> Firebase Admin SDK
+  -> Socket.IO
+  -> Optional Brevo email service
+
+PRIMARY TECHNOLOGY STACK
+------------------------
+Backend:
+- Node.js
+- Express 4
+- Sequelize 6
+- MySQL2
+- Firebase Admin
+- Socket.IO
+- Joi validation
+- Multer for multipart uploads
+- Helmet and CORS
+- Jest
+- Nodemailer exists as a dependency, but university email and push services
+  use project-specific integrations.
+
+Mobile:
+- Flutter/Dart with SDK constraint >=3.3.0 <4.0.0
+- Riverpod for state management
+- Dio for HTTP
+- GoRouter is a dependency, but app navigation in the current implementation
+  is mainly MaterialApp with a splash page and direct Material routes.
+- Firebase Auth/Core/Messaging
+- Google Sign-In
+- MapLibre
+- Geolocator and MapLibre Geolocator
+- Google ML Kit text recognition
+- Image Picker
+- Shared Preferences
+- Socket.IO client
+- Google Fonts and Intl
+
+Admin dashboard:
+- React 18
+- TypeScript
+- Vite
+- React Router DOM
+- Axios
+- Firebase Web SDK
+
+How to run
+----------
+Backend:
+  cd backend
+  npm install
+  copy .env.example to .env
+  configure MySQL, Firebase Admin and optional email settings
+  npm run db:migrate
+  npm run dev
+
+Backend package scripts:
+- npm run dev       start server with nodemon
+- npm start         start server with node
+- npm run db:migrate run migration script
+- npm run create-admin create an administrator account
+- npm test          run Jest tests
+- npm run lint      run ESLint
+
+Backend default:
+- HTTP port: 3000
+- API prefix: /api/v1
+- Health endpoint: GET /api/v1/health
+
+Flutter:
+  cd frontend
+  flutter pub get
+  flutter run
+
+The Dart/Flutter app initializes Firebase in lib/main.dart and registers a
+background Firebase Messaging handler. On startup it renders SmartCarApp from
+lib/app/app.dart, whose main child is NotificationsLifecycleHost around a
+MaterialApp/SplashPage flow.
+
+Admin dashboard:
+  cd admin-dashboard
+  npm install
+  npm run dev
+  npm run build
+
+The dashboard expects VITE_FIREBASE_* environment variables. It is protected
+by Firebase auth state and requires the Firebase custom claims admin === true
+or role === ADMIN.
+
+Environment variables
+---------------------
+Backend .env.example:
+- NODE_ENV
+- PORT
+- MYSQL_URL (or DATABASE_URL)
+- FIREBASE_PROJECT_ID
+- FIREBASE_CLIENT_EMAIL
+- FIREBASE_PRIVATE_KEY
+- GOOGLE_APPLICATION_CREDENTIALS
+- CLIENT_ORIGIN
+- UNIVERSITY_NAME
+- STUDENT_EMAIL_DOMAIN
+- STAFF_EMAIL_DOMAIN
+- BREVO_API_KEY
+- BREVO_SENDER_EMAIL
+- BREVO_SENDER_NAME
+- OTP_EXPIRATION_MINUTES
+- OTP_MAX_ATTEMPTS
+- OTP_RESEND_COOLDOWN_SECONDS
+
+Security note:
+Do not print, commit or store real private keys, service-account credentials,
+database passwords or API keys in source, tests or documentation. .env and
+local Firebase credential files should remain outside version control.
+
+Backend entry flow
+------------------
+backend/server.js:
+1. imports src/app.js
+2. loads environment configuration
+3. initializes the database
+4. creates the HTTP server
+5. attaches the main Socket.IO server
+6. attaches messaging, live-location and notification integrations
+7. listens on the configured port
+
+backend/src/app.js:
+- uses Helmet
+- applies CORS
+- parses JSON requests up to 8 MB
+- mounts every route below /api/v1
+- adds the global error middleware
+
+Route mount point:
+GET    /api/v1/health
+/auth
+/verification
+/admin
+/vehicles
+/trips
+/reservations
+/reviews
+/messaging
+/notifications
+/live-trips/active-bookings
+
+Backend architecture convention
+-------------------------------
+The backend mainly follows:
+HTTP routes
+  -> controllers
+  -> services
+  -> repositories
+  -> Sequelize models or SQL
+
+Directories:
+- src/routes: standard REST route modules
+- src/controllers: HTTP request/response adaptation
+- src/services: business logic
+- src/repositories: database queries and persistence
+- src/models: Sequelize models
+- src/validators: Joi schemas
+- src/middlewares: authentication, validation and error handling
+- src/config: environment, database and migrations
+- src/modules: larger feature modules and Socket.IO integrations
+- src/sockets: shared socket setup
+- src/jobs: scheduled/background work
+- src/constants: roles and status values
+
+Authentication
+--------------
+Authentication is based on Firebase ID tokens.
+
+All protected REST and Socket.IO endpoints require a Firebase bearer token:
+Authorization: Bearer <firebase-id-token>
+
+The backend authenticate middleware verifies the token using Firebase Admin.
+It puts the decoded identity in req.user.
+
+Admin authorization accepts:
+- req.user.admin === true
+- req.user.role === ADMIN
+- req.user.claims.admin === true
+
+The admin dashboard also checks Firebase custom claims before enabling routes.
+
+Authentication routes:
+POST /api/v1/auth/resolve-login-email
+POST /api/v1/auth/register
+POST /api/v1/auth/google
+GET  /api/v1/auth/verification-status
+POST /api/v1/auth/verify-university
+POST /api/v1/auth/send-verification-code
+POST /api/v1/auth/verify-verification-code
+POST /api/v1/auth/driver/activate
+PUT  /api/v1/auth/mode
+GET  /api/v1/auth/me
+POST /api/v1/auth/logout
+
+Important user state:
+- account_type: STUDENT or STAFF
+- role: PASSENGER or DRIVER
+- active_mode: PASSENGER or DRIVER
+- system_role: USER or ADMIN
+- status: PENDING, ACTIVE or SUSPENDED
+- verification_status:
+  NOT_SUBMITTED, PENDING, APPROVED, REJECTED or REQUIRES_RESUBMISSION
+
+Vehicle and university verification
+-----------------------------------
+University verification supports:
+- Universities and email domains
+- Student/staff account types
+- University email challenge and OTP verification
+- Student or staff document submission
+- OCR-oriented profile/document workflows
+- Status, resubmission and rejection reasons
+- Review audits
+
+Verification routes are mounted at /api/v1/verification.
+
+Admin can review universities, users and vehicles through /api/v1/admin.
+Vehicle review decisions and user status changes are administrator operations.
+
+Vehicles API
+------------
+Mounted at /api/v1/vehicles.
+
+Typical operations:
+- list vehicles
+- get vehicle details
+- create vehicle
+- update vehicle
+- delete vehicle
+- read protected vehicle document content
+
+Vehicle fields include:
+- owner
+- make
+- model
+- color
+- year
+- registration number
+- passenger capacity
+- photo
+- registration photo
+- document keys
+- verification status
+- rejection reason
+- reviewer and review timestamp
+
+The mobile app vehicle feature includes listing, creation/editing, document
+submission and vehicle detail pages.
+
+Trips API
+---------
+Mounted at /api/v1/trips.
+
+Routes:
+GET    /api/v1/trips/search
+GET    /api/v1/trips/search/:id
+GET    /api/v1/trips
+GET    /api/v1/trips/:id
+POST   /api/v1/trips
+PATCH  /api/v1/trips/:id
+PATCH  /api/v1/trips/:id/cancel
+PATCH  /api/v1/trips/:id/start
+PATCH  /api/v1/trips/:id/complete
+
+Trip fields include:
+- driver
+- vehicle
+- origin
+- destination
+- departure time
+- seats
+- contribution in DH
+- status
+
+Trip statuses:
+- published
+- in_progress
+- completed
+- cancelled
+
+The mobile trip module includes publish/edit/cancel/start/complete workflows,
+trip details and my-trips views.
+
+Reservations/bookings API
+-------------------------
+Mounted at /api/v1/reservations.
+
+Routes:
+POST  /api/v1/reservations
+GET   /api/v1/reservations/me
+GET   /api/v1/reservations/driver/requests
+GET   /api/v1/reservations/driver/incoming
+GET   /api/v1/reservations/:id
+PATCH /api/v1/reservations/:id/cancel
+PATCH /api/v1/reservations/:id/accept
+PATCH /api/v1/reservations/:id/reject
+
+Booking fields include:
+- trip
+- passenger
+- seats booked
+- rejection reason
+- status
+
+Booking statuses:
+- PENDING
+- CONFIRMED
+- CANCELLED
+- REJECTED
+- COMPLETED
+
+Capacity rules must be enforced transactionally. The repository and tests
+contain specific trip-capacity and reservation orchestration logic. Before
+changing capacity behavior, inspect:
+- backend/src/repositories/trips/trip-capacity.js
+- backend/src/repositories/reservations/reservations.repository.js
+- backend/tests/reservations-logic.test.js
+- backend/tests/reservations.test.js
+- backend/tests/trips.test.js
+
+Reviews API
+-----------
+Mounted at /api/v1/reviews.
+
+Routes:
+POST /api/v1/reviews
+GET  /api/v1/reviews/trip/:tripId
+GET  /api/v1/reviews/me/summary
+GET  /api/v1/reviews/user/:userId
+GET  /api/v1/reviews/user/:userId/summary
+
+Mobile review features include submitting reviews and viewing trip, user and
+summary views.
+
+Messaging
+---------
+REST routes are mounted at /api/v1/messaging:
+GET  /conversations
+GET  /conversations/:id/messages
+POST /conversations/:id/read
+POST /conversations/:id/messages
+
+Messaging socket server uses the same Socket.IO server instance as live location
+and notifications.
+
+Socket authentication:
+- handshake.auth.token must contain a Firebase ID token
+- the backend verifies it with Firebase Admin
+
+Messaging socket events:
+- conversation:join
+- conversation:leave
+- typing:start
+- typing:stop
+- message:send
+- message:new
+- message:read
+
+Messaging has persisted messages plus real-time delivery and typing presence.
+Only conversation participants may join or access a conversation.
+
+Live trip location
+------------------
+REST endpoint:
+GET /api/v1/live-trips/active-bookings
+
+Socket events:
+- trip:location:join
+- trip:location:leave
+- trip:location:update
+- trip:location:ended
+- driver:location
+
+Live location behavior:
+- only an active trip driver may publish coordinates
+- passengers and authorized participants may view
+- coordinates are validated
+- updates are rate-limited to at least 1 second per socket/trip pair
+- expired locations are cleaned every minute
+- completed or cancelled trips stop location publishing
+- location data is short-lived and has transaction/protection tests
+
+Key backend files:
+- backend/src/modules/live-trip-location/live-trip-location.socket.js
+- backend/src/modules/live-trip-location/live-trip-location.cleanup.js
+- backend/src/repositories/live-trip-location.repository.js
+- backend/src/models/live-trip-location.js
+
+Notifications
+-------------
+REST routes are mounted at /api/v1/notifications.
+
+Typical operations:
+- list notifications
+- mark a notification read
+- register an FCM device token
+- remove an FCM device token
+
+Notification delivery channels:
+- stored notifications in MySQL
+- Socket.IO notification:new events
+- Firebase push messaging
+- messaging push integration
+
+The mobile notification lifecycle service receives foreground and background
+notifications and exposes a tap callback to open NotificationsPage.
+
+Admin dashboard
+---------------
+The dashboard routes are:
+- /login
+- /overview
+- /verification
+- /users
+- /vehicles
+- /trips
+- /universities
+- /activity-logs
+
+Admin pages:
+- Overview and activity charts
+- University verification queue
+- Users and status management
+- Vehicle verification and documents
+- Trip administration and cancellation
+- University settings
+- Activity logs
+
+Admin API operations are mostly under:
+- /api/v1/admin
+- /api/v1/verification
+
+Database model summary
+----------------------
+Core MySQL tables:
+- users
+- universities
+- university_verification_requests
+- university_email_challenges
+- verification_audits
+- vehicles
+- trips
+- bookings
+- conversations
+- messages
+- notifications
+- device_tokens
+- live_trip_locations
+- reviews
+
+Core relationships:
+- one user owns many vehicles
+- one driver publishes trips
+- a trip uses one vehicle
+- a trip has many bookings
+- a passenger creates bookings
+- a trip has live location state
+- users participate in conversations
+- conversations contain messages
+- users receive notifications
+- users register device tokens
+
+The canonical initial schema is in:
+backend/migrations/001_initial_schema.sql
+
+Additional migrations are applied by src/config/migration-runner.js and
+src/config/init-database.js. Database startup ensures the database exists,
+authenticates, synchronizes legacy/known models, runs migrations and initializes
+university records.
+
+Potential migration pitfall:
+init-database contains legacy synchronization logic for bookings, while newer
+versioned migrations own fields such as rejection_reason and full enum values.
+Do not remove or bypass migration-runner behavior during schema changes.
+
+Frontend feature-first layout
+-----------------------------
+frontend/lib/features contains:
+- authentication
+- email_verification
+- university_verification
+- onboarding
+- splash
+- home
+- profile
+- driver
+- vehicles
+- trips
+- trip_search
+- reservations
+- reviews
+- maps
+- messaging
+- notifications
+
+Mobile Clean Architecture convention:
+features/<feature>/
+  data/
+    datasources/
+    models/
+    repositories/
+    services/
+  domain/
+    entities/
+    repositories/
+    usecases/
+  presentation/
+    pages/
+    widgets/
+    providers/
+
+For example:
+- Remote/API source
+- Repository implementation
+- Domain entities
+- Riverpod provider/state notifier
+- Page/widget
+
+Do not place HTTP API calls directly inside presentation widgets when an
+existing datasource/repository/Provider pattern can be used.
+
+Key frontend core files:
+- lib/core/network/dio_client.dart
+- lib/core/services/firebase_auth_service.dart
+- lib/core/services/firebase_messaging_service.dart
+- lib/core/services/socket_service.dart
+- lib/core/services/location_service.dart
+- lib/core/services/ocr_service.dart
+- lib/core/services/storage_service.dart
+- lib/core/constants/api_endpoints.dart
+- lib/core/presentation/api_error_message.dart
+- lib/core/utils/result.dart
+- lib/app/theme/*
+
+Common mobile behavior
+----------------------
+- Firebase auth manages login/register/user identity.
+- Dio sends authenticated REST requests.
+- Riverpod manages feature state.
+- Socket.IO handles real-time messaging and trip position.
+- FCM handles pushed notifications.
+- MapLibre and Geolocator provide map/discovery/live-tracking.
+- ML Kit provides text recognition for document/OCR flows.
+- SharedPreferences stores small local preferences.
+- Student/staff university verification is a major precondition for features.
+
+API and error conventions
+-------------------------
+Backend routes should use:
+- src/middlewares/validate.middleware.js for Joi validation
+- src/utils/async-handler.js for async Express handlers
+- src/utils/api-error.js and src/middlewares/error.middleware.js for errors
+- authenticate middleware for protected endpoints
+- requireAdmin middleware for administrator-only operations
+
+Mobile HTTP callers should translate failures to app Result/Failure types and
+show API error messages with existing presentation helpers.
+
+Testing
+-------
+Backend:
+  cd backend
+  npm test
+
+Backend tests cover:
+- authentication and university email verification
+- trip and vehicle logic
+- reservation logic and trip capacity
+- reviews
+- messaging REST and sockets
+- notifications and push
+- live trip location sockets and cleanup
+- admin vehicle decisions
+- migrations
+
+Flutter tests:
+  cd frontend
+  flutter test
+
+Flutter tests include API repositories, driver flows, maps, live location,
+messaging, typing indicators and notifications.
+
+Integration scripts exist at backend/tests/integration. They may require
+Firebase emulator credentials or an isolated local MySQL database.
+
+Modification guidelines
+-----------------------
+1. Preserve existing feature-first and repository/service/controller structure.
+2. When adding a backend REST feature:
+   - add Joi validator if input is untrusted
+   - add route
+   - controller
+   - service if business logic exists
+   - repository for persistence
+   - tests
+3. When changing the database:
+   - add a migration
+   - update models and canonical schema when appropriate
+   - update migration and init-database tests
+   - avoid destructive schema changes unless explicitly requested
+4. When adding a Flutter feature:
+   - follow data/domain/presentation structure
+   - use existing Dio client and Result/Failure types
+   - use Riverpod providers
+   - add widgets/pages and tests
+5. When adding Socket.IO events:
+   - authenticate in socket middleware
+   - authorize conversation/trip access inside handlers
+   - use acknowledgements for caller-visible failures
+   - emit only to authorized rooms
+   - add socket and integration tests
+6. When changing Firebase behavior:
+   - preserve bearer-token verification
+   - preserve custom claims/admin checks
+   - do not expose service account private keys
+7. Run the smallest relevant test suite first, then the project-level suite if
+   the change affects shared behavior.
+
+Known project-sensitive areas
+-----------------------------
+- Authentication and role/mode changes
+- University verification status and resubmission
+- Vehicle approval
+- Reservation acceptance and trip seat capacity
+- Trip start/complete/cancel state transitions
+- Live location authorization and rate limits
+- Messaging conversation access
+- Database migrations and legacy booking-table synchronization
+- Firebase custom claims and API token verification
+
+When asked to implement a change
+--------------------------------
+First identify whether it belongs to:
+- backend REST
+- backend Socket.IO
+- Flutter data/domain/presentation
+- admin dashboard
+- database migration
+- or cross-component integration
+
+Then inspect the matching existing module and tests before editing.
+Prefer surgical changes, preserve existing state/status conventions and validate
+the behavior with targeted tests.

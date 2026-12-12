@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'passenger_home.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
@@ -7,16 +8,13 @@ import '../../../onboarding/presentation/pages/onboarding_page.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
 import '../../../driver/presentation/pages/driver_home_page.dart';
-import '../../../maps/presentation/pages/passenger_active_trips_page.dart';
-import '../../../messaging/presentation/pages/conversations_page.dart';
 import '../../../notifications/presentation/pages/notifications_page.dart';
-import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_form_page.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
-import '../../../trip_search/presentation/pages/trip_search_page.dart';
 import '../../../driver/data/driver_reservation_repository.dart';
 import '../widgets/smartcar_sidebar.dart';
+import '../widgets/app_drawer.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -26,12 +24,32 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
+  late final DashboardMenu _menu;
+
+  Future<void> _switchFromDrawer() async {
+    final previous = ref.read(authProvider).user?.activeMode;
+    final dashboard = ModalRoute.of(context);
+    await _switchMode();
+    if (!mounted || dashboard == null || !dashboard.isActive) return;
+    final next = ref.read(authProvider).user?.activeMode;
+    if (next != null && next != previous) {
+      Navigator.of(context).popUntil((route) => route == dashboard);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_menu.switchMode == _switchFromDrawer) _menu.switchMode = null;
+    super.dispose();
+  }
+
   bool _gateDialogOpen = false;
   bool _openingDriver = false;
 
   @override
   void initState() {
     super.initState();
+    _menu = ref.read(dashboardMenuProvider)..switchMode = _switchFromDrawer;
     Future.microtask(() async {
       await ref.read(authProvider.notifier).refreshProfile();
       if (mounted) _checkVerificationGate();
@@ -214,7 +232,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
-    final isVerified = user?.isUniversityVerified == true;
+    final isVerified = user == null || user.isUniversityVerified == true;
     final isDriver = user?.activeMode == 'DRIVER';
     final isWideScreen = MediaQuery.sizeOf(context).width >= 900;
     final bodyContent = !isVerified
@@ -233,7 +251,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             size: 48, color: AppColors.primary),
                         const SizedBox(height: 16),
                         Text(
-                          user?.verificationStatus == 'PENDING'
+                          user.verificationStatus == 'PENDING'
                               ? 'Account awaiting verification'
                               : 'University verification required',
                           style: AppTypography.headlineSm,
@@ -241,14 +259,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          user?.verificationStatus == 'PENDING'
+                          user.verificationStatus == 'PENDING'
                               ? 'Our support team is reviewing your application. SmartCar features will be available after approval.'
                               : 'Verify your account to access SmartCar features.',
                           style: AppTypography.bodyMd,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 20),
-                        if (user?.verificationStatus != 'PENDING')
+                        if (user.verificationStatus != 'PENDING')
                           FilledButton.icon(
                             onPressed: _verifyUniversity,
                             icon: const Icon(Icons.verified_user_outlined),
@@ -275,8 +293,44 @@ class _HomePageState extends ConsumerState<HomePage> {
                 reservationRepository:
                     ref.watch(apiDriverReservationRepositoryProvider),
               )
-            : const _PassengerDashboard();
+            : PassengerHome(
+                key: ValueKey(user?.id),
+                userId: user?.id,
+                verified: user?.isUniversityVerified == true);
 
+    if (isVerified && !isDriver) {
+      return Scaffold(
+        backgroundColor: campusSurface,
+        drawer: SmartCarSidebar(
+            selectedLabel: 'profile', onSwitchMode: _switchMode),
+        appBar: AppBar(
+          leading: const DrawerButton(),
+          titleSpacing: 0,
+          centerTitle: false,
+          toolbarHeight: 64,
+          backgroundColor: campusSurface,
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: campusInk,
+          title: Text('Accueil', style: campusTitle(18)),
+          actions: [
+            IconButton(
+                tooltip: 'Notifications',
+                icon: const Icon(Icons.notifications_none_rounded, size: 26),
+                onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => const NotificationsPage()))),
+            const SizedBox(width: 12),
+          ],
+          bottom: _openingDriver
+              ? const PreferredSize(
+                  preferredSize: Size.fromHeight(3),
+                  child: LinearProgressIndicator())
+              : null,
+        ),
+        body: SafeArea(top: false, child: bodyContent),
+      );
+    }
     return Scaffold(
       backgroundColor: const Color(0xFF090710),
       extendBodyBehindAppBar: true,
@@ -347,298 +401,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ],
                 )
               : bodyContent,
-        ),
-      ),
-    );
-  }
-}
-
-class _PassengerDashboard extends StatelessWidget {
-  const _PassengerDashboard();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      children: [
-        Text(
-          'Where are you going?',
-          style: AppTypography.headlineLg.copyWith(color: Colors.white),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Smart-matched campus rides with direct cash payment.',
-          style: AppTypography.bodyMd.copyWith(color: const Color(0xFFBDB8D9)),
-        ),
-        const SizedBox(height: 18),
-
-        // inDrive-inspired "Where to?" search entry card
-        InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const TripSearchPage(),
-              ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: const Color(0xFF17132B),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF342D5C)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x33000000),
-                  blurRadius: 18,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF22C55E),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Pickup point or campus',
-                      style: AppTypography.bodyMd
-                          .copyWith(color: const Color(0xFFD6D2EE)),
-                    ),
-                  ],
-                ),
-                const Padding(
-                  padding: EdgeInsets.only(left: 4, top: 4, bottom: 4),
-                  child: SizedBox(
-                    height: 14,
-                    child: VerticalDivider(
-                      width: 2,
-                      thickness: 1.5,
-                      color: Color(0xFF4B437A),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryContainer,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Search destination & date...',
-                        style: AppTypography.labelMd
-                            .copyWith(color: Colors.white),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFB4F14E),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.search_rounded,
-                              size: 16, color: Color(0xFF090710)),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Find',
-                            style: AppTypography.labelSm.copyWith(
-                              color: const Color(0xFF090710),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Active trip live tracking banner
-        InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const PassengerActiveTripsPage(),
-            ),
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF282058), Color(0xFF1A1538)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFF42387A)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0x2622C55E),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.my_location_rounded,
-                      color: Color(0xFF22C55E)),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Live Ride Tracking',
-                        style:
-                            AppTypography.labelMd.copyWith(color: Colors.white),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Track your driver in real time on the map',
-                        style: AppTypography.bodySm
-                            .copyWith(color: const Color(0xFFBDB8D9)),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white70),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Quick action tiles
-        Row(
-          children: [
-            Expanded(
-              child: _PassengerQuickTile(
-                icon: Icons.confirmation_number_outlined,
-                title: 'My Rides',
-                subtitle: 'Upcoming & history',
-                accent: const Color(0xFF8C8CF5),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const MyReservationsPage(),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _PassengerQuickTile(
-                icon: Icons.forum_outlined,
-                title: 'Messages',
-                subtitle: 'Chat with drivers',
-                accent: const Color(0xFFB4F14E),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ConversationsPage(),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF141122),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF2A2447)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.payments_outlined,
-                  size: 18, color: Color(0xFFB4F14E)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Cash-only rides · Pay your driver directly after the trip.',
-                  style: AppTypography.bodySm
-                      .copyWith(color: const Color(0xFFD6D2EE)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PassengerQuickTile extends StatelessWidget {
-  const _PassengerQuickTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF17132B),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFF2E284D)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: accent, size: 22),
-            ),
-            const SizedBox(height: 12),
-            Text(title,
-                style: AppTypography.labelMd.copyWith(color: Colors.white)),
-            const SizedBox(height: 2),
-            Text(subtitle,
-                style: AppTypography.bodySm
-                    .copyWith(color: const Color(0xFFA7A1C4))),
-          ],
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,8 +56,7 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
       }
     } catch (_) {
       if (mounted) {
-        setState(
-            () => _error = 'Could not load this image. Please try again.');
+        setState(() => _error = 'Could not load this image. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _picking = null);
@@ -66,13 +66,13 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
   Future<void> _send() async {
     if (_busy) return;
     if (!widget.isCurrentAccount()) {
-      setState(() => _error = 'Your account changed. Return to the home screen.');
+      setState(
+          () => _error = 'Your account changed. Return to the home screen.');
       return;
     }
     if (VehicleDocumentKind.values.any((kind) =>
         kind.requiredForSubmission && !_documents.containsKey(kind))) {
-      setState(() =>
-          _error = 'Add all required documents before submitting.');
+      setState(() => _error = 'Add all required documents before submitting.');
       return;
     }
     setState(() {
@@ -87,7 +87,8 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
       if (mounted && widget.isCurrentAccount()) {
         Navigator.pop(context, saved);
       } else if (mounted) {
-        setState(() => _error = 'Your account changed. Return to the home screen.');
+        setState(
+            () => _error = 'Your account changed. Return to the home screen.');
       }
     } catch (_) {
       if (mounted) {
@@ -209,7 +210,11 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
       child: Theme(
         data: driverTheme(),
         child: Scaffold(
-          appBar: AppBar(title: const Text('Vehicle documents')),
+          drawer: const AppDrawer(),
+          appBar: AppBar(
+              leadingWidth: 96,
+              leading: const DrawerNavigation(),
+              title: const Text('Vehicle documents')),
           body: SafeArea(
             child: ListView(
               padding: const EdgeInsets.all(driverPageMargin),
@@ -217,8 +222,7 @@ class _VehicleDocumentsPageState extends ConsumerState<VehicleDocumentsPage> {
                 Text('Step 2 of 2 · Documents',
                     style: AppTypography.headlineSm),
                 const SizedBox(height: 4),
-                Text(
-                    'Take or upload a clear photo of each document.',
+                Text('Take or upload a clear photo of each document.',
                     style: AppTypography.bodySm),
                 const SizedBox(height: driverSectionGap),
                 _documentPair(

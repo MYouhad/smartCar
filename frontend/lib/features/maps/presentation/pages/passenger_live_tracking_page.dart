@@ -1,3 +1,4 @@
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maplibre/maplibre.dart';
@@ -31,7 +32,11 @@ class _PassengerLiveTrackingPageState
       if (position != null) _centerOn(position);
     });
     return Scaffold(
-      appBar: AppBar(title: const Text('Live trip tracking')),
+      drawer: const AppDrawer(),
+      appBar: AppBar(
+          leadingWidth: 96,
+          leading: const DrawerNavigation(),
+          title: const Text('Live trip tracking')),
       body: Column(
         children: [
           ListTile(
