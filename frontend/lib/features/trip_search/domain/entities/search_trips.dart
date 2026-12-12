@@ -10,6 +10,8 @@ class SearchTripResult {
     required this.contributionDh,
     this.paymentMethod = 'CASH',
     this.paymentTiming = 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+    this.matchScore,
+    this.matchReasons = const [],
     required this.driver,
     required this.vehicle,
   });
@@ -24,6 +26,8 @@ class SearchTripResult {
   final int? contributionDh;
   final String paymentMethod;
   final String paymentTiming;
+  final int? matchScore;
+  final List<String> matchReasons;
   final SearchTripDriver driver;
   final SearchTripVehicle? vehicle;
 }

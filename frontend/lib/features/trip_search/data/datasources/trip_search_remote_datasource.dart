@@ -70,6 +70,11 @@ class TripSearchRemoteDataSource {
       paymentMethod: details['paymentMethod'] as String? ?? 'CASH',
       paymentTiming: details['paymentTiming'] as String? ??
           'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
+      matchScore: (value['matchScore'] as num?)?.toInt(),
+      matchReasons: (value['matchReasons'] as List<dynamic>?)
+              ?.whereType<String>()
+              .toList() ??
+          const [],
       driver: SearchTripDriver(
         id: driver?['id'] as String?,
         fullName: driver?['fullName'] as String?,

@@ -42,6 +42,8 @@ const search = Joi.object({
   minPrice: Joi.number().integer().min(0),
   maxPrice: Joi.number().integer().min(0),
   minSeats: Joi.number().integer().min(1).max(4294967295),
+  smartMatch: Joi.boolean().default(true),
+  sort: Joi.string().valid('smart', 'departure', 'price').default('smart'),
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(50).default(20),
 }).unknown(false).custom((value, helpers) => {

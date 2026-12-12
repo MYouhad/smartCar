@@ -1,10 +1,5 @@
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart'
-    show Geolocator, PermissionDeniedException;
-import 'package:maplibre/maplibre.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
@@ -12,25 +7,14 @@ import '../../../onboarding/presentation/pages/onboarding_page.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../university_verification/presentation/pages/university_verification_page.dart';
 import '../../../driver/presentation/pages/driver_home_page.dart';
-import '../../../maps/data/datasources/maps_remote_datasource.dart';
-import '../../../maps/domain/entities/map_location.dart';
-import '../../../maps/domain/entities/passenger_map_selection.dart';
 import '../../../maps/presentation/pages/passenger_active_trips_page.dart';
-import '../../../maps/presentation/pages/passenger_trip_discovery_map.dart';
 import '../../../messaging/presentation/pages/conversations_page.dart';
 import '../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../reservations/presentation/pages/reservation_page.dart';
 import '../../../vehicles/domain/vehicle.dart';
 import '../../../vehicles/presentation/vehicle_form_page.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
-import '../../../maps/presentation/providers/maps_provider.dart';
-import '../../../reservations/domain/entities/reservation.dart';
-import '../../../reservations/presentation/providers/reservation_provider.dart';
-import '../../../trip_search/domain/entities/search_trips.dart';
-import '../../../trip_search/domain/entities/trip_search_filter.dart';
-import '../../../trip_search/presentation/pages/passenger_trip_details_page.dart';
 import '../../../trip_search/presentation/pages/trip_search_page.dart';
-import '../../../trip_search/presentation/providers/trip_search_provider.dart';
 import '../../../driver/data/driver_reservation_repository.dart';
 import '../widgets/smartcar_sidebar.dart';
 
@@ -230,7 +214,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
-    final isVerified = user == null || user.isUniversityVerified == true;
+    final isVerified = user?.isUniversityVerified == true;
     final isDriver = user?.activeMode == 'DRIVER';
     final isWideScreen = MediaQuery.sizeOf(context).width >= 900;
     final bodyContent = !isVerified
@@ -369,1014 +353,291 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 }
 
-class _PassengerDashboard extends ConsumerStatefulWidget {
+class _PassengerDashboard extends StatelessWidget {
   const _PassengerDashboard();
 
   @override
-  ConsumerState<_PassengerDashboard> createState() =>
-      _PassengerDashboardState();
-}
-
-class _PassengerDashboardState extends ConsumerState<_PassengerDashboard> {
-  final _departureController = TextEditingController();
-  final _destinationController = TextEditingController();
-
-  MapController? _mapController;
-  bool _hasInteractedWithMap = false;
-  bool _departureManuallyEdited = false;
-  MapLocation? _departureLocation;
-  MapLocation? _destinationLocation;
-
-  DateTime _selectedDate = DateTime.now();
-  TimeOfDay? _selectedTime;
-  int _passengers = 1;
-  int _offerMad = 15;
-
-  List<SearchTripResult> _recommendedTrips = const [];
-  bool _loadingTrips = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadRecommendedTrips();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final loc = ref.read(currentLocationProvider).valueOrNull;
-      if (loc != null) {
-        _syncDepartureWithGps(loc);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _departureController.dispose();
-    _destinationController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadRecommendedTrips() async {
-    try {
-      final result = await ref
-          .read(tripSearchRepositoryProvider)
-          .search(const TripSearchFilter(page: 1, limit: 6));
-      if (!mounted) return;
-      setState(() {
-        _recommendedTrips = result.items;
-        _loadingTrips = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loadingTrips = false);
-    }
-  }
-
-  void _syncDepartureWithGps(MapLocation location) {
-    if (!_departureManuallyEdited) {
-      _departureLocation = location;
-      final formatted =
-          '${location.latitude.toStringAsFixed(5)}, ${location.longitude.toStringAsFixed(5)}';
-      if (_departureController.text != formatted) {
-        _departureController.text = formatted;
-      }
-    }
-    if (_mapController != null && !_hasInteractedWithMap) {
-      _centerOnLocation(location);
-    }
-  }
-
-  Future<void> _centerOnLocation(MapLocation location) async {
-    await _mapController?.moveCamera(
-      CameraUpdate.position(
-        center: Geographic(lon: location.longitude, lat: location.latitude),
-        zoom: 14.5,
-      ),
-    );
-  }
-
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  }
-
-  void _swapLocations() {
-    final temp = _departureController.text;
-    setState(() {
-      _departureManuallyEdited = true;
-      _departureController.text = _destinationController.text;
-      _destinationController.text = temp;
-    });
-  }
-
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 90)),
-    );
-    if (picked != null) {
-      setState(() => _selectedDate = picked);
-    }
-  }
-
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _selectedTime ?? TimeOfDay.now(),
-    );
-    if (picked != null) {
-      setState(() => _selectedTime = picked);
-    }
-  }
-
-  void _openTripSearch({String? destinationOverride}) {
-    if (destinationOverride != null) {
-      _destinationController.text = destinationOverride;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const TripSearchPage()),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider).user;
-    final rawName = user?.displayName?.trim() ?? '';
-    final firstName =
-        rawName.isNotEmpty ? rawName.split(RegExp(r'\s+')).first : 'Student';
-    final initials = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'S';
-
-    final gps = ref.watch(currentLocationProvider);
-    ref.listen<AsyncValue<MapLocation>>(currentLocationProvider, (_, next) {
-      final loc = next.valueOrNull;
-      if (loc != null) {
-        _syncDepartureWithGps(loc);
-      }
-    });
-
-    final reservationsAsync = ref.watch(myReservationsProvider);
-    final reservations = reservationsAsync.valueOrNull ?? const <Reservation>[];
-    final upcomingReservations = reservations
-        .where((r) =>
-            (r.status == ReservationStatus.pending && !r.expired) ||
-            r.status == ReservationStatus.confirmed)
-        .toList();
-
-    final quickDestinations = <String>{
-      for (final r in reservations)
-        if (r.trip != null && r.trip!.destination.trim().isNotEmpty)
-          r.trip!.destination.trim(),
-      for (final t in _recommendedTrips)
-        if (t.destination.trim().isNotEmpty) t.destination.trim(),
-    }.take(6).toList();
-
-    final recentSearches = reservations
-        .where((r) => r.trip != null)
-        .take(3)
-        .map((r) => '${r.trip!.origin} → ${r.trip!.destination}')
-        .toSet()
-        .toList();
-
-    final formattedDate =
-        '${_selectedDate.day.toString().padLeft(2, '0')}/${_selectedDate.month.toString().padLeft(2, '0')}/${_selectedDate.year}';
-
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
       children: [
-        // 1. Header
-        Row(
-          children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.30),
-              backgroundImage: (user?.photoUrl?.trim().isNotEmpty ?? false)
-                  ? NetworkImage(user!.photoUrl!.trim())
-                  : null,
-              child: (user?.photoUrl?.trim().isNotEmpty ?? false)
-                  ? null
-                  : Text(
-                      initials,
-                      style: AppTypography.headlineSm.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
+        Text(
+          'Where are you going?',
+          style: AppTypography.headlineLg.copyWith(color: Colors.white),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Smart-matched campus rides with direct cash payment.',
+          style: AppTypography.bodyMd.copyWith(color: const Color(0xFFBDB8D9)),
+        ),
+        const SizedBox(height: 18),
+
+        // inDrive-inspired "Where to?" search entry card
+        InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const TripSearchPage(),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFF17132B),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF342D5C)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF22C55E),
+                        shape: BoxShape.circle,
                       ),
                     ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${_greeting()}, $firstName',
-                    style: AppTypography.headlineSm.copyWith(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                    const SizedBox(width: 12),
+                    Text(
+                      'Pickup point or campus',
+                      style: AppTypography.bodyMd
+                          .copyWith(color: const Color(0xFFD6D2EE)),
+                    ),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(left: 4, top: 4, bottom: 4),
+                  child: SizedBox(
+                    height: 14,
+                    child: VerticalDivider(
+                      width: 2,
+                      thickness: 1.5,
+                      color: Color(0xFF4B437A),
                     ),
                   ),
-                  Text(
-                    'Where are you heading today?',
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.inversePrimary.withValues(alpha: 0.80),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryContainer,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const NotificationsPage(),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Search destination & date...',
+                        style: AppTypography.labelMd
+                            .copyWith(color: Colors.white),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFB4F14E),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.search_rounded,
+                              size: 16, color: Color(0xFF090710)),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Find',
+                            style: AppTypography.labelSm.copyWith(
+                              color: const Color(0xFF090710),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              icon: Badge(
-                isLabelVisible: upcomingReservations.isNotEmpty,
-                label: Text('${upcomingReservations.length}'),
-                child: const Icon(
-                  Icons.notifications_outlined,
-                  color: Colors.white,
-                ),
-              ),
-              tooltip: 'Notifications',
+              ],
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 14),
 
-        // 2. Main Map Section (Priority Section)
-        if (kIsWeb || Platform.isAndroid || Platform.isIOS)
-          _buildMainMapSection(gps),
-        const SizedBox(height: 16),
-
-        Text('Find a campus ride',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Colors.white, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        // 3. Ride Search Section
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF141026),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _HomeInputField(
-                          controller: _departureController,
-                          icon: Icons.my_location_rounded,
-                          hint: 'Departure (GPS or enter address)',
-                          onChanged: (_) => _departureManuallyEdited = true,
-                        ),
-                        const SizedBox(height: 10),
-                        _HomeInputField(
-                          controller: _destinationController,
-                          icon: Icons.location_on_outlined,
-                          hint: 'Destination',
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    onPressed: _swapLocations,
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.10),
-                      foregroundColor: Colors.white,
-                    ),
-                    icon: const Icon(Icons.swap_vert_rounded),
-                    tooltip: 'Swap departure & destination',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _HomeFilterPill(
-                      icon: Icons.calendar_today_outlined,
-                      label: formattedDate,
-                      onTap: _pickDate,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _HomeFilterPill(
-                      icon: Icons.access_time_rounded,
-                      label: _selectedTime != null
-                          ? _selectedTime!.format(context)
-                          : 'Anytime',
-                      onTap: _pickTime,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _StepperPill(
-                    icon: Icons.person_outline,
-                    value: '$_passengers',
-                    onDecrement: _passengers > 1
-                        ? () => setState(() => _passengers--)
-                        : null,
-                    onIncrement: _passengers < 4
-                        ? () => setState(() => _passengers++)
-                        : null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Proposed offer per passenger',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySm.copyWith(
-                        color: AppColors.inversePrimary.withValues(alpha: 0.85),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _StepperPill(
-                    icon: Icons.payments_outlined,
-                    value: '$_offerMad MAD',
-                    onDecrement: _offerMad > 5
-                        ? () => setState(() => _offerMad--)
-                        : null,
-                    onIncrement: () => setState(() => _offerMad++),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: FilledButton.icon(
-                  onPressed: () => _openTripSearch(),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: const StadiumBorder(),
-                  ),
-                  icon: const Icon(Icons.search_rounded, size: 18),
-                  label: Text(
-                    'Search Rides',
-                    style: AppTypography.bodyMd.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // 4. Quick Destinations (from real user/backend data)
-        if (quickDestinations.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          Text(
-            'Quick Destinations',
-            style: AppTypography.headlineSm.copyWith(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+        // Active trip live tracking banner
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const PassengerActiveTripsPage(),
             ),
           ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF282058), Color(0xFF1A1538)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFF42387A)),
+            ),
             child: Row(
-              children: quickDestinations
-                  .map(
-                    (dest) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ActionChip(
-                        backgroundColor: Colors.white.withValues(alpha: 0.08),
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.14),
-                        ),
-                        avatar: const Icon(
-                          Icons.place_outlined,
-                          size: 16,
-                          color: AppColors.inversePrimary,
-                        ),
-                        label: Text(
-                          dest,
-                          style: AppTypography.bodySm.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        onPressed: () =>
-                            _openTripSearch(destinationOverride: dest),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-        ],
-
-        // 5. Upcoming Reservation (only when available)
-        if (upcomingReservations.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          Text(
-            'Upcoming Reservation',
-            style: AppTypography.headlineSm.copyWith(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _UpcomingReservationCard(reservation: upcomingReservations.first),
-        ],
-
-        // 6. Recommended Rides (real trips from backend)
-        const SizedBox(height: 18),
-        Text(
-          'Recommended Rides',
-          style: AppTypography.headlineSm.copyWith(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (_loadingTrips)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(),
-            ),
-          )
-        else if (_recommendedTrips.isEmpty)
-          Text(
-            'No upcoming rides available right now.',
-            style: AppTypography.bodySm.copyWith(
-              color: Colors.white.withValues(alpha: 0.70),
-            ),
-          )
-        else
-          ..._recommendedTrips.take(3).map(
-                (trip) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _RecommendedRideCard(
-                    trip: trip,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => PassengerTripDetailsPage(trip: trip),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-        // 7. Recent Searches & Popular Destinations (from backend data)
-        if (recentSearches.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(
-            'Recent Searches',
-            style: AppTypography.headlineSm.copyWith(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...recentSearches.map(
-            (route) => ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(
-                Icons.history_rounded,
-                color: AppColors.inversePrimary,
-                size: 18,
-              ),
-              title: Text(
-                route,
-                style: AppTypography.bodySm.copyWith(color: Colors.white),
-              ),
-              onTap: () => _openTripSearch(),
-            ),
-          ),
-        ],
-        if (quickDestinations.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(
-            'Popular Destinations',
-            style: AppTypography.headlineSm.copyWith(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: quickDestinations
-                .map(
-                  (dest) => ActionChip(
-                    backgroundColor: Colors.white.withValues(alpha: 0.06),
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                    label: Text(
-                      dest,
-                      style: AppTypography.bodySm.copyWith(color: Colors.white),
-                    ),
-                    onPressed: () =>
-                        _openTripSearch(destinationOverride: dest),
-                  ),
-                )
-                .toList(),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildMainMapSection(AsyncValue<MapLocation> gps) {
-    final currentLocation = gps.valueOrNull;
-    final initialCenter = currentLocation != null
-        ? Geographic(
-            lon: currentLocation.longitude,
-            lat: currentLocation.latitude,
-          )
-        : const Geographic(lon: -9.5981, lat: 30.4278);
-
-    return Container(
-      height: 290,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-      ),
-      child: Stack(
-          children: [
-            MapLibreMap(
-              options: MapOptions(
-                style: MapStyle.url(
-                  'https://tiles.openfreemap.org/styles/liberty',
-                ),
-                initCamera: CameraUpdate.position(
-                  center: initialCenter,
-                  zoom: currentLocation != null ? 14.5 : 12.0,
-                ),
-              ),
-              onMapCreated: (controller) {
-                _mapController = controller;
-                if (currentLocation != null && !_hasInteractedWithMap) {
-                  _centerOnLocation(currentLocation);
-                }
-              },
               children: [
-                if (_departureLocation != null || currentLocation != null)
-                  WidgetLayer(
-                    markers: [
-                      if (_departureLocation != null || currentLocation != null)
-                        Marker(
-                          point: Geographic(
-                            lon: (_departureLocation ?? currentLocation)!
-                                .longitude,
-                            lat: (_departureLocation ?? currentLocation)!
-                                .latitude,
-                          ),
-                          size: const Size(44, 44),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1D4ED8),
-                              shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: Colors.white, width: 2.5),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black38,
-                                  blurRadius: 8,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.my_location,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                      if (_destinationLocation != null)
-                        Marker(
-                          point: Geographic(
-                            lon: _destinationLocation!.longitude,
-                            lat: _destinationLocation!.latitude,
-                          ),
-                          size: const Size(44, 44),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFC3474D),
-                              shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: Colors.white, width: 2.5),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black38,
-                                  blurRadius: 8,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.flag,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0x2622C55E),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.my_location_rounded,
+                      color: Color(0xFF22C55E)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Live Ride Tracking',
+                        style:
+                            AppTypography.labelMd.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Track your driver in real time on the map',
+                        style: AppTypography.bodySm
+                            .copyWith(color: const Color(0xFFBDB8D9)),
+                      ),
                     ],
                   ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Colors.white70),
               ],
             ),
-            Positioned(
-              right: 12,
-              bottom: 12,
-              child: FloatingActionButton.small(
-                heroTag: 'home_recenter_gps',
-                backgroundColor: const Color(0xFF141026),
-                foregroundColor: Colors.white,
-                onPressed: () {
-                  _hasInteractedWithMap = false;
-                  _departureManuallyEdited = false;
-                  final loc = ref.read(currentLocationProvider).valueOrNull;
-                  if (loc != null) {
-                    _syncDepartureWithGps(loc);
-                  } else {
-                    ref.invalidate(currentLocationProvider);
-                  }
-                },
-                tooltip: 'Recenter on my location',
-                child: const Icon(Icons.my_location_rounded),
-              ),
-            ),
-            if (gps.hasError)
-              Positioned(
-                left: 12,
-                right: 12,
-                top: 12,
-                child: Material(
-                  color: const Color(0xFF141026).withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.location_off_outlined,
-                          color: Colors.amberAccent,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            gps.error is LocationPermissionPermanentlyDeniedException
-                                ? 'Location permission permanently denied. Enable it in settings.'
-                                : gps.error is LocationServiceDisabledException
-                                    ? 'GPS is off. Enable location services.'
-                                    : 'Location unavailable. You can still search manually.',
-                            style: AppTypography.bodySm.copyWith(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            if (gps.error
-                                is LocationPermissionPermanentlyDeniedException) {
-                              await Geolocator.openAppSettings();
-                            } else {
-                              ref.invalidate(currentLocationProvider);
-                            }
-                          },
-                          child: Text(
-                            gps.error
-                                    is LocationPermissionPermanentlyDeniedException
-                                ? 'Settings'
-                                : 'Retry',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-    );
-  }
-}
-
-class _HomeInputField extends StatelessWidget {
-  const _HomeInputField({
-    required this.controller,
-    required this.icon,
-    required this.hint,
-    this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final IconData icon;
-  final String hint;
-  final ValueChanged<String>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 44,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: TextField(
-        controller: controller,
-        onChanged: onChanged,
-        style: AppTypography.bodyMd.copyWith(
-          color: Colors.white,
-          fontSize: 13.5,
-        ),
-        decoration: InputDecoration(
-          filled: true,
-          fillColor: Colors.transparent,
-          hintText: hint,
-          hintStyle: AppTypography.bodyMd.copyWith(
-            color: AppColors.inversePrimary.withValues(alpha: 0.65),
-            fontSize: 13.5,
           ),
-          prefixIcon: Icon(icon, size: 18, color: AppColors.inversePrimary),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 11),
         ),
-      ),
-    );
-  }
-}
+        const SizedBox(height: 14),
 
-class _HomeFilterPill extends StatelessWidget {
-  const _HomeFilterPill({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-        ),
-        child: Row(
+        // Quick action tiles
+        Row(
           children: [
-            Icon(icon, size: 15, color: AppColors.inversePrimary),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodySm.copyWith(
-                  color: Colors.white,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StepperPill extends StatelessWidget {
-  const _StepperPill({
-    required this.icon,
-    required this.value,
-    required this.onDecrement,
-    required this.onIncrement,
-  });
-
-  final IconData icon;
-  final String value;
-  final VoidCallback? onDecrement;
-  final VoidCallback? onIncrement;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            onTap: onDecrement,
-            child: const Padding(
-              padding: EdgeInsets.all(4),
-              child: Icon(Icons.remove_rounded, size: 16, color: Colors.white),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text(
-              value,
-              style: AppTypography.bodySm.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          InkWell(
-            onTap: onIncrement,
-            child: const Padding(
-              padding: EdgeInsets.all(4),
-              child: Icon(Icons.add_rounded, size: 16, color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UpcomingReservationCard extends StatelessWidget {
-  const _UpcomingReservationCard({required this.reservation});
-
-  final Reservation reservation;
-
-  @override
-  Widget build(BuildContext context) {
-    final trip = reservation.trip;
-    final driverName = trip?.driver?.fullName?.trim() ?? 'Driver';
-    final route = trip != null
-        ? '${trip.origin} → ${trip.destination}'
-        : 'Booked campus ride';
-    final statusLabel = reservation.status.name.toUpperCase();
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF141026),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.40)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.directions_car_filled_rounded,
-                color: AppColors.inversePrimary,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  route,
-                  style: AppTypography.bodyMd.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+            Expanded(
+              child: _PassengerQuickTile(
+                icon: Icons.confirmation_number_outlined,
+                title: 'My Rides',
+                subtitle: 'Upcoming & history',
+                accent: const Color(0xFF8C8CF5),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const MyReservationsPage(),
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  statusLabel,
-                  style: AppTypography.bodySm.copyWith(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Driver: $driverName • ${reservation.seatsBooked} seat(s)',
-            style: AppTypography.bodySm.copyWith(
-              color: AppColors.inversePrimary.withValues(alpha: 0.85),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const MyReservationsPage(),
-                ),
-              ),
-              child: const Text('View Details'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecommendedRideCard extends StatelessWidget {
-  const _RecommendedRideCard({
-    required this.trip,
-    required this.onTap,
-  });
-
-  final SearchTripResult trip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final price = trip.contributionDh != null
-        ? '${trip.contributionDh} MAD'
-        : 'Free';
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFF141026),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.route_rounded,
-              color: AppColors.inversePrimary,
-              size: 22,
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${trip.origin} → ${trip.destination}',
-                    style: AppTypography.bodyMd.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
+              child: _PassengerQuickTile(
+                icon: Icons.forum_outlined,
+                title: 'Messages',
+                subtitle: 'Chat with drivers',
+                accent: const Color(0xFFB4F14E),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ConversationsPage(),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${trip.availableSeats} seats left',
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.inversePrimary.withValues(alpha: 0.80),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-            Text(
-              price,
-              style: AppTypography.bodyMd.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
+          ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF141122),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF2A2447)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.payments_outlined,
+                  size: 18, color: Color(0xFFB4F14E)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Cash-only rides · Pay your driver directly after the trip.',
+                  style: AppTypography.bodySm
+                      .copyWith(color: const Color(0xFFD6D2EE)),
+                ),
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PassengerQuickTile extends StatelessWidget {
+  const _PassengerQuickTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF17132B),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFF2E284D)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: accent, size: 22),
             ),
+            const SizedBox(height: 12),
+            Text(title,
+                style: AppTypography.labelMd.copyWith(color: Colors.white)),
+            const SizedBox(height: 2),
+            Text(subtitle,
+                style: AppTypography.bodySm
+                    .copyWith(color: const Color(0xFFA7A1C4))),
           ],
         ),
       ),
