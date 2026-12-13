@@ -20,6 +20,7 @@ class DriverDashboardPage extends StatefulWidget {
     this.onVehicles,
     this.onRequests,
     this.tripOverview,
+    this.passengerRideRequests,
     this.showLocalData = false,
     this.vehicleCount,
     this.vehiclesLoading = false,
@@ -52,6 +53,7 @@ class DriverDashboardPage extends StatefulWidget {
     int inProgress,
     int completed
   })? tripOverview;
+  final Widget? passengerRideRequests;
   static const _demoDriverName = 'Yassine';
 
   final String driverName;
@@ -456,6 +458,10 @@ class _DriverDashboardPageState extends State<DriverDashboardPage>
                                         'Vehicles unavailable · Try again'),
                                   ),
                                 ),
+                              if (widget.passengerRideRequests != null) ...[
+                                const SizedBox(height: 14),
+                                widget.passengerRideRequests!,
+                              ],
                               if (widget.onVehicles != null ||
                                   widget.onPublish != null ||
                                   widget.onTrips != null ||

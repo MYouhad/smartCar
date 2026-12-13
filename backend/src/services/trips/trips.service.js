@@ -85,6 +85,19 @@ function withOwnedTrip(ownerId, id, operation) {
   });
 }
 
+async function publishRequestedRide(ownerId, details, transaction) {
+  const vehicle = await lockVehicle(ownerId, details.vehicleId, transaction);
+  requireApprovedVehicle(vehicle);
+  validateTripDetails(details, vehicle);
+  // The agreed price remains fixed. Regular publications use automatic pricing.
+  return tripsRepository.create(ownerId, {
+    ...details,
+    pricingFinalizedAt: new Date(),
+    confirmedPassengerCount: details.seats,
+    totalOccupants: details.seats + 1,
+  }, transaction);
+}
+
 function requireUpcomingTrip(trip, action) {
   if (trip.status !== 'published' || Date.parse(trip.details.departureAt) <= Date.now()) {
     throw tripError(409, `Only published trips with a future departure can be ${action}`);
@@ -99,7 +112,9 @@ async function update(ownerId, id, changes) {
     'destinationLatitude', 'destinationLongitude', 'vehicleId']
     .some((field) => proposed[field] !== initial.details[field]);
   let pricing;
-  if (routeChanged) {
+  const fixedPrice = initial.details.pricingFinalizedAt != null &&
+    initial.details.estimatedTotalCostDh == null;
+  if (routeChanged && !fixedPrice) {
     const preliminaryVehicle = await vehicles.find(ownerId, proposed.vehicleId, { includeImages: false });
     if (!preliminaryVehicle) throw tripError(404, 'Vehicle not found');
     requireApprovedVehicle(preliminaryVehicle);
@@ -119,7 +134,7 @@ async function update(ownerId, id, changes) {
       .some((field) => trip.details[field] !== initial.details[field])) {
       throw tripError(409, 'Trip route or vehicle changed. Please retry');
     }
-    if (routeChanged && (vehicle.vehicleType !== pricing.vehicleCategory || vehicle.fuelType !== pricing.fuelType)) {
+    if (pricing && (vehicle.vehicleType !== pricing.vehicleCategory || vehicle.fuelType !== pricing.fuelType)) {
       throw tripError(409, 'Vehicle pricing profile changed. Please retry');
     }
     validateTripDetails(details, vehicle);
@@ -129,10 +144,10 @@ async function update(ownerId, id, changes) {
     const updated = await tripsRepository.update(ownerId, id, {
       origin: details.origin,
       destination: details.destination,
-      originLatitude: routeChanged ? pricing.originLatitude : details.originLatitude,
-      originLongitude: routeChanged ? pricing.originLongitude : details.originLongitude,
-      destinationLatitude: routeChanged ? pricing.destinationLatitude : details.destinationLatitude,
-      destinationLongitude: routeChanged ? pricing.destinationLongitude : details.destinationLongitude,
+      originLatitude: pricing ? pricing.originLatitude : details.originLatitude,
+      originLongitude: pricing ? pricing.originLongitude : details.originLongitude,
+      destinationLatitude: pricing ? pricing.destinationLatitude : details.destinationLatitude,
+      destinationLongitude: pricing ? pricing.destinationLongitude : details.destinationLongitude,
       departureAt: details.departureAt,
       vehicleId: details.vehicleId,
       seats: details.seats,
@@ -198,4 +213,4 @@ function complete(ownerId, id) {
   }).then(async (trip) => { await notifyTripEndedSafely(id); return trip; });
 }
 
-module.exports = { publish, update, cancel, start, complete };
+module.exports = { publish, publishRequestedRide, update, cancel, start, complete };

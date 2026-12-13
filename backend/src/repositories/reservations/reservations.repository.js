@@ -268,26 +268,26 @@ async function createBooking({
   tripId,
   passengerId,
   seatsBooked,
-  offeredPrice, requestGroup,
+  offeredPrice, acceptedPrice, requestGroup,
   pickupLatitude = null,
   pickupLongitude = null,
   pickupAddress = null,
   destinationLatitude = null,
   destinationLongitude = null,
   destinationAddress = null,
-}, transactionHandle) {
+}, transactionHandle, status = 'PENDING') {
   const created = await Booking.create({
     tripId,
     passengerId,
     seatsBooked,
-    offeredPrice, requestGroup,
+    offeredPrice, acceptedPrice, requestGroup,
     pickupLatitude,
     pickupLongitude,
     pickupAddress,
     destinationLatitude,
     destinationLongitude,
     destinationAddress,
-    status: 'PENDING',
+    status,
   }, { transaction: transactionHandle });
 
   const full = await Booking.findByPk(created.id, {
