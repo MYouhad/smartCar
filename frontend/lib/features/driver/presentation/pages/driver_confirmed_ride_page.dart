@@ -11,6 +11,7 @@ import '../../../home/presentation/widgets/app_drawer.dart';
 import '../../../messaging/domain/entities/conversation.dart';
 import '../../../messaging/presentation/pages/chat_page.dart';
 import '../../../messaging/presentation/providers/messaging_provider.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../trips/domain/entities/publish_trip.dart';
 import '../../../trips/domain/entities/trip.dart';
 import '../../../trips/presentation/pages/trip_details_page.dart';
@@ -1233,6 +1234,19 @@ class _DriverConfirmedRidePageState
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.isPreview) {
+      ref.listen<({String notificationId, String? reservationId})?>(
+        confirmedRideSignalProvider,
+        (previous, next) {
+          if (next == null) return;
+          if (next.reservationId == null ||
+              next.reservationId == widget.reservationId) {
+            unawaited(_load(silent: true));
+          }
+        },
+      );
+    }
+
     return Scaffold(
       backgroundColor: _bgDeep,
       drawer: const AppDrawer(),
