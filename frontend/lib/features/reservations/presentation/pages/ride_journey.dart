@@ -832,10 +832,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
                     leading: DrawerNavigation(onBack: back),
                     backgroundColor: pickup
                         ? _confirmedBackground
-                        : (comparing ||
-                                    radar ||
-                                    stage == _Stage.offer) &&
-                                !dark
+                        : (comparing || radar || stage == _Stage.offer) && !dark
                             ? const Color(0xfff4faff)
                             : null,
                     centerTitle:
