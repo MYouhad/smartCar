@@ -60,24 +60,25 @@ class _PassengerSearchResultsState
 
     setState(() => _requesting = true);
     try {
-      final response = await ref.read(rideRequestApiProvider).send('POST',
-          data: {
-            'origin': 'Current location',
-            'destination': search.destination.name,
-            'originAddress': 'Current location',
-            'destinationAddress': search.destination.address,
-            'originLatitude': search.origin.latitude,
-            'originLongitude': search.origin.longitude,
-            'destinationLatitude': search.destination.location.latitude,
-            'destinationLongitude': search.destination.location.longitude,
-            'departureAt': draft.departure!.toUtc().toIso8601String(),
-            'seats': draft.seats,
-            'notes': draft.notes,
-          });
+      final response =
+          await ref.read(rideRequestApiProvider).send('POST', data: {
+        'origin': 'Current location',
+        'destination': search.destination.name,
+        'originAddress': 'Current location',
+        'destinationAddress': search.destination.address,
+        'originLatitude': search.origin.latitude,
+        'originLongitude': search.origin.longitude,
+        'destinationLatitude': search.destination.location.latitude,
+        'destinationLongitude': search.destination.location.longitude,
+        'departureAt': draft.departure!.toUtc().toIso8601String(),
+        'seats': draft.seats,
+        'notes': draft.notes,
+      });
       final body = Map<String, dynamic>.from(response.data as Map);
       final duplicate = body['duplicate'] == true;
       ref.invalidate(myTripRequestsProvider);
       if (!mounted) return;
+      setState(() => _requesting = false);
       final viewRequests = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -97,11 +98,11 @@ class _PassengerSearchResultsState
                       onPressed: () => Navigator.pop(context, false),
                       child: const Text('Close')),
                   FilledButton(
-                      style:
-                          FilledButton.styleFrom(backgroundColor: _primary),
+                      style: FilledButton.styleFrom(backgroundColor: _primary),
                       onPressed: () => Navigator.pop(context, true),
-                      child: Text(
-                          duplicate ? 'View Existing Request' : 'View My Requests'))
+                      child: Text(duplicate
+                          ? 'View Existing Request'
+                          : 'View My Requests'))
                 ],
               ));
       if (mounted && viewRequests == true) {
@@ -391,8 +392,8 @@ class _NoRideRequestDialogState extends State<_NoRideRequestDialog> {
     );
     if (!mounted || time == null) return;
     setState(() {
-      _departure = DateTime(
-          day.year, day.month, day.day, time.hour, time.minute);
+      _departure =
+          DateTime(day.year, day.month, day.day, time.hour, time.minute);
       _error = null;
     });
   }
@@ -415,70 +416,163 @@ class _NoRideRequestDialogState extends State<_NoRideRequestDialog> {
     ));
   }
 
+  InputDecoration _inputDecoration({String? hint, String? helper}) =>
+      InputDecoration(
+        hintText: hint,
+        helperText: helper,
+        hintStyle: _type(14, color: _sub, weight: FontWeight.w400),
+        helperStyle: _type(12, color: _sub, weight: FontWeight.w400),
+        counterStyle: _type(12, color: _sub, weight: FontWeight.w400),
+        filled: true,
+        fillColor: _raised,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xff45325B))),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xff45325B))),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: _accent, width: 1.5)),
+      );
+
   @override
   Widget build(BuildContext context) {
     final departure = _departure;
-    return AlertDialog(
-      scrollable: true,
+    return Dialog(
       backgroundColor: _card,
-      title: Text('No rides available yet', style: _type(20)),
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            "We couldn't find a matching ride. Would you like to send your trip request to available drivers?",
-            style: _type(15, color: _sub),
-          ),
-          const SizedBox(height: 16),
-          Text('Pickup', style: _type(12, color: _sub)),
-          Text('Current location', style: _type(14)),
-          const SizedBox(height: 10),
-          Text('Destination', style: _type(12, color: _sub)),
-          Text(widget.search.destination.name, style: _type(14)),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: _selectDeparture,
-            icon: const Icon(Icons.schedule_rounded),
-            label: Text(departure == null
-                ? 'Select departure date and time'
-                : DateFormat('dd MMM yyyy · HH:mm').format(departure)),
-          ),
-          TextField(
-            controller: _seats,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Number of seats',
-              helperText: '1–4 seats',
-            ),
-            onChanged: (_) => setState(() => _error = null),
-          ),
-          TextField(
-            controller: _notes,
-            maxLength: 1000,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Additional notes (optional)',
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(_error!, style: _type(13, color: Colors.redAccent)),
-          ],
-        ],
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 12, 0),
+              child: Row(children: [
+                Expanded(
+                    child: Text('No rides available yet',
+                        style: _type(20, weight: FontWeight.w700))),
+                IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: _sub, size: 20)),
+              ])),
+          Flexible(
+              child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                      "We couldn't find a matching ride. Send your journey to available drivers instead.",
+                      style: _type(14, color: _sub, weight: FontWeight.w400)),
+                  const SizedBox(height: 20),
+                  Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                          color: _bg, borderRadius: BorderRadius.circular(16)),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Pickup', style: _type(12, color: _sub)),
+                            const SizedBox(height: 4),
+                            Text('Current location', style: _type(14)),
+                            const SizedBox(height: 12),
+                            Text('Destination', style: _type(12, color: _sub)),
+                            const SizedBox(height: 4),
+                            Text(widget.search.destination.name,
+                                style: _type(14)),
+                          ])),
+                  const SizedBox(height: 20),
+                  OutlinedButton(
+                      onPressed: _selectDeparture,
+                      style: OutlinedButton.styleFrom(
+                          foregroundColor: _lavender,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          minimumSize: const Size.fromHeight(64),
+                          side: const BorderSide(color: Color(0xff45325B)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14))),
+                      child: Row(children: [
+                        const Icon(Icons.schedule_rounded, size: 22),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text('Departure date and time',
+                                  style: _type(12, color: _sub)),
+                              const SizedBox(height: 4),
+                              Text(
+                                  departure == null
+                                      ? 'Select date and time'
+                                      : DateFormat('dd MMM yyyy · HH:mm')
+                                          .format(departure),
+                                  style: _type(14, color: _lavender)),
+                            ])),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.chevron_right, size: 20)
+                      ])),
+                  const SizedBox(height: 20),
+                  Text('Number of seats', style: _type(14)),
+                  const SizedBox(height: 8),
+                  TextField(
+                      controller: _seats,
+                      keyboardType: TextInputType.number,
+                      style: _type(16),
+                      cursorColor: _lavender,
+                      decoration: _inputDecoration(helper: '1–4 seats'),
+                      onChanged: (_) => setState(() => _error = null)),
+                  const SizedBox(height: 16),
+                  Text('Additional notes (optional)', style: _type(14)),
+                  const SizedBox(height: 8),
+                  TextField(
+                      controller: _notes,
+                      maxLength: 1000,
+                      minLines: 2,
+                      maxLines: 3,
+                      style: _type(14, weight: FontWeight.w400),
+                      cursorColor: _lavender,
+                      decoration: _inputDecoration(
+                          hint: 'Pickup instructions or luggage details')),
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(_error!, style: _type(13, color: Colors.redAccent))
+                  ],
+                ]),
+          )),
+          Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton(
+                        onPressed: _submit,
+                        style: FilledButton.styleFrom(
+                            backgroundColor: _primary,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(48),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 14)),
+                        child: const Text('Send Request to Drivers',
+                            textAlign: TextAlign.center)),
+                    const SizedBox(height: 4),
+                    TextButton(
+                        onPressed: () => Navigator.of(context)
+                            .pop(const _RideRequestDraft.editJourney()),
+                        style: TextButton.styleFrom(
+                            foregroundColor: _lavender,
+                            minimumSize: const Size.fromHeight(44)),
+                        child: const Text('Edit Journey')),
+                  ])),
+        ]),
       ),
-      actions: [
-        TextButton(
-          onPressed: () =>
-              Navigator.of(context).pop(const _RideRequestDraft.editJourney()),
-          child: const Text('Edit Journey'),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          style: FilledButton.styleFrom(backgroundColor: _primary),
-          child: const Text('Send Request to Drivers'),
-        ),
-      ],
     );
   }
 }

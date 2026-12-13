@@ -208,6 +208,88 @@ void main() {
     expect(find.text('Search a Trip'), findsOneWidget);
     expect(api.calls, isEmpty);
   });
+  for (final size in [const Size(320, 640), const Size(390, 844)]) {
+    testWidgets(
+        'no-rides dialog fits small screens and the keyboard at ${size.width}',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      const search = PassengerSearch(
+          origin: MapLocation(latitude: 30.4, longitude: -9.6),
+          destination: PlaceSuggestion(
+              name: 'Fac De Sciences',
+              address: 'Agadir',
+              location: MapLocation(latitude: 30.42, longitude: -9.62),
+              category: 'university',
+              importance: 1,
+              searchText: 'fac de sciences'),
+          route: RoadRoute(
+              distanceMeters: 800,
+              distanceKm: .8,
+              durationSeconds: 120,
+              durationMinutes: 2,
+              points: [
+                MapLocation(latitude: 30.4, longitude: -9.6),
+                MapLocation(latitude: 30.42, longitude: -9.62)
+              ]),
+          userId: 'passenger');
+      await tester.pumpWidget(ProviderScope(
+          overrides: [
+            tripSearchProvider.overrideWith((ref, filter) async =>
+                const TripSearchPageResult(
+                    items: [],
+                    pagination: TripSearchPagination(
+                        page: 1, limit: 50, total: 0, totalPages: 0)))
+          ],
+          child: MaterialApp(
+              theme: ThemeData(
+                  fontFamily: const bool.fromEnvironment('SMARTCAR_CAPTURE_UI')
+                      ? 'SnapshotRoboto'
+                      : null),
+              home: PassengerSearchResults(search: search))));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.text('Send Request to Drivers'), 120);
+      await tester.tap(find.text('Send Request to Drivers'));
+      await tester.pumpAndSettle();
+      expect(find.text('No rides available yet'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      if (const bool.fromEnvironment('SMARTCAR_CAPTURE_UI')) {
+        RenderObject object = tester.renderObject(find.byType(Dialog));
+        while (object is! RenderRepaintBoundary && object.parent != null) {
+          object = object.parent!;
+        }
+        final boundary = object as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          await File([
+            '../backend/.test-output/no-rides-dialog-',
+            size.width.toInt(),
+            '.png'
+          ].join())
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      final notes = find.byType(TextField).last;
+      await tester.ensureVisible(notes);
+      await tester.tap(notes);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final submit =
+          find.widgetWithText(FilledButton, 'Send Request to Drivers').last;
+      expect(
+          tester.getRect(submit).bottom, lessThanOrEqualTo(size.height - 260));
+      expect(tester.widget<TextField>(notes).decoration!.fillColor,
+          isNot(Colors.white));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
   testWidgets('a no-match search confirms and publishes the selected journey',
       (tester) async {
     final api = TestRequests();
@@ -233,24 +315,28 @@ void main() {
       ),
       userId: 'passenger',
     );
-    await tester.pumpWidget(ProviderScope(overrides: [
-      rideRequestApiProvider.overrideWithValue(api),
-      tripSearchProvider.overrideWith((ref, filter) async =>
-          const TripSearchPageResult(
-              items: [],
-              pagination: TripSearchPagination(
-                  page: 1, limit: 50, total: 0, totalPages: 0))),
-    ], child: MaterialApp(home: PassengerSearchResults(
-      search: search,
-      departure: departure,
-    ))));
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          rideRequestApiProvider.overrideWithValue(api),
+          tripSearchProvider.overrideWith((ref, filter) async =>
+              const TripSearchPageResult(
+                  items: [],
+                  pagination: TripSearchPagination(
+                      page: 1, limit: 50, total: 0, totalPages: 0))),
+        ],
+        child: MaterialApp(
+            home: PassengerSearchResults(
+          search: search,
+          departure: departure,
+        ))));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Send Request to Drivers'));
     await tester.pumpAndSettle();
     expect(find.text('No rides available yet'), findsOneWidget);
     expect(find.text('Fac De Sciences'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Send Request to Drivers'));
+    await tester
+        .tap(find.widgetWithText(FilledButton, 'Send Request to Drivers').last);
     await tester.pumpAndSettle();
 
     expect(api.submitted, isNotNull);
