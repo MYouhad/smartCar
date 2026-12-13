@@ -18,7 +18,10 @@ final _apiProvider = Provider((ref) => _RideRequestApi(
     ));
 
 final _requestsProvider = FutureProvider.autoDispose((ref) async {
-  final response = await ref.watch(_apiProvider).send('GET');
+  final cancellation = CancelToken();
+  ref.onDispose(cancellation.cancel);
+  final response =
+      await ref.watch(_apiProvider).send('GET', cancellation: cancellation);
   return (response.data as List<dynamic>)
       .cast<Map<String, dynamic>>()
       .map(_RideRequest.fromJson)
@@ -32,13 +35,16 @@ class _RideRequestApi {
   final Future<String?> Function() getToken;
 
   Future<Response<dynamic>> send(String method,
-      {String action = '', Map<String, dynamic>? data}) async {
+      {String action = '',
+      Map<String, dynamic>? data,
+      CancelToken? cancellation}) async {
     final token = await getToken();
     if (token == null || token.isEmpty) {
       throw StateError('A signed-in account is required.');
     }
     return dio.request<dynamic>('/ride-requests$action',
         data: data,
+        cancelToken: cancellation,
         options: Options(
             method: method, headers: {'Authorization': 'Bearer $token'}));
   }
@@ -47,18 +53,22 @@ class _RideRequestApi {
 class _RideRequest {
   _RideRequest.fromJson(Map<String, dynamic> json)
       : id = json['id'] as String,
+        isMatching = json['source'] == 'matching',
         passenger = json['passengerName'] as String,
         origin = json['origin'] as String,
         destination = json['destination'] as String,
-        departure = DateTime.parse(json['departureAt'] as String).toLocal(),
+        departure = json['departureAt'] == null
+            ? null
+            : DateTime.parse(json['departureAt'] as String).toLocal(),
         seats = json['seats'] as int,
         price = json['contributionDh'] as num;
 
   final String id;
+  final bool isMatching;
   final String passenger;
   final String origin;
   final String destination;
-  final DateTime departure;
+  final DateTime? departure;
   final int seats;
   final num price;
 }
@@ -81,23 +91,42 @@ class DriverRideRequests extends ConsumerStatefulWidget {
 
 class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   late final Timer _refreshTimer;
+  late final AppLifecycleListener _lifecycle;
+  final _acceptedRequestIds = <String>{};
+  bool? _isCurrentRoute;
   bool _accepting = false;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => _refresh(force: true));
     _refreshTimer =
-        Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+        Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wasCurrent = _isCurrentRoute;
+    _isCurrentRoute = ModalRoute.isCurrentOf(context) ?? true;
+    if (wasCurrent == false && _isCurrentRoute == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _refresh(force: true);
+      });
+    }
   }
 
   @override
   void dispose() {
     _refreshTimer.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
-  void _refresh() {
-    if (!_accepting && !ref.read(_requestsProvider).isLoading) {
+  void _refresh({bool force = false}) {
+    if (_isCurrentRoute == true &&
+        !_accepting &&
+        (force || !ref.read(_requestsProvider).isLoading)) {
       ref.invalidate(_requestsProvider);
     }
   }
@@ -133,9 +162,12 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
         ),
       );
       if (!mounted || vehicle == null) return;
+      final prefix = request.isMatching ? '/matching' : '';
       await ref.read(_apiProvider).send('POST',
-          action: '/${request.id}/accept', data: {'vehicleId': vehicle.id});
+          action: '$prefix/${request.id}/accept', data: {'vehicleId': vehicle.id});
       if (!mounted) return;
+      setState(() => _acceptedRequestIds.add(request.id));
+      ref.invalidate(_requestsProvider);
       ref.invalidate(myTripsProvider);
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Trip and reservation confirmed.')));
@@ -155,6 +187,8 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   @override
   Widget build(BuildContext context) {
     final requests = ref.watch(_requestsProvider);
+    final visibleRequests = (requests.valueOrNull ?? const <_RideRequest>[])
+        .where((request) => !_acceptedRequestIds.contains(request.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -168,11 +202,12 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
             icon: const Icon(Icons.refresh, color: AppColors.primary),
           ),
         ]),
-        if (requests.isLoading) const LinearProgressIndicator(),
+        if (requests.isLoading && !requests.hasValue)
+          const LinearProgressIndicator(),
         if (requests.hasError) Text(_errorMessage(requests.error!)),
-        if (requests.valueOrNull?.isEmpty == true)
+        if (requests.hasValue && visibleRequests.isEmpty)
           const Text('No open ride requests.'),
-        for (final request in requests.valueOrNull ?? const <_RideRequest>[])
+        for (final request in visibleRequests)
           Card(
             color: AppColors.surfaceContainerLow,
             child: Padding(
@@ -183,8 +218,10 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
                   Text(request.passenger,
                       style: Theme.of(context).textTheme.titleSmall),
                   Text('${request.origin} → ${request.destination}'),
-                  Text(DateFormat('dd MMM yyyy · HH:mm')
-                      .format(request.departure)),
+                  Text(request.departure == null
+                      ? 'As soon as possible'
+                      : DateFormat('dd MMM yyyy · HH:mm')
+                          .format(request.departure!)),
                   Text('${request.seats} seats · ${request.price} DH per seat'),
                   Align(
                     alignment: Alignment.centerRight,
