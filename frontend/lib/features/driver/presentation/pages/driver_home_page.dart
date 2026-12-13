@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../ride_requests/ride_requests.dart';
 import '../../../trips/domain/entities/trip.dart';
 import '../../../trips/presentation/pages/my_trips_page.dart';
 import '../../../trips/presentation/pages/publish_trip_page.dart';
@@ -52,6 +53,7 @@ class DriverHomePage extends ConsumerWidget {
     final vehicles = isPreview ? null : ref.watch(vehiclesProvider);
     final requests = reservationRepository;
     return DriverDashboardPage(
+      passengerRideRequests: isPreview ? null : const DriverRideRequests(),
       onRequests: isPreview && requests == null
           ? null
           : () async {

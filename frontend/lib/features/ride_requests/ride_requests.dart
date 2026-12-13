@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,11 +8,22 @@ import 'package:intl/intl.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/dio_client.dart';
 import '../../core/services/firebase_auth_service.dart';
+import '../trips/presentation/providers/trip_provider.dart';
+import '../vehicles/domain/vehicle.dart';
+import '../vehicles/presentation/vehicle_provider.dart';
 
 final _apiProvider = Provider((ref) => _RideRequestApi(
       ref.watch(driverApiDioProvider),
       FirebaseAuthService().getIdToken,
     ));
+
+final _requestsProvider = FutureProvider.autoDispose((ref) async {
+  final response = await ref.watch(_apiProvider).send('GET');
+  return (response.data as List<dynamic>)
+      .cast<Map<String, dynamic>>()
+      .map(_RideRequest.fromJson)
+      .toList();
+});
 
 class _RideRequestApi {
   const _RideRequestApi(this.dio, this.getToken);
@@ -31,6 +44,25 @@ class _RideRequestApi {
   }
 }
 
+class _RideRequest {
+  _RideRequest.fromJson(Map<String, dynamic> json)
+      : id = json['id'] as String,
+        passenger = json['passengerName'] as String,
+        origin = json['origin'] as String,
+        destination = json['destination'] as String,
+        departure = DateTime.parse(json['departureAt'] as String).toLocal(),
+        seats = json['seats'] as int,
+        price = json['contributionDh'] as num;
+
+  final String id;
+  final String passenger;
+  final String origin;
+  final String destination;
+  final DateTime departure;
+  final int seats;
+  final num price;
+}
+
 String _errorMessage(Object error) {
   final data = error is DioException ? error.response?.data : null;
   if (data is Map && data['error'] is String) return data['error'] as String;
@@ -38,6 +70,136 @@ String _errorMessage(Object error) {
     return (data['error'] as List).join('\n');
   }
   return 'Connection unavailable. Please try again.';
+}
+
+class DriverRideRequests extends ConsumerStatefulWidget {
+  const DriverRideRequests({super.key});
+
+  @override
+  ConsumerState<DriverRideRequests> createState() => _DriverRideRequestsState();
+}
+
+class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
+  late final Timer _refreshTimer;
+  bool _accepting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshTimer =
+        Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer.cancel();
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (!_accepting && !ref.read(_requestsProvider).isLoading) {
+      ref.invalidate(_requestsProvider);
+    }
+  }
+
+  Future<void> _accept(_RideRequest request) async {
+    setState(() => _accepting = true);
+    try {
+      final vehicles = await ref.read(vehiclesProvider.future);
+      if (!mounted) return;
+      final eligible = vehicles
+          .where((vehicle) =>
+              vehicle.verificationStatus ==
+                  VehicleVerificationStatus.approved &&
+              vehicle.details.passengerCapacity >= request.seats)
+          .toList();
+      if (eligible.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content:
+                Text('An approved vehicle with enough seats is required.')));
+        return;
+      }
+      final vehicle = await showDialog<Vehicle>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Choose a vehicle'),
+          children: [
+            for (final vehicle in eligible)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, vehicle),
+                child: Text(vehicle.name),
+              ),
+          ],
+        ),
+      );
+      if (!mounted || vehicle == null) return;
+      await ref.read(_apiProvider).send('POST',
+          action: '/${request.id}/accept', data: {'vehicleId': vehicle.id});
+      if (!mounted) return;
+      ref.invalidate(myTripsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Trip and reservation confirmed.')));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_errorMessage(error))));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _accepting = false);
+        _refresh();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final requests = ref.watch(_requestsProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Expanded(
+              child: Text('Passenger ride requests',
+                  style: Theme.of(context).textTheme.titleMedium)),
+          IconButton(
+            tooltip: 'Refresh ride requests',
+            onPressed: requests.isLoading || _accepting ? null : _refresh,
+            icon: const Icon(Icons.refresh, color: AppColors.primary),
+          ),
+        ]),
+        if (requests.isLoading) const LinearProgressIndicator(),
+        if (requests.hasError) Text(_errorMessage(requests.error!)),
+        if (requests.valueOrNull?.isEmpty == true)
+          const Text('No open ride requests.'),
+        for (final request in requests.valueOrNull ?? const <_RideRequest>[])
+          Card(
+            color: AppColors.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(request.passenger,
+                      style: Theme.of(context).textTheme.titleSmall),
+                  Text('${request.origin} → ${request.destination}'),
+                  Text(DateFormat('dd MMM yyyy · HH:mm')
+                      .format(request.departure)),
+                  Text('${request.seats} seats · ${request.price} DH per seat'),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton(
+                      onPressed: _accepting ? null : () => _accept(request),
+                      child: const Text('Accept'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class PublishRideRequestPage extends ConsumerStatefulWidget {
