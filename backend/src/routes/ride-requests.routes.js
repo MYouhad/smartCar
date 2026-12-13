@@ -109,6 +109,8 @@ router.get('/', asyncHandler(async (req, res) => {
     if (details && names.has(match.passengerId)) {
       available.push({ source: 'matching', id: match.id, origin: details.origin,
         destination: details.destination, departureAt: details.departureAt, seats: details.seats,
+        originLatitude: details.originLatitude, originLongitude: details.originLongitude,
+        destinationLatitude: details.destinationLatitude, destinationLongitude: details.destinationLongitude,
         contributionDh: details.contributionDh, passengerName: names.get(match.passengerId) });
     }
     if (available.length === 50) break;

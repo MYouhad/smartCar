@@ -4,10 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:maplibre/maplibre.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../core/network/dio_client.dart';
 import '../../core/services/firebase_auth_service.dart';
+import '../home/presentation/pages/passenger_home.dart' show CampusMap;
+import '../maps/domain/entities/map_location.dart';
 import '../trips/presentation/providers/trip_provider.dart';
 import '../vehicles/domain/vehicle.dart';
 import '../vehicles/presentation/vehicle_provider.dart';
@@ -57,6 +60,9 @@ class _RideRequest {
         passenger = json['passengerName'] as String,
         origin = json['origin'] as String,
         destination = json['destination'] as String,
+        pickup = _point(json['originLatitude'], json['originLongitude']),
+        dropoff =
+            _point(json['destinationLatitude'], json['destinationLongitude']),
         departure = json['departureAt'] == null
             ? null
             : DateTime.parse(json['departureAt'] as String).toLocal(),
@@ -68,9 +74,18 @@ class _RideRequest {
   final String passenger;
   final String origin;
   final String destination;
+  final MapLocation? pickup;
+  final MapLocation? dropoff;
   final DateTime? departure;
   final int seats;
   final num price;
+
+  static MapLocation? _point(dynamic latitude, dynamic longitude) {
+    if (latitude is! num || longitude is! num) return null;
+    final point = MapLocation(
+        latitude: latitude.toDouble(), longitude: longitude.toDouble());
+    return point.isValid ? point : null;
+  }
 }
 
 String _errorMessage(Object error) {
@@ -93,6 +108,8 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   late final Timer _refreshTimer;
   late final AppLifecycleListener _lifecycle;
   final _acceptedRequestIds = <String>{};
+  _RideRequest? _focusedRequest;
+  bool _showMap = false;
   bool? _isCurrentRoute;
   bool _accepting = false;
 
@@ -164,7 +181,8 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
       if (!mounted || vehicle == null) return;
       final prefix = request.isMatching ? '/matching' : '';
       await ref.read(_apiProvider).send('POST',
-          action: '$prefix/${request.id}/accept', data: {'vehicleId': vehicle.id});
+          action: '$prefix/${request.id}/accept',
+          data: {'vehicleId': vehicle.id});
       if (!mounted) return;
       setState(() => _acceptedRequestIds.add(request.id));
       ref.invalidate(_requestsProvider);
@@ -188,7 +206,12 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   Widget build(BuildContext context) {
     final requests = ref.watch(_requestsProvider);
     final visibleRequests = (requests.valueOrNull ?? const <_RideRequest>[])
-        .where((request) => !_acceptedRequestIds.contains(request.id));
+        .where((request) => !_acceptedRequestIds.contains(request.id))
+        .toList();
+    final requestOnMap = visibleRequests
+            .where((request) => request.id == _focusedRequest?.id)
+            .firstOrNull ??
+        visibleRequests.where((request) => request.pickup != null).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -197,11 +220,54 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
               child: Text('Passenger ride requests',
                   style: Theme.of(context).textTheme.titleMedium)),
           IconButton(
+            tooltip: _showMap ? 'Masquer la carte' : 'Afficher la carte',
+            onPressed: () => setState(() => _showMap = !_showMap),
+            icon: Icon(_showMap ? Icons.map : Icons.map_outlined),
+          ),
+          IconButton(
             tooltip: 'Refresh ride requests',
             onPressed: requests.isLoading || _accepting ? null : _refresh,
             icon: const Icon(Icons.refresh, color: AppColors.primary),
           ),
         ]),
+        if (_showMap)
+          SizedBox(
+            height: 216,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: CampusMap(
+                location: null,
+                destinationName: requestOnMap?.origin,
+                destination: requestOnMap?.pickup,
+                trips: const [],
+                route: null,
+                onDestinationTap: () => setState(() => _showMap = false),
+                retry: _refresh,
+                openRide: (_) {},
+                extraMarkers: [
+                  for (final request in visibleRequests)
+                    if (request.pickup case final pickup?)
+                      Marker(
+                        point: Geographic(
+                            lat: pickup.latitude, lon: pickup.longitude),
+                        size: const Size(36, 36),
+                        child: Material(
+                          color: const Color(0xFF7040C8),
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            iconSize: 18,
+                            tooltip: request.origin,
+                            icon: const Icon(Icons.person_pin_circle_outlined,
+                                color: Colors.white),
+                            onPressed: () =>
+                                setState(() => _focusedRequest = request),
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
         if (requests.isLoading && !requests.hasValue)
           const LinearProgressIndicator(),
         if (requests.hasError) Text(_errorMessage(requests.error!)),
