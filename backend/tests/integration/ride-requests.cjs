@@ -85,7 +85,13 @@ async function run() {
     assert.equal((await request(path, 'alice', input)).status, 403);
     assert.equal((await request(path + '/me', 'passenger')).data[0].id, created.data.id);
     assert.deepEqual((await request(path + '/me', 'alice')).data, []);
-    const cancelled = await request(path, 'passenger', input);
+    const duplicate = await request(path, 'passenger', input);
+    assert.equal(duplicate.status, 200);
+    assert.equal(duplicate.data.duplicate, true);
+    assert.equal(duplicate.data.request.id, created.data.id);
+    const cancelled = await request(path, 'passenger', {
+      ...input, departureAt: new Date(Date.parse(input.departureAt) + 2 * 3600000).toISOString(),
+    });
     assert.equal((await request(path + '/' + cancelled.data.id + '/cancel', 'alice', {})).status, 404);
     assert.equal((await request(path + '/' + cancelled.data.id + '/cancel', 'passenger', {})).data.status, 'CANCELLED');
     assert.equal((await request(path + '/' + cancelled.data.id + '/accept', 'bob', { vehicleId: bobVehicle.id })).status, 409);

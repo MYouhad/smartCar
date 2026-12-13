@@ -13,16 +13,14 @@ function fail(statusCode, publicMessage) {
   throw Object.assign(new Error(publicMessage), { statusCode, publicMessage });
 }
 
-const { km, withinPickup, withinDestination } = require('../trips/proximity');
+const { km, routeCompatibility } = require('../trips/proximity');
 
-// Keep the same pickup radius, destination tolerance and UTC minute as PassengerSearch.
 function compatible(q, trip) {
   const at = Date.parse(trip.departureAt);
   if (trip.status !== 'published' || !(at > Date.now()) ||
       trip.contributionDh == null || Number(trip.contributionDh) > q.price ||
-      (q.departure && Math.floor(at / 60000) !== Math.floor(Date.parse(q.departure) / 60000)) ||
-      !withinPickup(q.origin, trip)) return false;
-  return withinDestination(q.destination, trip);
+      (q.departure && Math.floor(at / 60000) !== Math.floor(Date.parse(q.departure) / 60000))) return false;
+  return Boolean(routeCompatibility(q.origin, q.destination, trip));
 }
 
 const closed = m => ['accepted', 'expired', 'cancelled'].includes(m.status);

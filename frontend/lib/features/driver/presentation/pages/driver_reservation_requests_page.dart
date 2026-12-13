@@ -1,14 +1,20 @@
-import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
-import '../../../maps/data/datasources/maps_remote_datasource.dart';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../maps/data/datasources/maps_remote_datasource.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../trips/presentation/providers/trip_provider.dart';
 import '../../../vehicles/presentation/vehicle_theme.dart';
 import '../../data/driver_reservation_repository.dart';
 import '../widgets/driver_avatar.dart';
+import '../widgets/driver_confirmed_ride_banner.dart';
+import 'driver_confirmed_ride_page.dart';
 
 class DriverReservationRequestsPage extends StatelessWidget {
   const DriverReservationRequestsPage({
@@ -27,18 +33,19 @@ class DriverReservationRequestsPage extends StatelessWidget {
       );
 }
 
-class _RequestsScreen extends StatefulWidget {
+class _RequestsScreen extends ConsumerStatefulWidget {
   const _RequestsScreen({required this.repository, required this.isPreview});
 
   final DriverReservationRepository? repository;
   final bool isPreview;
 
   @override
-  State<_RequestsScreen> createState() => _RequestsScreenState();
+  ConsumerState<_RequestsScreen> createState() => _RequestsScreenState();
 }
 
-class _RequestsScreenState extends State<_RequestsScreen> {
+class _RequestsScreenState extends ConsumerState<_RequestsScreen> {
   List<DriverReservationRequest> _pending = [];
+  List<Map<String, dynamic>> _confirmed = [];
   bool _loading = true;
   bool _loadFailed = false;
   bool _processing = false;
@@ -47,13 +54,58 @@ class _RequestsScreenState extends State<_RequestsScreen> {
   double _offset = 0;
   String? _message;
 
+  Timer? _pollTimer;
+  AppLifecycleListener? _lifecycle;
+  bool _isCurrentRoute = true;
+  bool _checkingConfirmed = false;
+  Set<String>? _knownConfirmedIds;
+  final Set<String> _quotedIds = {};
+  final Set<String> _autoOpenedConfirmedIds = {};
+
   static const _swipeThreshold = 90.0;
   static const _exitDuration = Duration(milliseconds: 350);
+
+  bool get _supportsLiveConfirmed =>
+      !widget.isPreview && widget.repository is ApiDriverReservationRepository;
 
   @override
   void initState() {
     super.initState();
     if (widget.repository != null) _load();
+    if (_supportsLiveConfirmed) {
+      unawaited(_checkConfirmed(initial: true));
+      _lifecycle = AppLifecycleListener(
+        onResume: () {
+          if (_isCurrentRoute && !_processing) {
+            unawaited(_checkConfirmed());
+          }
+        },
+      );
+      _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (_isCurrentRoute && !_processing) {
+          unawaited(_checkConfirmed());
+        }
+      });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wasCurrent = _isCurrentRoute;
+    _isCurrentRoute = ModalRoute.isCurrentOf(context) ?? true;
+    if (!wasCurrent && _isCurrentRoute && _supportsLiveConfirmed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_checkConfirmed());
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _lifecycle?.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -70,6 +122,82 @@ class _RequestsScreenState extends State<_RequestsScreen> {
       if (mounted) setState(() => _loadFailed = true);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _checkConfirmed({
+    bool initial = false,
+    String? forceOpenReservationId,
+  }) async {
+    final repository = widget.repository;
+    if (!_supportsLiveConfirmed ||
+        repository is! ApiDriverReservationRepository ||
+        _checkingConfirmed) {
+      return;
+    }
+    _checkingConfirmed = true;
+    try {
+      final confirmedList = await repository.listConfirmed();
+      if (!mounted) return;
+      final ids = confirmedList
+          .map((row) => row['id']?.toString())
+          .whereType<String>()
+          .toSet();
+      final previousKnown = _knownConfirmedIds;
+      _knownConfirmedIds = ids;
+
+      Map<String, dynamic>? newlyConfirmed;
+      if (forceOpenReservationId != null) {
+        newlyConfirmed = confirmedList
+            .where((row) => row['id']?.toString() == forceOpenReservationId)
+            .firstOrNull;
+      }
+      newlyConfirmed ??= confirmedList.where((row) {
+        final id = row['id']?.toString();
+        if (id == null || _autoOpenedConfirmedIds.contains(id)) return false;
+        if (_quotedIds.contains(id)) return true;
+        return !initial &&
+            previousKnown != null &&
+            !previousKnown.contains(id);
+      }).firstOrNull;
+
+      setState(() => _confirmed = confirmedList);
+
+      if (newlyConfirmed != null && _isCurrentRoute && mounted) {
+        final id = newlyConfirmed['id'].toString();
+        if (_autoOpenedConfirmedIds.add(id)) {
+          _quotedIds.remove(id);
+          ref.invalidate(myTripsProvider);
+          await _openConfirmedRide(newlyConfirmed);
+        }
+      }
+    } catch (_) {
+      // Confirmed polling is best-effort and must not disrupt pending requests UI.
+    } finally {
+      _checkingConfirmed = false;
+    }
+  }
+
+  Future<void> _openConfirmedRide(Map<String, dynamic> reservation) async {
+    final repository = widget.repository;
+    final id = reservation['id']?.toString();
+    if (id == null || !mounted) return;
+    _autoOpenedConfirmedIds.add(id);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DriverConfirmedRidePage(
+          reservationId: id,
+          initialReservation: reservation,
+          repository: repository is ApiDriverReservationRepository
+              ? repository
+              : null,
+          isPreview: widget.isPreview,
+        ),
+      ),
+    );
+    if (mounted && _supportsLiveConfirmed) {
+      unawaited(_load());
+      unawaited(_checkConfirmed());
     }
   }
 
@@ -179,6 +307,7 @@ class _RequestsScreenState extends State<_RequestsScreen> {
           location = {'latitude': p.latitude, 'longitude': p.longitude};
         }
         await repository.quote(request.id, price, location: location);
+        _quotedIds.add(request.id);
       } else {
         await repository.decide(
           request.id,
@@ -201,6 +330,9 @@ class _RequestsScreenState extends State<_RequestsScreen> {
             : '${request.passengerName} · request declined';
       });
       await _load();
+      if (accept && _supportsLiveConfirmed) {
+        unawaited(_checkConfirmed());
+      }
     } catch (_) {
       if (mounted) {
         setState(() =>
@@ -219,6 +351,18 @@ class _RequestsScreenState extends State<_RequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_supportsLiveConfirmed) {
+      ref.listen<({String notificationId, String? reservationId})?>(
+        confirmedRideSignalProvider,
+        (previous, next) {
+          if (next != null) {
+            unawaited(_checkConfirmed(
+              forceOpenReservationId: next.reservationId,
+            ));
+          }
+        },
+      );
+    }
     final reduced = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       drawer: const AppDrawer(),
@@ -256,6 +400,14 @@ class _RequestsScreenState extends State<_RequestsScreen> {
                   ),
                   if (widget.isPreview) const Text('Local preview · demo data'),
                   const SizedBox(height: 6),
+                  if (_confirmed.isNotEmpty) ...[
+                    DriverConfirmedRideBanner(
+                      reservation: _confirmed.first,
+                      totalConfirmed: _confirmed.length,
+                      onTap: () => _openConfirmedRide(_confirmed.first),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (_pending.isNotEmpty)
                     const DriverCard(
                       color: driverHighlight,

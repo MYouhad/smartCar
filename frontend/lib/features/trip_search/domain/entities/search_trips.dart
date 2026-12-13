@@ -24,6 +24,7 @@ class SearchTripResult {
     this.paymentTiming = 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
     this.matchScore,
     this.matchReasons = const [],
+    this.routeCompatible,
     required this.driver,
     required this.vehicle,
   });
@@ -50,6 +51,7 @@ class SearchTripResult {
   final String paymentTiming;
   final int? matchScore;
   final List<String> matchReasons;
+  final bool? routeCompatible;
   final SearchTripDriver driver;
   final SearchTripVehicle? vehicle;
 }

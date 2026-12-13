@@ -1,5 +1,11 @@
 module.exports = {
   async up(db, types) {
+    const tripColumns = await db.describeTable('trips');
+    if (!tripColumns.passenger_request_id) {
+      await db.addColumn('trips', 'passenger_request_id', {
+        type: types.UUID, allowNull: true,
+      });
+    }
     const columns = await db.describeTable('ride_requests');
     for (const [name, definition] of Object.entries({
       creator_role: { type: types.STRING(16), allowNull: false, defaultValue: 'PASSENGER' },

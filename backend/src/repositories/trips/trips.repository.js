@@ -1,6 +1,10 @@
 const { Op } = require('sequelize');
 const sequelize = require('../../config/database');
-const { withinPickup, withinDestination } = require('../../services/trips/proximity');
+const {
+  routeCompatibility,
+  withinPickup,
+  withinDestination,
+} = require('../../services/trips/proximity');
 const Review = require('../../models/review');
 const Trip = require('../../models/trip');
 const Vehicle = require('../../models/vehicle');
@@ -376,8 +380,14 @@ async function search(filters, { firebaseUid } = {}) {
   const minSeats = filters.minSeats ?? 1;
   const filteredResponses = [];
   for (const trip of trips) {
-    if (origin && !withinPickup(origin, trip)) continue;
-    if (destination && !withinDestination(destination, trip)) continue;
+    let routeMatch = null;
+    if (origin && destination) {
+      routeMatch = routeCompatibility(origin, destination, trip);
+      if (!routeMatch) continue;
+    } else {
+      if (origin && !withinPickup(origin, trip)) continue;
+      if (destination && !withinDestination(destination, trip)) continue;
+    }
     const response = publicTripResponse(trip);
     const price = response.details.contributionDh;
     if (minPrice != null && (price == null || price < minPrice)) continue;
@@ -393,6 +403,7 @@ async function search(filters, { firebaseUid } = {}) {
     filteredResponses.push({
       ...response,
       ...match,
+      ...(routeMatch && { routeMatch }),
     });
   }
 

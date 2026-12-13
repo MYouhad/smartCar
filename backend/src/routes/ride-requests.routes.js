@@ -11,6 +11,7 @@ const Booking = require('../models/booking');
 const { User } = require('../services/authentication/authentication.service');
 const reservations = require('../repositories/reservations/reservations.repository');
 const { publishRequestedRide } = require('../services/trips/trips.service');
+const { km, thresholds } = require('../services/trips/proximity');
 
 const Trip = require('../models/trip');
 const Vehicle = require('../models/vehicle');
@@ -115,10 +116,58 @@ router.post('/', validate(createSchema), asyncHandler(async (req, res) => {
   const route = await routing.directions({ startLat: details.originLatitude, startLng: details.originLongitude,
     endLat: details.destinationLatitude, endLng: details.destinationLongitude });
   const estimate = pricing.calculate({ distanceMeters: route.distanceMeters, vehicleType: 'CAR', fuelType: 'ESSENCE' });
-  const request = await RideRequest.create({ ...details, passengerId, status: 'PENDING',
-    contributionDh: details.contributionDh ?? estimate.contributionDh,
-    routeDistanceKm: route.distanceKm, routeDurationMinutes: route.durationMinutes, routeGeometry: route.geometry });
-  res.status(201).json(serialize(request));
+  const result = await reservations.transaction(async (transaction) => {
+    const lockedPassenger = await User.findByPk(passengerId, {
+      transaction, lock: transaction.LOCK.UPDATE,
+    });
+    if (lockedPassenger?.role !== 'PASSENGER' || !lockedPassenger.universityVerified ||
+        lockedPassenger.status === 'SUSPENDED') {
+      fail(403, 'Activate Passenger mode first');
+    }
+
+    const departureAt = new Date(details.departureAt);
+    const duplicateWindowMs = thresholds.duplicateDepartureWindowMinutes * 60000;
+    const candidates = await RideRequest.findAll({
+      where: {
+        passengerId,
+        status: { [Op.in]: ['OPEN', 'PENDING'] },
+        acceptedTripId: null,
+        seats: details.seats,
+        departureAt: {
+          [Op.gte]: new Date(departureAt.getTime() - duplicateWindowMs),
+          [Op.lte]: new Date(departureAt.getTime() + duplicateWindowMs),
+        },
+      },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    const duplicate = candidates.find((candidate) =>
+      km(
+        { latitude: details.originLatitude, longitude: details.originLongitude },
+        candidate.originLatitude,
+        candidate.originLongitude,
+      ) <= thresholds.duplicateRadiusKm &&
+      km(
+        { latitude: details.destinationLatitude, longitude: details.destinationLongitude },
+        candidate.destinationLatitude,
+        candidate.destinationLongitude,
+      ) <= thresholds.duplicateRadiusKm);
+    if (duplicate) return { request: duplicate, duplicate: true };
+
+    const request = await RideRequest.create({
+      ...details,
+      passengerId,
+      status: 'PENDING',
+      contributionDh: details.contributionDh ?? estimate.contributionDh,
+      routeDistanceKm: route.distanceKm,
+      routeDurationMinutes: route.durationMinutes,
+      routeGeometry: route.geometry,
+    }, { transaction });
+    return { request, duplicate: false };
+  });
+  res.status(result.duplicate ? 200 : 201).json(result.duplicate
+    ? { duplicate: true, request: serialize(result.request) }
+    : serialize(result.request));
 }));
 
 router.get('/me', asyncHandler(async (req, res) => {
@@ -186,9 +235,8 @@ router.get('/', asyncHandler(async (req, res) => {
   for (const match of matches) {
     const details = matchDetails(match);
     if (details && names.has(match.passengerId)) {
-      available.push({ source: 'matching', id: match.id, origin: details.origin,
-        destination: details.destination, departureAt: details.departureAt, seats: details.seats,
-        ...details, contributionDh: details.contributionDh, passengerName: names.get(match.passengerId),
+      available.push({ source: 'matching', id: match.id,
+        ...details, passengerName: names.get(match.passengerId),
         status: 'PENDING', creatorId: match.passengerId, creatorRole: 'PASSENGER',
         createdAt: match.createdAt, routeDistanceKm: match.itinerary.distanceKm,
         routeDurationMinutes: match.itinerary.durationMinutes });
