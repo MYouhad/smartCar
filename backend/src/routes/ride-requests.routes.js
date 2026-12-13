@@ -235,9 +235,8 @@ router.get('/', asyncHandler(async (req, res) => {
   for (const match of matches) {
     const details = matchDetails(match);
     if (details && names.has(match.passengerId)) {
-      available.push({ source: 'matching', id: match.id, origin: details.origin,
-        destination: details.destination, departureAt: details.departureAt, seats: details.seats,
-        ...details, contributionDh: details.contributionDh, passengerName: names.get(match.passengerId),
+      available.push({ source: 'matching', id: match.id,
+        ...details, passengerName: names.get(match.passengerId),
         status: 'PENDING', creatorId: match.passengerId, creatorRole: 'PASSENGER',
         createdAt: match.createdAt, routeDistanceKm: match.itinerary.distanceKm,
         routeDurationMinutes: match.itinerary.durationMinutes });

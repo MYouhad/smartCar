@@ -5,24 +5,26 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:maplibre/maplibre.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../core/network/dio_client.dart';
+import '../../core/services/firebase_auth_service.dart';
 import '../authentication/presentation/providers/auth_provider.dart';
+import '../home/presentation/pages/passenger_home.dart' show CampusMap;
+import '../maps/data/services/place_search_service.dart';
 import '../maps/domain/entities/map_location.dart';
-import '../maps/domain/entities/road_route.dart';
 import '../maps/domain/entities/place_suggestion.dart';
+import '../maps/domain/entities/road_route.dart';
+import '../reservations/data/journey_api.dart';
+import '../reservations/presentation/pages/ride_journey.dart';
 import '../trip_search/domain/entities/passenger_search.dart';
 import '../trip_search/presentation/pages/trip_search_page.dart'
     show PassengerSearchResults;
-import 'widgets/journey_location_field.dart';
-import '../home/presentation/pages/passenger_home.dart' show CampusMap;
-import '../reservations/data/journey_api.dart';
-import '../reservations/presentation/pages/ride_journey.dart';
-import '../../core/network/dio_client.dart';
-import '../../core/services/firebase_auth_service.dart';
 import '../trips/presentation/providers/trip_provider.dart';
 import '../vehicles/domain/vehicle.dart';
 import '../vehicles/presentation/vehicle_provider.dart';
+import 'widgets/journey_location_field.dart';
 
 final rideRequestApiProvider = Provider((ref) {
   ref.watch(authProvider.select((state) => state.user?.id));
@@ -78,6 +80,9 @@ class _RideRequest {
         passenger = json['passengerName'] as String? ?? 'Passenger',
         origin = json['origin'] as String,
         destination = json['destination'] as String,
+        pickup = _point(json['originLatitude'], json['originLongitude']),
+        dropoff =
+            _point(json['destinationLatitude'], json['destinationLongitude']),
         departure = json['departureAt'] == null
             ? null
             : DateTime.parse(json['departureAt'] as String).toLocal(),
@@ -90,9 +95,18 @@ class _RideRequest {
   final String passenger;
   final String origin;
   final String destination;
+  final MapLocation? pickup;
+  final MapLocation? dropoff;
   final DateTime? departure;
   final int seats;
   final num price;
+
+  static MapLocation? _point(dynamic latitude, dynamic longitude) {
+    if (latitude is! num || longitude is! num) return null;
+    final point = MapLocation(
+        latitude: latitude.toDouble(), longitude: longitude.toDouble());
+    return point.isValid ? point : null;
+  }
 }
 
 String _errorMessage(Object error) {
@@ -115,6 +129,13 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   late final Timer _refreshTimer;
   late final AppLifecycleListener _lifecycle;
   final _acceptedRequestIds = <String>{};
+  final _placeSearch = PlaceSearchService();
+  String _departureQuery = '';
+  String _destinationQuery = '';
+  PlaceSuggestion? _departurePlace;
+  PlaceSuggestion? _destinationPlace;
+  _RideRequest? _focusedRequest;
+  bool _showMap = false;
   bool? _isCurrentRoute;
   bool _accepting = false;
 
@@ -143,6 +164,63 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
     _refreshTimer.cancel();
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  Widget _locationSearch({required bool departure}) {
+    return Autocomplete<PlaceSuggestion>(
+      displayStringForOption: (place) => place.name,
+      optionsBuilder: (value) async {
+        if (value.text.trim().length < 2) return const <PlaceSuggestion>[];
+        try {
+          return await _placeSearch.search(value.text);
+        } catch (_) {
+          // Text filtering remains available when place suggestions are offline.
+          return const <PlaceSuggestion>[];
+        }
+      },
+      onSelected: (place) => setState(() {
+        _focusedRequest = null;
+        if (departure) {
+          _departureQuery = place.name;
+          _departurePlace = place;
+        } else {
+          _destinationQuery = place.name;
+          _destinationPlace = place;
+        }
+      }),
+      fieldViewBuilder: (context, controller, focus, onSubmitted) {
+        return TextField(
+          controller: controller,
+          focusNode: focus,
+          onSubmitted: (_) => onSubmitted(),
+          decoration: InputDecoration(
+            labelText: departure ? 'Départ' : 'Destination',
+            prefixIcon:
+                Icon(departure ? Icons.trip_origin : Icons.place_outlined),
+            isDense: true,
+          ),
+          onChanged: (text) => setState(() {
+            _focusedRequest = null;
+            if (departure) {
+              _departureQuery = text;
+              _departurePlace = null;
+            } else {
+              _destinationQuery = text;
+              _destinationPlace = null;
+            }
+          }),
+        );
+      },
+    );
+  }
+
+  bool _matchesPlace(String address, MapLocation? point, String query,
+      PlaceSuggestion? place) {
+    if (query.trim().isEmpty ||
+        address.toLowerCase().contains(query.trim().toLowerCase())) {
+      return true;
+    }
+    return point != null && place != null && place.distanceFrom(point) <= 2;
   }
 
   void _refresh({bool force = false}) {
@@ -212,7 +290,18 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   Widget build(BuildContext context) {
     final requests = ref.watch(passengerRequestsProvider);
     final visibleRequests = (requests.valueOrNull ?? const <_RideRequest>[])
-        .where((request) => !_acceptedRequestIds.contains(request.id));
+        .where((request) =>
+            !_acceptedRequestIds.contains(request.id) &&
+            _matchesPlace(request.origin, request.pickup, _departureQuery,
+                _departurePlace) &&
+            _matchesPlace(request.destination, request.dropoff,
+                _destinationQuery, _destinationPlace))
+        .toList();
+    final requestOnMap = visibleRequests
+            .where((request) => request.id == _focusedRequest?.id)
+            .firstOrNull ??
+        visibleRequests.where((request) => request.pickup != null).firstOrNull;
+    final mapPlace = _destinationPlace ?? _departurePlace;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -221,16 +310,69 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
               child: Text('Passenger Requests',
                   style: Theme.of(context).textTheme.titleMedium)),
           IconButton(
+            tooltip: _showMap ? 'Masquer la carte' : 'Afficher la carte',
+            onPressed: () => setState(() => _showMap = !_showMap),
+            icon: Icon(_showMap ? Icons.map : Icons.map_outlined),
+          ),
+          IconButton(
             tooltip: 'Refresh ride requests',
             onPressed: requests.isLoading || _accepting ? null : _refresh,
             icon: const Icon(Icons.refresh, color: AppColors.primary),
           ),
         ]),
+        _locationSearch(departure: true),
+        const SizedBox(height: 8),
+        _locationSearch(departure: false),
+        const SizedBox(height: 8),
+        if (_showMap)
+          SizedBox(
+            height: 216,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: CampusMap(
+                location: null,
+                destinationName: _focusedRequest?.origin ??
+                    mapPlace?.name ??
+                    requestOnMap?.origin,
+                destination: _focusedRequest?.pickup ??
+                    mapPlace?.location ??
+                    requestOnMap?.pickup,
+                trips: const [],
+                route: null,
+                onDestinationTap: () => setState(() => _showMap = false),
+                retry: _refresh,
+                openRide: (_) {},
+                extraMarkers: [
+                  for (final request in visibleRequests)
+                    if (request.pickup case final pickup?)
+                      Marker(
+                        point: Geographic(
+                            lat: pickup.latitude, lon: pickup.longitude),
+                        size: const Size(36, 36),
+                        child: Material(
+                          color: const Color(0xFF7040C8),
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            iconSize: 18,
+                            tooltip: request.origin,
+                            icon: const Icon(Icons.person_pin_circle_outlined,
+                                color: Colors.white),
+                            onPressed: () =>
+                                setState(() => _focusedRequest = request),
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
         if (requests.isLoading && !requests.hasValue)
           const LinearProgressIndicator(),
         if (requests.hasError) Text(_errorMessage(requests.error!)),
         if (requests.hasValue && visibleRequests.isEmpty)
-          const Text('No open ride requests.'),
+          Text(_departureQuery.isNotEmpty || _destinationQuery.isNotEmpty
+              ? 'Aucune demande pour ces lieux.'
+              : 'No open ride requests.'),
         for (final request in visibleRequests)
           Card(
             color: AppColors.surfaceContainerLow,

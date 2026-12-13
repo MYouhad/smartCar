@@ -116,6 +116,49 @@ class ApiDriverReservationRepository implements DriverReservationRepository {
       options: await _authorization(),
     );
   }
+
+  /// Lists confirmed reservations for the signed-in driver using the existing API.
+  Future<List<Map<String, dynamic>>> listConfirmed({String? tripId}) async {
+    final response = await _dio.get<List<dynamic>>(
+      '/reservations/driver/requests',
+      queryParameters: {
+        'status': 'CONFIRMED',
+        if (tripId != null) 'tripId': tripId,
+      },
+      options: await _authorization(),
+    );
+    return (response.data ?? const <dynamic>[])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  /// Fetches a single reservation by ID for the participating driver.
+  Future<Map<String, dynamic>> getReservation(String reservationId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/reservations/${Uri.encodeComponent(reservationId)}',
+      options: await _authorization(),
+    );
+    return Map<String, dynamic>.from(response.data!);
+  }
+
+  /// Fetches the review summary for a user (e.g. passenger rating & count).
+  Future<({double averageRating, int reviewCount})?> getUserReviewSummary(
+      String userId) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/reviews/user/${Uri.encodeComponent(userId)}/summary',
+        options: await _authorization(),
+      );
+      final data = response.data;
+      if (data == null) return null;
+      final count = (data['reviewCount'] as num?)?.toInt() ?? 0;
+      final avg = (data['averageRating'] as num?)?.toDouble() ?? 0;
+      return (averageRating: avg, reviewCount: count);
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 final apiDriverReservationRepositoryProvider =

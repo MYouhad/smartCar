@@ -86,6 +86,10 @@ final notificationLifecycleProvider = Provider<void>((ref) {
 
 final matchSignalProvider = StateProvider<String?>((_) => null);
 
+final confirmedRideSignalProvider =
+    StateProvider<({String notificationId, String? reservationId})?>(
+        (_) => null);
+
 class NotificationRuntime {
   NotificationRuntime(this._ref);
   final Ref _ref;
@@ -129,6 +133,12 @@ class NotificationRuntime {
   void _ingest(NotificationModel notification) {
     if (notification.data['event'] == 'quote') {
       _ref.read(matchSignalProvider.notifier).state = notification.id;
+    } else if (notification.data['event'] == 'confirmed' ||
+        notification.data['event'] == 'request_driver_confirmed') {
+      _ref.read(confirmedRideSignalProvider.notifier).state = (
+        notificationId: notification.id,
+        reservationId: notification.data['reservationId']?.toString(),
+      );
     }
     _ref.read(notificationsProvider.notifier).receive(notification);
   }
