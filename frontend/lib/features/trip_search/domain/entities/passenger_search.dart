@@ -53,7 +53,7 @@ class PassengerSearch {
         ride.availableSeats < seats ||
         (userId != null && userId == ride.driver.id) ||
         !ride.departureAt.isAfter(DateTime.now()) ||
-        pickupDistance(ride) > pickupRadiusKm) {
+        (ride.routeCompatible != true && pickupDistance(ride) > pickupRadiusKm)) {
       return false;
     }
     if (departure != null &&
@@ -68,6 +68,7 @@ class PassengerSearch {
       SearchTripResult ride, PlaceSuggestion destination) {
     final lat = ride.destinationLatitude, lon = ride.destinationLongitude;
     if (lat != null && lon != null) {
+      if (ride.routeCompatible == true) return true;
       final end = MapLocation(latitude: lat, longitude: lon);
       return end.isValid &&
           destination.distanceFrom(end) <= destinationRadiusKm;

@@ -1,5 +1,10 @@
 import 'dart:convert';
-import '../../../ride_requests/ride_requests.dart' show PublishRideRequestPage;
+import '../../../ride_requests/ride_requests.dart'
+    show
+        MyRideRequestsPage,
+        PublishRideRequestPage,
+        myTripRequestsProvider,
+        rideRequestApiProvider;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:maplibre/maplibre.dart' show Marker, Geographic;
 import 'package:dio/dio.dart' show DioException;

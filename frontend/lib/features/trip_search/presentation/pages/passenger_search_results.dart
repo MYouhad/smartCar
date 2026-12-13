@@ -21,6 +21,7 @@ class PassengerSearchResults extends ConsumerStatefulWidget {
 class _PassengerSearchResultsState
     extends ConsumerState<PassengerSearchResults> {
   late Future<List<SearchTripResult>> rows;
+  bool _requesting = false;
   @override
   void initState() {
     super.initState();
@@ -40,6 +41,86 @@ class _PassengerSearchResultsState
         builder: (_) =>
             RideJourney(tripId: trip.id, initialSeats: widget.seats)));
     if (mounted) setState(_load);
+  }
+
+  Future<void> _requestRide() async {
+    final search = widget.search;
+    if (search == null || _requesting) return;
+    final draft = await showDialog<_RideRequestDraft>(
+        context: context,
+        builder: (_) => _NoRideRequestDialog(
+            search: search,
+            initialSeats: widget.seats,
+            initialDeparture: widget.departure));
+    if (!mounted || draft == null) return;
+    if (draft.editJourney) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    setState(() => _requesting = true);
+    try {
+      final response = await ref.read(rideRequestApiProvider).send('POST',
+          data: {
+            'origin': 'Current location',
+            'destination': search.destination.name,
+            'originAddress': 'Current location',
+            'destinationAddress': search.destination.address,
+            'originLatitude': search.origin.latitude,
+            'originLongitude': search.origin.longitude,
+            'destinationLatitude': search.destination.location.latitude,
+            'destinationLongitude': search.destination.location.longitude,
+            'departureAt': draft.departure!.toUtc().toIso8601String(),
+            'seats': draft.seats,
+            'notes': draft.notes,
+          });
+      final body = Map<String, dynamic>.from(response.data as Map);
+      final duplicate = body['duplicate'] == true;
+      ref.invalidate(myTripRequestsProvider);
+      if (!mounted) return;
+      final viewRequests = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                backgroundColor: _card,
+                title: Text(
+                    duplicate
+                        ? 'A request is already active'
+                        : 'Request Sent Successfully!',
+                    style: _type(20)),
+                content: Text(
+                    duplicate
+                        ? 'An active request already matches this journey. You can view it and track driver responses.'
+                        : 'Your trip request is now visible to available drivers. You’ll be notified when a driver responds.',
+                    style: _type(15, color: _sub)),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Close')),
+                  FilledButton(
+                      style:
+                          FilledButton.styleFrom(backgroundColor: _primary),
+                      onPressed: () => Navigator.pop(context, true),
+                      child: Text(
+                          duplicate ? 'View Existing Request' : 'View My Requests'))
+                ],
+              ));
+      if (mounted && viewRequests == true) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const MyRideRequestsPage()));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final data = error is DioException ? error.response?.data : null;
+      final message = data is Map && data['error'] is String
+          ? data['error'] as String
+          : error is StateError
+              ? 'Sign in again before sending a trip request.'
+              : 'Your request could not be sent. Please retry.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _requesting = false);
+    }
   }
 
   Widget _ride(SearchTripResult trip) {
@@ -201,7 +282,29 @@ class _PassengerSearchResultsState
                                   TextButton(
                                       onPressed: () => Navigator.pop(context),
                                       child: Text('Modifier ma recherche',
-                                          style: _type(14, color: _lavender)))
+                                          style: _type(14, color: _lavender))),
+                                  if (!snapshot.hasError &&
+                                      widget.search != null) ...[
+                                    const SizedBox(height: 8),
+                                    SizedBox(
+                                        width: double.infinity,
+                                        child: FilledButton(
+                                            style: FilledButton.styleFrom(
+                                                backgroundColor: _primary),
+                                            onPressed: _requesting
+                                                ? null
+                                                : _requestRide,
+                                            child: _requesting
+                                                ? const SizedBox.square(
+                                                    dimension: 20,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                            color:
+                                                                Colors.white))
+                                                : const Text(
+                                                    'Send Request to Drivers')))
+                                  ]
                                 ]))
                           else
                             for (final trip in items)
@@ -211,6 +314,173 @@ class _PassengerSearchResultsState
                                   child: _ride(trip)),
                         ]);
                   }))));
+}
+
+class _RideRequestDraft {
+  const _RideRequestDraft.editJourney()
+      : editJourney = true,
+        departure = null,
+        seats = 0,
+        notes = '';
+
+  const _RideRequestDraft({
+    required this.departure,
+    required this.seats,
+    required this.notes,
+  }) : editJourney = false;
+
+  final bool editJourney;
+  final DateTime? departure;
+  final int seats;
+  final String notes;
+}
+
+class _NoRideRequestDialog extends StatefulWidget {
+  const _NoRideRequestDialog({
+    required this.search,
+    required this.initialSeats,
+    required this.initialDeparture,
+  });
+
+  final PassengerSearch search;
+  final int initialSeats;
+  final DateTime? initialDeparture;
+
+  @override
+  State<_NoRideRequestDialog> createState() => _NoRideRequestDialogState();
+}
+
+class _NoRideRequestDialogState extends State<_NoRideRequestDialog> {
+  late final TextEditingController _seats =
+      TextEditingController(text: '${widget.initialSeats.clamp(1, 4)}');
+  late final TextEditingController _notes = TextEditingController();
+  DateTime? _departure;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final selected = widget.initialDeparture;
+    if (selected != null && selected.isAfter(DateTime.now())) {
+      _departure = selected;
+    }
+  }
+
+  @override
+  void dispose() {
+    _seats.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectDeparture() async {
+    final now = DateTime.now();
+    final current = _departure;
+    final day = await showDatePicker(
+      context: context,
+      initialDate: current != null && current.isAfter(now) ? current : now,
+      firstDate: DateUtils.dateOnly(now),
+      lastDate: DateTime(now.year + 2, 12, 31),
+    );
+    if (!mounted || day == null) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: current == null
+          ? TimeOfDay.fromDateTime(now)
+          : TimeOfDay.fromDateTime(current),
+    );
+    if (!mounted || time == null) return;
+    setState(() {
+      _departure = DateTime(
+          day.year, day.month, day.day, time.hour, time.minute);
+      _error = null;
+    });
+  }
+
+  void _submit() {
+    final seats = int.tryParse(_seats.text.trim());
+    final departure = _departure;
+    if (departure == null || !departure.isAfter(DateTime.now())) {
+      setState(() => _error = 'Choose a future departure date and time.');
+      return;
+    }
+    if (seats == null || seats < 1 || seats > 4) {
+      setState(() => _error = 'Choose between 1 and 4 seats.');
+      return;
+    }
+    Navigator.of(context).pop(_RideRequestDraft(
+      departure: departure,
+      seats: seats,
+      notes: _notes.text.trim(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final departure = _departure;
+    return AlertDialog(
+      scrollable: true,
+      backgroundColor: _card,
+      title: Text('No rides available yet', style: _type(20)),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            "We couldn't find a matching ride. Would you like to send your trip request to available drivers?",
+            style: _type(15, color: _sub),
+          ),
+          const SizedBox(height: 16),
+          Text('Pickup', style: _type(12, color: _sub)),
+          Text('Current location', style: _type(14)),
+          const SizedBox(height: 10),
+          Text('Destination', style: _type(12, color: _sub)),
+          Text(widget.search.destination.name, style: _type(14)),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: _selectDeparture,
+            icon: const Icon(Icons.schedule_rounded),
+            label: Text(departure == null
+                ? 'Select departure date and time'
+                : DateFormat('dd MMM yyyy · HH:mm').format(departure)),
+          ),
+          TextField(
+            controller: _seats,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Number of seats',
+              helperText: '1–4 seats',
+            ),
+            onChanged: (_) => setState(() => _error = null),
+          ),
+          TextField(
+            controller: _notes,
+            maxLength: 1000,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Additional notes (optional)',
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: _type(13, color: Colors.redAccent)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () =>
+              Navigator.of(context).pop(const _RideRequestDraft.editJourney()),
+          child: const Text('Edit Journey'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          style: FilledButton.styleFrom(backgroundColor: _primary),
+          child: const Text('Send Request to Drivers'),
+        ),
+      ],
+    );
+  }
 }
 
 final _photoProvider =

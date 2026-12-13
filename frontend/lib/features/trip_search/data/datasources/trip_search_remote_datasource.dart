@@ -96,6 +96,7 @@ class TripSearchRemoteDataSource {
               ?.whereType<String>()
               .toList() ??
           const [],
+      routeCompatible: value['routeMatch'] is Map<String, dynamic>,
       driver: SearchTripDriver(
         id: driver?['id'] as String?,
         rating: (driver?['rating'] as num?)?.toDouble(),
