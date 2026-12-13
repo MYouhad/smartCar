@@ -6,8 +6,12 @@ import 'package:intl/intl.dart';
 import '../../data/journey_api.dart';
 import 'journey_map.dart';
 
-const _primary = Color(0xff0061a7);
-const _bright = Color(0xff0096ff);
+const _background = Color(0xff10091f);
+const _surface = Color(0xff211437);
+const _raised = Color(0xff302044);
+const _accent = Color(0xffa78bfa);
+const _text = Color(0xfff5f0ff);
+const _muted = Color(0xffb8accd);
 
 class ConfirmedRide extends StatefulWidget {
   const ConfirmedRide(
@@ -46,12 +50,11 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
         : accepted * (r['seatsBooked'] as num).toInt();
   }
 
-  bool get dark => Theme.of(context).brightness == Brightness.dark;
-  Color get ink => dark ? Colors.white : const Color(0xff111d23);
-  Color get blue => dark ? const Color(0xff99d3ff) : _primary;
-  Color get paper => dark ? const Color(0xff112431) : Colors.white;
-  Color get pale => dark ? const Color(0xff1c394e) : const Color(0xffe9f6fd);
-  Color get muted => dark ? const Color(0xffc7deed) : const Color(0xff465464);
+  Color get ink => _text;
+  Color get blue => _accent;
+  Color get paper => _background;
+  Color get pale => _surface;
+  Color get muted => _muted;
   bool get fresh {
     final stamp = DateTime.tryParse(r['location']?['updatedAt'] ?? '');
     return stamp != null &&
@@ -151,7 +154,8 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
       Container(
           padding: EdgeInsets.all(padding),
           decoration: BoxDecoration(
-              color: white ? paper : pale,
+              color: white ? _raised : pale,
+              border: Border.all(color: _accent.withAlpha(42)),
               borderRadius: BorderRadius.circular(radius)),
           child: child);
   Widget badge(String label, IconData icon) => box(
@@ -171,13 +175,14 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
         child: ClipRRect(
             borderRadius: BorderRadius.circular(22),
             child: Stack(fit: StackFit.expand, children: [
-              ColoredBox(color: dark ? pale : const Color(0xffdfedf6)),
+              const ColoredBox(color: _surface),
               if (showMap)
                 JourneyMap(
                     key: ValueKey((camera, live, hasPin)),
                     ride: live ? r : {...r, 'location': null, 'route': null},
                     moving: false,
-                    embedded: true)
+                    embedded: true,
+                    accentColor: _accent)
               else
                 Center(
                     child: Padding(
@@ -186,7 +191,7 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
                             Column(mainAxisSize: MainAxisSize.min, children: [
                           CircleAvatar(
                               radius: 25,
-                              backgroundColor: _primary,
+                              backgroundColor: _accent,
                               child: Icon(
                                   arrived
                                       ? Icons.check
@@ -323,7 +328,7 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
         const SizedBox(height: 15),
         LinearProgressIndicator(
             value: progress,
-            color: _bright,
+            color: _accent,
             backgroundColor: pale,
             borderRadius: BorderRadius.circular(9),
             minHeight: 7),
@@ -403,6 +408,8 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
         Expanded(
             child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
+                    foregroundColor: _accent,
+                    side: BorderSide(color: _accent.withAlpha(150)),
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     minimumSize: const Size(0, 48)),
@@ -413,6 +420,8 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
         Expanded(
             child: FilledButton.icon(
                 style: FilledButton.styleFrom(
+                    backgroundColor: _accent,
+                    foregroundColor: _background,
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     minimumSize: const Size(0, 48)),
@@ -474,7 +483,7 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
             Text('Trajet #$reference', style: type(12, color: blue))
           ]),
       const SizedBox(height: 14),
-      stop('Prise en charge', pickup, const Color(0xff07834d)),
+      stop('Prise en charge', pickup, _accent),
       const SizedBox(height: 12),
       stop('Dépose', destination, blue),
       const SizedBox(height: 12),
@@ -532,43 +541,47 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-        mapPanel(),
-        Transform.translate(
-            offset: const Offset(0, -20),
-            child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                decoration: BoxDecoration(
-                    color: paper,
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(30))),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                          child: Container(
-                              height: 6,
-                              width: 50,
-                              decoration: BoxDecoration(
-                                  color: pale,
-                                  borderRadius: BorderRadius.circular(10)))),
-                      const SizedBox(height: 18),
-                      status(),
-                      const SizedBox(height: 20),
-                      driver(),
-                      const SizedBox(height: 16),
-                      details(),
-                      if (r['canCancel'] == true) ...[
-                        const SizedBox(height: 12),
-                        TextButton.icon(
-                            style: TextButton.styleFrom(
-                                foregroundColor:
-                                    Theme.of(context).colorScheme.error),
-                            onPressed: widget.onCancel,
-                            icon: const Icon(Icons.close),
-                            label: const Text('Annuler le trajet'))
-                      ]
-                    ])))
-      ]);
+  Widget build(BuildContext context) => ColoredBox(
+      color: _background,
+      child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            mapPanel(),
+            Transform.translate(
+                offset: const Offset(0, -20),
+                child: Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                    decoration: BoxDecoration(
+                        color: paper,
+                        borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(30))),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                              child: Container(
+                                  height: 6,
+                                  width: 50,
+                                  decoration: BoxDecoration(
+                                      color: _raised,
+                                      borderRadius:
+                                          BorderRadius.circular(10)))),
+                          const SizedBox(height: 18),
+                          status(),
+                          const SizedBox(height: 20),
+                          driver(),
+                          const SizedBox(height: 16),
+                          details(),
+                          if (r['canCancel'] == true) ...[
+                            const SizedBox(height: 12),
+                            TextButton.icon(
+                                style: TextButton.styleFrom(
+                                    foregroundColor:
+                                        Theme.of(context).colorScheme.error),
+                                onPressed: widget.onCancel,
+                                icon: const Icon(Icons.close),
+                                label: const Text('Annuler le trajet'))
+                          ]
+                        ])))
+          ]));
 }

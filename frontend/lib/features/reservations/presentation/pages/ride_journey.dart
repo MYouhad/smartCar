@@ -16,6 +16,10 @@ import 'search_radar.dart';
 import 'driver_offers.dart';
 import 'confirmed_ride.dart';
 
+const _confirmedBackground = Color(0xff10091f);
+const _confirmedAccent = Color(0xffa78bfa);
+const _confirmedText = Color(0xfff5f0ff);
+
 enum _Stage {
   offer,
   waiting,
@@ -783,15 +787,31 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
     final theme = CampusTheme.theme(dark ? Brightness.dark : Brightness.light);
     /* color system is shared with the passenger home */
     final rideTheme = theme.copyWith(
-        scaffoldBackgroundColor: dark
-            ? null
-            : pickup || stage == _Stage.offer
-                ? const Color(0xfff4faff)
-                : const Color(0xfff5f8fa),
+        scaffoldBackgroundColor: pickup
+            ? _confirmedBackground
+            : dark
+                ? null
+                : stage == _Stage.offer
+                    ? const Color(0xfff4faff)
+                    : const Color(0xfff5f8fa),
+        colorScheme: pickup
+            ? theme.colorScheme.copyWith(
+                primary: _confirmedAccent,
+                secondary: _confirmedAccent,
+                surface: _confirmedBackground,
+                onSurface: _confirmedText)
+            : theme.colorScheme,
+        appBarTheme: pickup
+            ? theme.appBarTheme.copyWith(
+                backgroundColor: _confirmedBackground,
+                foregroundColor: _confirmedText,
+                surfaceTintColor: Colors.transparent)
+            : theme.appBarTheme,
         filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xff0061a7),
-                foregroundColor: Colors.white,
+                backgroundColor:
+                    pickup ? _confirmedAccent : const Color(0xff0061a7),
+                foregroundColor: pickup ? _confirmedBackground : Colors.white,
                 minimumSize: const Size(48, 54),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16)))));
@@ -810,13 +830,14 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
                 appBar: AppBar(
                     leadingWidth: 96,
                     leading: DrawerNavigation(onBack: back),
-                    backgroundColor: (pickup ||
-                                comparing ||
-                                radar ||
-                                stage == _Stage.offer) &&
-                            !dark
-                        ? const Color(0xfff4faff)
-                        : null,
+                    backgroundColor: pickup
+                        ? _confirmedBackground
+                        : (comparing ||
+                                    radar ||
+                                    stage == _Stage.offer) &&
+                                !dark
+                            ? const Color(0xfff4faff)
+                            : null,
                     centerTitle:
                         pickup || comparing || radar || stage == _Stage.offer
                             ? false

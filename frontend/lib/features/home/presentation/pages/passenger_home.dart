@@ -446,7 +446,10 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
   void _configureSearch() {
     final place = _selectedPlace;
     if (place == null) {
-      focus.requestFocus();
+      // The trip card must remain an action even before a destination has
+      // been selected. Open the general results list instead of merely
+      // focusing an already-focused search field (which looked like a no-op).
+      open(const PassengerSearchResults());
       return;
     }
     final start = _routeOrigin;
@@ -455,10 +458,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
       if (!_routing) _retryRoute();
       return;
     }
-    open(PassengerSearchResults(
-        seats: 1,
-        budget: null,
-        departure: null,
+    open(TripSearchPage(
         search: PassengerSearch(
             origin: start,
             destination: place,
@@ -486,7 +486,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text('Find a Trip', style: _title(15)),
+                      Text('Rechercher un trajet', style: _title(15)),
                       const SizedBox(height: 3),
                       Text(
                           _routing

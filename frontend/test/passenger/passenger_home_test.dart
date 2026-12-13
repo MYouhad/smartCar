@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:convert';
 import 'package:smartcar/features/home/presentation/pages/passenger_route_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:smartcar/features/reservations/presentation/providers/reservatio
 import 'package:smartcar/features/trip_search/domain/entities/search_trips.dart';
 import 'package:smartcar/features/trip_search/presentation/providers/trip_search_provider.dart';
 import 'package:smartcar/features/trip_search/presentation/pages/trip_search_page.dart';
+import 'package:smartcar/features/reservations/presentation/pages/ride_journey.dart';
 import 'package:smartcar/features/reservations/data/journey_api.dart';
 import 'package:dio/dio.dart';
 import 'package:smartcar/features/maps/data/services/place_search_service.dart';
@@ -23,6 +25,26 @@ class _EmptyTrips extends JourneyApi {
   Future<dynamic> request(String path,
       {String method = 'GET', RideData? body, RideData? query}) async {
     if (path.endsWith('/photo')) return {'photo': null};
+    if (path == '/trips/search/nearby-trip') {
+      return {
+        'id': 'nearby-trip',
+        'details': {
+          'origin': 'Centre',
+          'destination': 'Campus Nord',
+          'departureAt':
+              DateTime.now().add(const Duration(days: 1)).toIso8601String(),
+          'seats': 3,
+          'capacity': 4,
+          'contributionDh': 12.0,
+          'originLatitude': 30.53,
+          'originLongitude': -9.0,
+          'destinationLatitude': 33.0,
+          'destinationLongitude': -9.0,
+        },
+        'driver': {'id': '2', 'fullName': 'Sara Ben'},
+        'vehicle': null,
+      };
+    }
     if (path == '/routes/directions') {
       expect(query?['endLat'], 33.0);
       if (failOnce) {
@@ -109,12 +131,129 @@ class _EmptyTrips extends JourneyApi {
       return {'status': 'searching', 'offers': [], 'invited': 0};
     }
     expect(path, '/trips/search');
-    expect(query?['destination'], 'Campus Nord');
+    if (query?['destination'] != null) {
+      expect(query?['destination'], 'Campus Nord');
+    }
     return {'items': []};
   }
 }
 
 void main() {
+  testWidgets(
+      'Rechercher un trajet opens results before a destination is selected',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          journeyApiProvider.overrideWithValue(_EmptyTrips()),
+          currentLocationProvider.overrideWith(
+              (_) async => const MapLocation(latitude: 30, longitude: -9)),
+          myReservationsProvider.overrideWith((_) async => []),
+          tripSearchProvider.overrideWith((_, filter) async =>
+              const TripSearchPageResult(
+                  items: [],
+                  pagination: TripSearchPagination(
+                      page: 1, limit: 50, total: 0, totalPages: 0))),
+        ],
+        child: const MaterialApp(
+            home: Scaffold(
+                body: PassengerHome(
+                    displayName: 'Lina',
+                    userId: 'passenger-1',
+                    verified: true)))));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    final action = find.text('Rechercher un trajet');
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PassengerSearchResults), findsOneWidget);
+    expect(find.text('Trips published by drivers'), findsOneWidget);
+  });
+
+  testWidgets('selected destination reaches search results and trip details',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'passenger.destinations.passenger-1': [
+        jsonEncode(['Campus Nord', 'Campus Nord', 33.0, -9.0])
+      ],
+    });
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final trip = SearchTripResult(
+      id: 'nearby-trip',
+      status: 'published',
+      origin: 'Centre',
+      destination: 'Campus Nord',
+      departureAt: DateTime.now().add(const Duration(days: 1)),
+      availableSeats: 3,
+      capacity: 4,
+      contributionDh: 12,
+      originLatitude: 30.53,
+      originLongitude: -9,
+      destinationLatitude: 33,
+      destinationLongitude: -9,
+      driver: const SearchTripDriver(
+        id: '2',
+        fullName: 'Sara Ben',
+        university: null,
+        universityVerified: true,
+      ),
+      vehicle: null,
+    );
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          journeyApiProvider.overrideWithValue(_EmptyTrips()),
+          currentLocationProvider.overrideWith(
+              (_) async => const MapLocation(latitude: 30, longitude: -9)),
+          myReservationsProvider.overrideWith((_) async => []),
+          tripSearchProvider.overrideWith((_, filter) async =>
+              TripSearchPageResult(
+                  items: [trip],
+                  pagination: const TripSearchPagination(
+                      page: 1, limit: 50, total: 1, totalPages: 1))),
+        ],
+        child: const MaterialApp(
+            home: Scaffold(
+                body: PassengerHome(
+                    displayName: 'Lina',
+                    userId: 'passenger-1',
+                    verified: true)))));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'Campus Nord');
+    await tester.pump(const Duration(milliseconds: 100));
+    final suggestion = find.ancestor(
+        of: find.text('Campus Nord'), matching: find.byType(ListTile));
+    expect(suggestion, findsWidgets);
+    await tester.tap(suggestion.first);
+    await tester.pumpAndSettle();
+
+    final search = find.text('Rechercher un trajet');
+    await tester.ensureVisible(search);
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    expect(find.byType(TripSearchPage), findsOneWidget);
+
+    await tester.tap(find.text('Trouver des trajets'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PassengerSearchResults), findsOneWidget);
+    expect(find.text('Voir les détails et réserver'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Voir les détails et réserver'));
+    await tester.tap(find.text('Voir les détails et réserver'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RideJourney), findsOneWidget);
+  });
+
   test('web route paint follows the bend and leaves the direct chord clear',
       () async {
     final recorder = ui.PictureRecorder();
