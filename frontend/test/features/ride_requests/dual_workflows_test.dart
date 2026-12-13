@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:smartcar/features/trip_search/presentation/pages/trip_search_page.dart';
 import 'package:smartcar/features/trip_search/presentation/providers/trip_search_provider.dart';
 import 'package:smartcar/features/trip_search/domain/entities/search_trips.dart';
+import 'package:smartcar/features/trip_search/domain/entities/passenger_search.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,11 +16,15 @@ import 'package:smartcar/features/ride_requests/widgets/journey_location_field.d
 import 'package:smartcar/features/maps/data/services/place_search_service.dart';
 import 'package:smartcar/features/maps/domain/entities/map_location.dart';
 import 'package:smartcar/features/maps/domain/entities/place_suggestion.dart';
+import 'package:smartcar/features/maps/domain/entities/road_route.dart';
 
 class TestRequests extends RideRequestApi {
   TestRequests() : super(Dio(), () async => 'test-token');
   final calls = <String>[];
   List<Map<String, dynamic>> rows = [];
+  Map<String, dynamic>? submitted;
+  Map<String, dynamic> createdRequest = {'id': 'request-created'};
+  bool duplicate = false;
   bool fail = false;
   @override
   Future<Response<dynamic>> send(String method,
@@ -32,6 +37,15 @@ class TestRequests extends RideRequestApi {
       rows = [
         for (final row in rows) {...row, 'status': 'CANCELLED'}
       ];
+    }
+    if (method == 'POST' && action.isEmpty) {
+      submitted = data;
+      return Response(
+          requestOptions: RequestOptions(path: action),
+          data: duplicate
+              ? {'duplicate': true, 'request': createdRequest}
+              : createdRequest,
+          statusCode: duplicate ? 200 : 201);
     }
     return Response(
         requestOptions: RequestOptions(path: action),
@@ -193,6 +207,64 @@ void main() {
     expect(find.text('Trips published by drivers'), findsOneWidget);
     expect(find.text('Search a Trip'), findsOneWidget);
     expect(api.calls, isEmpty);
+  });
+  testWidgets('a no-match search confirms and publishes the selected journey',
+      (tester) async {
+    final api = TestRequests();
+    final departure = DateTime.now().add(const Duration(days: 2));
+    const search = PassengerSearch(
+      origin: MapLocation(latitude: 30.4, longitude: -9.6),
+      destination: PlaceSuggestion(
+          name: 'Fac De Sciences',
+          address: 'Agadir',
+          location: MapLocation(latitude: 30.42, longitude: -9.62),
+          category: 'university',
+          importance: 1,
+          searchText: 'fac de sciences'),
+      route: RoadRoute(
+        distanceMeters: 800,
+        distanceKm: 0.8,
+        durationSeconds: 120,
+        durationMinutes: 2,
+        points: [
+          MapLocation(latitude: 30.4, longitude: -9.6),
+          MapLocation(latitude: 30.42, longitude: -9.62),
+        ],
+      ),
+      userId: 'passenger',
+    );
+    await tester.pumpWidget(ProviderScope(overrides: [
+      rideRequestApiProvider.overrideWithValue(api),
+      tripSearchProvider.overrideWith((ref, filter) async =>
+          const TripSearchPageResult(
+              items: [],
+              pagination: TripSearchPagination(
+                  page: 1, limit: 50, total: 0, totalPages: 0))),
+    ], child: MaterialApp(home: PassengerSearchResults(
+      search: search,
+      departure: departure,
+    ))));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Send Request to Drivers'));
+    await tester.pumpAndSettle();
+    expect(find.text('No rides available yet'), findsOneWidget);
+    expect(find.text('Fac De Sciences'), findsOneWidget);
+    await tester.tap(find.text('Send Request to Drivers'));
+    await tester.pumpAndSettle();
+
+    expect(api.submitted, isNotNull);
+    expect(api.submitted, containsPair('origin', 'Current location'));
+    expect(api.submitted, containsPair('destination', 'Fac De Sciences'));
+    expect(api.submitted, containsPair('originLatitude', 30.4));
+    expect(api.submitted, containsPair('destinationLongitude', -9.62));
+    expect(api.submitted, containsPair('seats', 1));
+    expect(api.submitted!['departureAt'], departure.toUtc().toIso8601String());
+    expect(find.text('Request Sent Successfully!'), findsOneWidget);
+
+    await tester.tap(find.text('View My Requests'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Trip Requests'), findsOneWidget);
   });
   testWidgets(
       'trip filters only search driver trips and never publish an empty search',
