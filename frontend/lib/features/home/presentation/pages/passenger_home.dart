@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/passenger_ride_options.dart';
 import '../../../ride_requests/ride_requests.dart';
 import 'passenger_route_overlay.dart';
 import 'dart:convert';
@@ -399,10 +400,25 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
   Widget header() {
     final name = widget.displayName?.trim().split(RegExp(r'\s+')).first ?? '';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(name.isEmpty ? 'Bonjour' : 'Bonjour, $name', style: _title(24)),
-      const SizedBox(height: 3),
-      Text('Prêt à trouver votre prochain trajet ?', style: _body(14))
+      if (name.isNotEmpty) Text(name, style: _body(14, _lavender)),
+      const SizedBox(height: 4),
+      Text('Where do you want to go?', style: _title(24)),
+      const SizedBox(height: 6),
+      Text('Find your next ride or request a driver for your journey.',
+          style: _body(14)),
     ]);
+  }
+
+  Future<void> _planJourney({bool explore = false}) async {
+    final published = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => PublishRideRequestPage(exploreTrips: explore)));
+    if (published == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Request sent to drivers.'),
+          action: SnackBarAction(
+              label: 'My Trip Requests',
+              onPressed: () => open(const MyRideRequestsPage()))));
+    }
   }
 
   Widget mapActions() {
@@ -439,7 +455,10 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
       if (!_routing) _retryRoute();
       return;
     }
-    open(TripSearchPage(
+    open(PassengerSearchResults(
+        seats: 1,
+        budget: null,
+        departure: null,
         search: PassengerSearch(
             origin: start,
             destination: place,
@@ -467,7 +486,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text('Rechercher un trajet', style: _title(15)),
+                      Text('Find a Trip', style: _title(15)),
                       const SizedBox(height: 3),
                       Text(
                           _routing
@@ -603,13 +622,13 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
     return LayoutBuilder(builder: (context, box) {
       final height = box.maxHeight;
       final safe = MediaQuery.paddingOf(context);
-      final rest = ((336 +
+      final rest = ((590 +
                   (selected == null ? 0 : -24) +
                   safe.bottom +
                   (location.hasError && selected == null ? 48 : 0) +
                   (MediaQuery.sizeOf(context).width < 360 ? 26 : 0)) /
               MediaQuery.sizeOf(context).height)
-          .clamp(.26, .64)
+          .clamp(.40, .86)
           .toDouble();
       _rest = rest;
       final content =
@@ -634,22 +653,13 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
         if (!focus.hasFocus && !keyboard && selected == null) ...[
           header(),
           const SizedBox(height: 16),
-          rideAction(result.hasValue ? nearby.length : null),
+          PassengerRideOptions(
+              onRequest: () => _planJourney(),
+              onExplore: () => _planJourney(explore: true)),
           TextButton.icon(
-            icon: const Icon(Icons.add_road),
-            label: const Text('Request a ride'),
-            onPressed: () async {
-              final published = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(builder: (_) => const PublishRideRequestPage()),
-              );
-              if (published == true && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Request published. Once accepted, it appears in My Rides.'),
-                ));
-              }
-            },
-          ),
-          TextButton.icon(icon: const Icon(Icons.list_alt), label: const Text('My ride requests'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyRideRequestsPage()))),
+              icon: const Icon(Icons.list_alt),
+              label: const Text('My Trip Requests'),
+              onPressed: () => open(const MyRideRequestsPage())),
           const SizedBox(height: 14)
         ],
         KeyedSubtree(

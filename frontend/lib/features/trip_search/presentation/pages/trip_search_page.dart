@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../reservations/presentation/pages/ride_journey.dart';
 import '../../domain/entities/passenger_search.dart';
+import '../../domain/entities/trip_search_filter.dart';
 import '../../domain/entities/search_trips.dart';
 import '../providers/trip_search_provider.dart';
 
@@ -34,15 +35,32 @@ String _when(DateTime departure) =>
     DateFormat('dd/MM/yyyy · HH:mm').format(departure.toLocal());
 
 Future<List<SearchTripResult>> _fetch(WidgetRef ref, PassengerSearch search,
-    {required int seats, double? budget, DateTime? departure}) async {
+    {required int seats,
+    double? budget,
+    DateTime? departure,
+    bool dateOnly = false}) async {
   final found = <String, SearchTripResult>{};
   for (var page = 1; ref.context.mounted; page++) {
-    final filter =
-        search.filter(page, seats: seats, budget: budget, departure: departure);
+    final filter = dateOnly && departure != null
+        ? TripSearchFilter(
+            page: page,
+            limit: 50,
+            originPoint: search.origin,
+            destinationPoint: search.destination.location,
+            destination: search.destination.name.length <= 255
+                ? search.destination.name
+                : null,
+            minSeats: seats,
+            maxPrice: budget,
+            date: DateFormat('yyyy-MM-dd').format(departure))
+        : search.filter(page,
+            seats: seats, budget: budget, departure: departure);
     final response = await ref.read(tripSearchProvider(filter).future);
     for (final item in response.items) {
       if (search.matches(item,
-          seats: seats, budget: budget, departure: departure)) {
+          seats: seats,
+          budget: budget,
+          departure: dateOnly ? null : departure)) {
         found[item.id] = item;
       }
     }

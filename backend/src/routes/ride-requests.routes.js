@@ -13,13 +13,27 @@ const reservations = require('../repositories/reservations/reservations.reposito
 const { publishRequestedRide } = require('../services/trips/trips.service');
 
 const Trip = require('../models/trip');
+const Vehicle = require('../models/vehicle');
+const routing = require('../services/routing/routing.service');
+const pricing = require('../services/trips/trip-pricing.service');
+const profilePhoto = require('../services/trips/driver-photo');
+const isPending = request => ['OPEN', 'PENDING'].includes(request.status);
+const participant = { model: User, as: 'passenger', attributes: ['fullName', 'university'] };
 const notify = require('../services/reservations/ride-notifications');
 const router = express.Router();
 const createSchema = tripSchema.keys({
   vehicleId: Joi.forbidden(),
+  seats: Joi.number().integer().min(1).max(4).required(),
   origin: Joi.string().trim().max(255).required(),
   destination: Joi.string().trim().max(255).required(),
-  contributionDh: Joi.number().integer().min(0).max(40).required(),
+  contributionDh: Joi.number().precision(2).min(0).max(40).optional(),
+  originAddress: Joi.string().trim().max(500).allow('').optional(),
+  destinationAddress: Joi.string().trim().max(500).allow('').optional(),
+  notes: Joi.string().trim().max(1000).allow('').default(''),
+  originLatitude: Joi.number().min(-90).max(90).required(),
+  originLongitude: Joi.number().min(-180).max(180).required(),
+  destinationLatitude: Joi.number().min(-90).max(90).required(),
+  destinationLongitude: Joi.number().min(-180).max(180).required(),
 }).and('originLatitude', 'originLongitude').and('destinationLatitude', 'destinationLongitude');
 const acceptSchema = Joi.object({ vehicleId: Joi.string().guid().required() }).required();
 const openMatchStatuses = ['pending', 'searching', 'offers_received'];
@@ -34,7 +48,11 @@ function serialize(request) {
   return { id, origin, destination, departureAt, seats,
     contributionDh: Number(contributionDh), passengerName: passenger?.fullName, passengerUniversity: passenger?.university,
     creatorId: request.passengerId, creatorRole: request.creatorRole,
-    status: request.status === 'OPEN' && Date.parse(departureAt) <= Date.now() ? 'EXPIRED' : request.status,
+    status: isPending(request) ? (Date.parse(departureAt) <= Date.now() ? 'EXPIRED' : 'PENDING') : request.status,
+    originAddress: request.originAddress, destinationAddress: request.destinationAddress,
+    notes: request.notes, createdAt: request.createdAt, acceptedAt: request.acceptedAt,
+    routeDistanceKm: request.routeDistanceKm, routeDurationMinutes: request.routeDurationMinutes,
+    routeGeometry: request.routeGeometry,
     acceptedTripId: request.acceptedTripId,
     originLatitude: request.originLatitude, originLongitude: request.originLongitude,
     destinationLatitude: request.destinationLatitude, destinationLongitude: request.destinationLongitude };
@@ -62,18 +80,19 @@ async function confirmRide(uid, passengerId, details, vehicleId, transaction, re
   const reservation = await reservations.createBooking({
     tripId: trip.id, passengerId, seatsBooked: details.seats,
     offeredPrice: details.contributionDh, acceptedPrice: details.contributionDh,
-    ...(requestGroup && {
-      requestGroup, pickupAddress: details.origin, destinationAddress: details.destination,
-      pickupLatitude: details.originLatitude, pickupLongitude: details.originLongitude,
-      destinationLatitude: details.destinationLatitude, destinationLongitude: details.destinationLongitude,
-    }),
+    ...(requestGroup && { requestGroup }),
+    pickupAddress: details.originAddress || details.origin, destinationAddress: details.destinationAddress || details.destination,
+    pickupLatitude: details.originLatitude, pickupLongitude: details.originLongitude,
+    destinationLatitude: details.destinationLatitude, destinationLongitude: details.destinationLongitude,
   }, transaction, 'CONFIRMED');
+  const driverId = await requireDriver(uid, transaction);
+  notify(transaction, driverId, reservation.id, 'request_driver_confirmed');
   return { tripId: trip.id, reservationId: reservation.id };
 }
 
 async function requireDriver(uid, transaction) {
   const id = await reservations.resolveVerifiedUserId(uid, transaction);
-  const driver = await User.findByPk(id, { transaction, attributes: ['role'] });
+  const driver = await User.findByPk(id, { transaction, attributes: ['role'], lock: transaction?.LOCK.UPDATE });
   if (driver?.role !== 'DRIVER') fail(403, 'Activate Driver mode first');
   return id;
 }
@@ -90,7 +109,15 @@ router.post('/', validate(createSchema), asyncHandler(async (req, res) => {
     fail(400, 'Origin and destination must be different');
   }
   if (Date.parse(details.departureAt) <= Date.now()) fail(400, 'Departure must be in the future');
-  const request = await RideRequest.create({ ...details, passengerId });
+  if (details.originLatitude === details.destinationLatitude && details.originLongitude === details.destinationLongitude) {
+    fail(400, 'Pickup and destination must be different');
+  }
+  const route = await routing.directions({ startLat: details.originLatitude, startLng: details.originLongitude,
+    endLat: details.destinationLatitude, endLng: details.destinationLongitude });
+  const estimate = pricing.calculate({ distanceMeters: route.distanceMeters, vehicleType: 'CAR', fuelType: 'ESSENCE' });
+  const request = await RideRequest.create({ ...details, passengerId, status: 'PENDING',
+    contributionDh: details.contributionDh ?? estimate.contributionDh,
+    routeDistanceKm: route.distanceKm, routeDurationMinutes: route.durationMinutes, routeGeometry: route.geometry });
   res.status(201).json(serialize(request));
 }));
 
@@ -99,10 +126,13 @@ router.get('/me', asyncHandler(async (req, res) => {
   const requests = await RideRequest.findAll({ where: { passengerId }, order: [['departureAt', 'DESC']] });
   const result = await Promise.all(requests.map(async (request) => {
     const trip = request.acceptedTripId ? await Trip.findByPk(request.acceptedTripId, {
-      include: [{ model: User, as: 'driver', attributes: ['id', 'fullName', 'university'] }],
+      include: [{ model: User, as: 'driver', attributes: ['id', 'fullName', 'university'] },
+        { model: Vehicle, as: 'vehicle', attributes: ['id', 'make', 'model', 'color', 'passengerCapacity', 'vehicleType'] }],
     }) : null;
-    return { ...serialize(request), trip: trip ? {
-      id: trip.id, status: trip.status, driver: trip.driver,
+    const booking = trip ? await Booking.findOne({ where: { tripId: trip.id, passengerId }, attributes: ['id'] }) : null;
+    return { ...serialize(request), reservationId: booking?.id, trip: trip ? {
+      id: trip.id, status: trip.status, driver: trip.driver, vehicle: trip.vehicle,
+      response: { requestId: request.id, driverId: trip.driverId, tripId: trip.id, status: 'ACCEPTED', createdAt: request.acceptedAt },
       origin: trip.origin, destination: trip.destination, departureAt: trip.departureAt,
       contributionDh: Number(trip.contributionDh),
     } : null };
@@ -110,12 +140,23 @@ router.get('/me', asyncHandler(async (req, res) => {
   res.json(result);
 }));
 
+router.get('/:id', asyncHandler(async (req, res) => {
+  const userId = await reservations.resolveVerifiedUserId(req.user.uid);
+  const request = await RideRequest.findByPk(req.params.id, { include: [participant] });
+  if (!request) fail(404, 'Ride request not found');
+  if (request.passengerId !== userId) {
+    await requireDriver(req.user.uid);
+    if (!isPending(request) || request.acceptedTripId || Date.parse(request.departureAt) <= Date.now()) fail(404, 'Ride request not found');
+  }
+  res.json({ ...serialize(request), passengerPhoto: await profilePhoto(request.passengerId) });
+}));
+
 router.post('/:id/cancel', validate(Joi.object({}).unknown(false)), asyncHandler(async (req, res) => {
   const passengerId = await reservations.resolveVerifiedUserId(req.user.uid);
   const result = await reservations.transaction(async (transaction) => {
     const request = await RideRequest.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!request || request.passengerId !== passengerId) fail(404, 'Ride request not found');
-    if (request.status !== 'OPEN' || request.acceptedTripId || Date.parse(request.departureAt) <= Date.now()) {
+    if (!isPending(request) || request.acceptedTripId || Date.parse(request.departureAt) <= Date.now()) {
       fail(409, 'Only open future requests can be cancelled');
     }
     await request.update({ status: 'CANCELLED' }, { transaction });
@@ -131,11 +172,10 @@ router.get('/', asyncHandler(async (req, res) => {
     include: [{ model: User, as: 'passenger', attributes: ['fullName', 'university'], required: true,
       where: openPassenger }],
     order: [['departureAt', 'ASC'], ['id', 'ASC']],
-    limit: 50,
   }), RideMatch.findAll({
     where: { status: openMatchStatuses, bookingId: null, passengerId: { [Op.ne]: driverId } },
     order: [['createdAt', 'DESC'], ['id', 'ASC']],
-    attributes: ['id', 'itinerary', 'passengerId'],
+    attributes: ['id', 'itinerary', 'passengerId', 'createdAt'],
   })]);
   const passengers = matches.length ? await User.findAll({
     where: { ...openPassenger, id: [...new Set(matches.map((match) => match.passengerId))] },
@@ -148,11 +188,19 @@ router.get('/', asyncHandler(async (req, res) => {
     if (details && names.has(match.passengerId)) {
       available.push({ source: 'matching', id: match.id, origin: details.origin,
         destination: details.destination, departureAt: details.departureAt, seats: details.seats,
-        contributionDh: details.contributionDh, passengerName: names.get(match.passengerId) });
+        ...details, contributionDh: details.contributionDh, passengerName: names.get(match.passengerId),
+        status: 'PENDING', creatorId: match.passengerId, creatorRole: 'PASSENGER',
+        createdAt: match.createdAt, routeDistanceKm: match.itinerary.distanceKm,
+        routeDurationMinutes: match.itinerary.durationMinutes });
     }
-    if (available.length === 50) break;
   }
-  res.json([...available, ...requests.map(serialize)].slice(0, 50));
+  const items = [...available, ...requests.map(serialize)];
+  const photos = new Map();
+  for (const item of items) {
+    if (!photos.has(item.creatorId)) photos.set(item.creatorId, await profilePhoto(item.creatorId));
+    item.passengerPhoto = photos.get(item.creatorId);
+  }
+  res.json(items);
 }));
 
 router.post('/matching/:id/accept', validate(acceptSchema), asyncHandler(async (req, res) => {
@@ -174,6 +222,7 @@ router.post('/matching/:id/accept', validate(acceptSchema), asyncHandler(async (
       transaction,
     });
     await match.update({ status: 'accepted', bookingId: accepted.reservationId }, { transaction });
+    notify(transaction, match.passengerId, accepted.reservationId, 'request_accepted');
     return accepted;
   });
   res.status(201).json(result);
@@ -185,11 +234,12 @@ router.post('/:id/accept', validate(acceptSchema), asyncHandler(async (req, res)
     const request = await RideRequest.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!request) fail(404, 'Ride request not found');
     if (request.passengerId === driverId) fail(403, 'You cannot accept your own ride request');
-    if (request.status !== 'OPEN' || request.acceptedTripId || Date.parse(request.departureAt) <= Date.now()) {
+    if (!isPending(request) || request.acceptedTripId || Date.parse(request.departureAt) <= Date.now()) {
       fail(409, 'This ride request is no longer available');
     }
     const accepted = await confirmRide(req.user.uid, request.passengerId, {
       passengerRequestId: request.id,
+      originAddress: request.originAddress, destinationAddress: request.destinationAddress,
       originLatitude: request.originLatitude, originLongitude: request.originLongitude,
       destinationLatitude: request.destinationLatitude, destinationLongitude: request.destinationLongitude,
       origin: request.origin,

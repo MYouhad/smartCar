@@ -89,6 +89,15 @@ async function publishRequestedRide(ownerId, details, transaction) {
   const vehicle = await lockVehicle(ownerId, details.vehicleId, transaction);
   requireApprovedVehicle(vehicle);
   validateTripDetails(details, vehicle);
+  const { Op } = require('sequelize');
+  const Trip = require('../../models/trip');
+  const driverId = await require('../../repositories/driver-owner').requireOwnerId(ownerId, transaction);
+  const minute = Math.floor(Date.parse(details.departureAt) / 60000) * 60000;
+  const conflict = await Trip.findOne({ where: { driverId, [Op.or]: [
+    { status: 'in_progress' },
+    { status: 'published', departureAt: { [Op.gte]: new Date(minute), [Op.lt]: new Date(minute + 60000) } },
+  ] }, attributes: ['id'], transaction });
+  if (conflict) throw tripError(409, 'You already have an active trip or a trip at this departure time');
   // The agreed price remains fixed. Regular publications use automatic pricing.
   return tripsRepository.create(ownerId, {
     ...details,

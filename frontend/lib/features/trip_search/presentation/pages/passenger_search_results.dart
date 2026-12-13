@@ -6,11 +6,13 @@ class PassengerSearchResults extends ConsumerStatefulWidget {
       required this.search,
       required this.seats,
       required this.budget,
-      required this.departure});
+      required this.departure,
+      this.dateOnly = false});
   final PassengerSearch search;
   final int seats;
   final double? budget;
   final DateTime? departure;
+  final bool dateOnly;
   @override
   ConsumerState<PassengerSearchResults> createState() =>
       _PassengerSearchResultsState();
@@ -29,7 +31,8 @@ class _PassengerSearchResultsState
     rows = _fetch(ref, widget.search,
         seats: widget.seats,
         budget: widget.budget,
-        departure: widget.departure);
+        departure: widget.departure,
+        dateOnly: widget.dateOnly);
   }
 
   Future<void> _open(SearchTripResult trip) async {
