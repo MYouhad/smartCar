@@ -1,3 +1,11 @@
+import 'dart:convert';
+import 'package:maplibre/maplibre.dart' show Marker, Geographic;
+import 'package:dio/dio.dart' show DioException;
+import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../home/presentation/pages/passenger_home.dart' show CampusMap;
+import '../../../reservations/data/journey_api.dart';
+import '../../../reservations/presentation/providers/reservation_provider.dart';
+import '../providers/matching_controller.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +16,7 @@ import '../../domain/entities/search_trips.dart';
 import '../providers/trip_search_provider.dart';
 
 part 'passenger_search_results.dart';
+part 'ride_matching.dart';
 
 const _bg = Color(0xff160B24),
     _card = Color(0xff28183B),
@@ -49,6 +58,68 @@ class TripSearchPage extends ConsumerStatefulWidget {
 }
 
 class _TripSearchPageState extends ConsumerState<TripSearchPage> {
+  bool submitting = false;
+  MatchRequest? retry;
+  Future<void> _submit() async {
+    if (submitting) return;
+    final price = amount(adjustmentDh);
+    if (price <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Choisissez un budget supérieur à zéro.')));
+      return;
+    }
+    final request = retry != null &&
+            retry!.search == widget.search &&
+            retry!.price == price &&
+            retry!.seats == seats &&
+            retry!.departure == departure
+        ? retry!
+        : MatchRequest(widget.search, price, seats, departure);
+    final approved = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+                scrollable: true,
+                backgroundColor: _card,
+                title: Text('Envoyer la demande ?', style: _type(21)),
+                content: Text(
+                    '${request.search.destination.name}\n${request.seats} × ${_money(price)} DH · ${_money(price * request.seats)} DH au total\nVotre position de départ et votre destination seront partagées avec les conducteurs compatibles.',
+                    style: _type(15, color: _sub)),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(c),
+                      child: const Text('Retour')),
+                  FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: _primary),
+                      onPressed: () => Navigator.pop(c, true),
+                      child: const Text('Envoyer'))
+                ]));
+    if (!mounted || approved != true || submitting) return;
+    setState(() => submitting = true);
+    retry = request;
+    try {
+      final response = await request.submit(ref.read(journeyApiProvider));
+      if (!mounted) return;
+      retry = null;
+      await Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+              builder: (_) =>
+                  RideMatching(request: request, initial: response)));
+      if (mounted) setState(_reload);
+    } catch (e) {
+      if (!mounted) return;
+      final code = e is DioException ? e.response?.statusCode : null;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(switch (code) {
+        401 || 403 => 'Connectez-vous avec un compte universitaire vérifié.',
+        400 => 'Vérifiez le prix et le trajet.',
+        _ => 'Envoi impossible. Réessayez.'
+      })));
+    } finally {
+      if (mounted) setState(() => submitting = false);
+    }
+  }
+
   int seats = 1;
   int adjustmentDh = 0;
   int get baseCents => (estimate * 100).round();
@@ -311,7 +382,27 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
                           Text('Votre trajet',
                               style: _type(19, weight: FontWeight.w700)),
                           const SizedBox(height: 12),
-                          _summary()
+                          _summary(),
+                          TextButton(
+                              onPressed: loading || submitting
+                                  ? null
+                                  : () async {
+                                      await Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  PassengerSearchResults(
+                                                      search: widget.search,
+                                                      seats: seats,
+                                                      budget: ceiling,
+                                                      departure: departure)));
+                                      if (!mounted) return;
+                                      setState(() {
+                                        offers = _fetch(ref, widget.search,
+                                            seats: 1, departure: departure);
+                                      });
+                                    },
+                              child: Text('Voir les trajets publiés',
+                                  style: _type(14, color: _lavender)))
                         ])))),
             bottomNavigationBar: SafeArea(
                 top: false,
@@ -326,23 +417,9 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
                             minimumSize: const Size.fromHeight(56),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16))),
-                        onPressed: loading
-                            ? null
-                            : () async {
-                                await Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                        builder: (_) => PassengerSearchResults(
-                                            search: widget.search,
-                                            seats: seats,
-                                            budget: ceiling,
-                                            departure: departure)));
-                                if (!mounted) return;
-                                setState(() {
-                                  offers = _fetch(ref, widget.search,
-                                      seats: 1, departure: departure);
-                                });
-                              },
-                        child: Text('Trouver des trajets',
+                        onPressed: submitting ? null : _submit,
+                        child: Text(
+                            submitting ? 'Envoi…' : 'Trouver des trajets',
                             style: _type(17, weight: FontWeight.w700),
                             textAlign: TextAlign.center)))));
       });

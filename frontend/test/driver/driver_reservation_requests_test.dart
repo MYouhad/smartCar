@@ -7,7 +7,8 @@ import 'package:smartcar/features/driver/data/driver_reservation_repository.dart
 import 'package:smartcar/features/driver/presentation/pages/driver_home_page.dart';
 import 'package:smartcar/features/driver/presentation/pages/driver_reservation_requests_page.dart';
 
-DriverReservationRequest request(String name, {int seats = 1, int? rate = 15}) =>
+DriverReservationRequest request(String name,
+        {int seats = 1, double? rate = 15}) =>
     DriverReservationRequest(
       id: name,
       passengerName: name,
@@ -47,14 +48,14 @@ void main() {
   testWidgets('shows the total for booked seats, including free requests',
       (tester) async {
     final repository = DemoDriverReservationRepository([
-      request('Salma', seats: 2),
+      request('Salma', seats: 2, rate: 15.67),
       request('Omar', seats: 2, rate: 0),
       request('Aya', seats: 2, rate: null),
     ]);
     await openRequests(tester, repository);
-    expect(find.text('30 DH\n15 DH / seat'), findsOneWidget);
+    expect(find.text('31.34 DH estimated\n15.67 DH / person'), findsOneWidget);
 
-    for (final label in ['Free', 'Not provided']) {
+    for (final label in ['Free', 'Calculating']) {
       final accept = find.byTooltip('Accept request');
       await tester.ensureVisible(accept);
       await tester.tap(accept);

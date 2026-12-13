@@ -41,8 +41,9 @@ class _DriverOffersState extends State<DriverOffers> {
           fontSize: size,
           fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
           height: 1.36);
-  int fare(RideData r) => r['driver_price'];
-  int delta(RideData r) => fare(r) - (r['offered_price'] as int);
+  num fare(RideData r) => r['driver_price'];
+  num delta(RideData r) =>
+      num.parse((fare(r) - (r['offered_price'] as num)).toStringAsFixed(2));
   double stars(RideData r) => double.tryParse('${r["rating"]}') ?? -1;
   DateTime departure(RideData r) =>
       DateTime.parse(r['trip']['departureAt']).toLocal();

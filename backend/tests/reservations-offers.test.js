@@ -40,7 +40,7 @@ test('legacy driver accept only quotes a negotiated booking',async()=>{
   trip.departureAt=new Date(0);
   await expect(service.respond('p','b',25,true)).rejects.toMatchObject({statusCode:409});
 });
-test.each([0,-1,1.25,null,undefined])('invalid fare %s is rejected',price=>{
+test.each([0,-1,1.255,null,undefined])('invalid fare %s is rejected',price=>{
   expect(schema.price.validate({price}).error).toBeDefined();
 });
 

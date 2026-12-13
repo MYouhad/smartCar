@@ -24,9 +24,9 @@ function serializeReservation(booking, { reviewedTripIds = new Set(), confirmedS
     id: booking.id,
     tripId: booking.tripId,
     passengerId: booking.passengerId,
-    offered_price: booking.offeredPrice,
-    driver_price: booking.driverPrice,
-    accepted_price: booking.acceptedPrice,
+    offered_price: booking.offeredPrice == null ? null : Number(booking.offeredPrice),
+    driver_price: booking.driverPrice == null ? null : Number(booking.driverPrice),
+    accepted_price: booking.acceptedPrice == null ? null : Number(booking.acceptedPrice),
     requestGroup: booking.requestGroup,
     arrivedAt: booking.arrivedAt,
     startedAt: booking.startedAt,
@@ -181,17 +181,20 @@ async function findTripForUpdate(tripId, transactionHandle) {
 async function findTripAndBookingForUpdate(bookingId, transactionHandle) {
   // The trip ID is immutable. Discover it without taking a booking lock.
   const candidate = await Booking.findByPk(bookingId, {
-    attributes: ['tripId'],
+    attributes: ['tripId', 'requestGroup'],
     transaction: transactionHandle,
   });
   if (!candidate) return {};
+  // Serialize competing confirmations and cancellation before locking individual trips.
+  const match = candidate.requestGroup ? await require('../../models/ride-match')
+    .findByPk(candidate.requestGroup, { transaction: transactionHandle, lock: transactionHandle.LOCK.UPDATE }) : null;
   const trip = await findTripForUpdate(candidate.tripId, transactionHandle);
   if (!trip) return {};
   const booking = await Booking.findByPk(bookingId, {
     transaction: transactionHandle,
     lock: transactionHandle.LOCK.UPDATE,
   });
-  return { trip, booking };
+  return { trip, booking, match };
 }
 
 async function findActiveBookingForPassenger(tripId, passengerId, transactionHandle) {

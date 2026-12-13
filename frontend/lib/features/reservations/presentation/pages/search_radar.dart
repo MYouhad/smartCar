@@ -27,7 +27,7 @@ class SearchRadar extends StatelessWidget {
   final RideData ride;
   final int requests, responses;
   final bool online;
-  final ValueChanged<int>? onPrice;
+  final ValueChanged<num>? onPrice;
   final VoidCallback onCancel, onView, onDrivers;
 
   @override
@@ -40,8 +40,8 @@ class SearchRadar extends StatelessWidget {
     final soft = dark ? const Color(0xff203b51) : const Color(0xffe3f0f8);
     final narrow = MediaQuery.sizeOf(context).width < 365;
     final trip = ride['trip'];
-    final int? negotiatedPrice = (ride['offered_price'] as num?)?.toInt();
-    final int price =
+    final negotiatedPrice = ride['offered_price'] as num?;
+    final num price =
         negotiatedPrice ?? ((trip['contributionDh'] as num?)?.ceil() ?? 0);
     final int seats = (ride['seatsBooked'] as num).toInt();
     final String origin = trip['origin'], destination = trip['destination'];

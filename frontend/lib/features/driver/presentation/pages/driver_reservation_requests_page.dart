@@ -1,4 +1,5 @@
 import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
+import '../../../maps/data/datasources/maps_remote_datasource.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -127,10 +128,12 @@ class _RequestsScreenState extends State<_RequestsScreen> {
           request.offeredPrice != null &&
           repository is ApiDriverReservationRepository) {
         var quote = request.offeredPrice!;
-        final price = await showDialog<int>(
+        bool share = false;
+        final price = await showDialog<num>(
             context: context,
             builder: (c) => StatefulBuilder(
                 builder: (c, update) => AlertDialog(
+                        scrollable: true,
                         title: const Text('Reply with a fare'),
                         content:
                             Column(mainAxisSize: MainAxisSize.min, children: [
@@ -138,18 +141,30 @@ class _RequestsScreenState extends State<_RequestsScreen> {
                               'Passenger offered ${request.offeredPrice} MAD per seat. They must confirm your reply.'),
                           TextFormField(
                               initialValue: '${request.offeredPrice}',
-                              keyboardType: TextInputType.number,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               decoration: const InputDecoration(
                                   labelText: 'Your price · MAD per seat'),
-                              onChanged: (v) =>
-                                  update(() => quote = int.tryParse(v) ?? 0)),
+                              onChanged: (v) => update(() => quote =
+                                  num.tryParse(v.replaceAll(',', '.')) ?? 0)),
+                          CheckboxListTile(
+                              value: share,
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text(
+                                  'Share my current position with this passenger for 1 minute'),
+                              onChanged: (value) =>
+                                  update(() => share = value == true)),
                         ]),
                         actions: [
                           TextButton(
                               onPressed: () => Navigator.pop(c),
                               child: const Text('Back')),
                           FilledButton(
-                              onPressed: quote > 0 && quote <= 999999
+                              onPressed: quote > 0 &&
+                                      quote <= 999999 &&
+                                      quote ==
+                                          num.parse(quote.toStringAsFixed(2))
                                   ? () => Navigator.pop(c, quote)
                                   : null,
                               child: const Text('Send offer'))
@@ -158,7 +173,12 @@ class _RequestsScreenState extends State<_RequestsScreen> {
           if (mounted) setState(() => _offset = 0);
           return;
         }
-        await repository.quote(request.id, price);
+        Map<String, double>? location;
+        if (share) {
+          final p = await MapsRemoteDataSource().getCurrentLocation();
+          location = {'latitude': p.latitude, 'longitude': p.longitude};
+        }
+        await repository.quote(request.id, price, location: location);
       } else {
         await repository.decide(
           request.id,

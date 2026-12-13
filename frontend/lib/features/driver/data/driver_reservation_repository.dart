@@ -27,7 +27,7 @@ class DriverReservationRequest {
   final DateTime departureAt;
   final int seats;
   final double? contributionDh;
-  final int? offeredPrice;
+  final num? offeredPrice;
   final String? photoUrl;
   final double? rating;
   final bool isUniversityVerified;
@@ -79,9 +79,13 @@ class ApiDriverReservationRepository implements DriverReservationRepository {
       final contribution = map['offered_price'] ?? trip['contributionDh'];
       return DriverReservationRequest(
         id: map['id'] as String,
-        offeredPrice: map['offered_price'] as int?,
+        offeredPrice: map['offered_price'] as num?,
         passengerName: passenger?['fullName'] as String? ?? 'Passenger',
-        pickup: trip['origin'] as String,
+        pickup: map['offered_price'] != null &&
+                map['pickup_latitude'] != null &&
+                map['pickup_longitude'] != null
+            ? '${map["pickup_latitude"].toStringAsFixed(4)}, ${map["pickup_longitude"].toStringAsFixed(4)} → ${map["destination_address"] ?? trip["destination"]}'
+            : trip['origin'] as String,
         departureAt: DateTime.parse(trip['departureAt'] as String),
         seats: (map['seatsBooked'] as num).toInt(),
         contributionDh:
@@ -91,9 +95,11 @@ class ApiDriverReservationRepository implements DriverReservationRepository {
     }).toList();
   }
 
-  Future<void> quote(String id, int price) async {
+  Future<void> quote(String id, num price,
+      {Map<String, double>? location}) async {
     await _dio.patch('/reservations/$id/quote',
-        data: {'price': price}, options: await _authorization());
+        data: {'price': price, if (location != null) 'location': location},
+        options: await _authorization());
   }
 
   @override

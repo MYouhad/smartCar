@@ -1,3 +1,4 @@
+jest.mock('../src/models/trip-pricing-adjustment', () => ({ findAll: async () => [] }));
 const mockFindDriverId = jest.fn();
 const mockUserFindOne = jest.fn();
 const mockBookingFindAll = jest.fn();
