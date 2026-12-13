@@ -8,6 +8,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../home/presentation/widgets/app_drawer.dart';
+import '../../../messaging/domain/entities/conversation.dart';
+import '../../../messaging/presentation/pages/chat_page.dart';
+import '../../../messaging/presentation/providers/messaging_provider.dart';
 import '../../../trips/domain/entities/publish_trip.dart';
 import '../../../trips/domain/entities/trip.dart';
 import '../../../trips/presentation/pages/trip_details_page.dart';
@@ -38,6 +41,8 @@ class DriverConfirmedRidePage extends ConsumerStatefulWidget {
     this.initialReservation,
     this.repository,
     this.isPreview = false,
+    this.onChat,
+    this.onSendQuickMessage,
     this.onOpenTrip,
     this.onStartTrip,
   });
@@ -46,6 +51,8 @@ class DriverConfirmedRidePage extends ConsumerStatefulWidget {
   final Map<String, dynamic>? initialReservation;
   final ApiDriverReservationRepository? repository;
   final bool isPreview;
+  final VoidCallback? onChat;
+  final Future<void> Function(String text)? onSendQuickMessage;
   final Future<void> Function(Trip trip)? onOpenTrip;
   final Future<Trip> Function(String tripId)? onStartTrip;
 
@@ -56,10 +63,16 @@ class DriverConfirmedRidePage extends ConsumerStatefulWidget {
 
 class _DriverConfirmedRidePageState
     extends ConsumerState<DriverConfirmedRidePage> {
+  final _quickMessageController = TextEditingController(
+    text: 'Bonjour, votre trajet est confirmé !',
+  );
+
   Map<String, dynamic>? _reservation;
   ({double averageRating, int reviewCount})? _reviewSummary;
   bool _loading = true;
   bool _refreshing = false;
+  bool _openingChat = false;
+  bool _sendingMessage = false;
   bool _startingTrip = false;
   bool _openingTrip = false;
   String? _error;
@@ -106,6 +119,7 @@ class _DriverConfirmedRidePageState
   void dispose() {
     _pollTimer?.cancel();
     _departureTimer?.cancel();
+    _quickMessageController.dispose();
     super.dispose();
   }
 
@@ -306,6 +320,59 @@ class _DriverConfirmedRidePageState
             const [],
       ),
     );
+  }
+
+  Future<Conversation> _resolveConversation() async {
+    final bookingId = _r['id']?.toString() ?? widget.reservationId;
+    final items = await ref.refresh(conversationsProvider.future);
+    return items.firstWhere(
+      (item) => item.reservationId == bookingId,
+    );
+  }
+
+  Future<void> _openChat() async {
+    if (widget.onChat != null) {
+      widget.onChat!();
+      return;
+    }
+    if (_openingChat) return;
+    setState(() => _openingChat = true);
+    try {
+      final thread = await _resolveConversation();
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ChatPage(conversation: thread),
+        ),
+      );
+    } catch (_) {
+      _toast('La messagerie est indisponible pour le moment.');
+    } finally {
+      if (mounted) setState(() => _openingChat = false);
+    }
+  }
+
+  Future<void> _sendQuickMessage() async {
+    final text = _quickMessageController.text.trim();
+    if (_sendingMessage || text.isEmpty) return;
+    setState(() => _sendingMessage = true);
+    try {
+      if (widget.onSendQuickMessage != null) {
+        await widget.onSendQuickMessage!(text);
+      } else {
+        final thread = await _resolveConversation();
+        if (!mounted) return;
+        await ref.read(messageActionsProvider).send(thread, text);
+      }
+      if (mounted) {
+        _quickMessageController.clear();
+        _toast('Message envoyé à $_passengerName.');
+      }
+    } catch (_) {
+      _toast('Envoi impossible. Réessayez.');
+    } finally {
+      if (mounted) setState(() => _sendingMessage = false);
+    }
   }
 
   Future<void> _callPassenger() async {
@@ -744,12 +811,101 @@ class _DriverConfirmedRidePageState
                   label: const Text('Appeler'),
                 ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [_accentGlow, _accentPurple],
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _accentGlow.withValues(alpha: 0.32),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 48),
+                    ),
+                    onPressed: _openingChat ? null : _openChat,
+                    icon: _openingChat
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.chat_bubble_outline, size: 18),
+                    label: const Text('Message'),
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             phone ?? 'Numéro non communiqué',
             style: _type(11.5, color: _mutedText),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _quickMessageController,
+            style: _type(13.5),
+            enabled: !_sendingMessage,
+            maxLength: 500,
+            maxLines: 2,
+            minLines: 1,
+            decoration: InputDecoration(
+              counterText: '',
+              hintText: 'Message au passager',
+              hintStyle: _type(13, color: _mutedText),
+              filled: true,
+              fillColor: _bgBase,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: const BorderSide(color: _borderPurple),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: const BorderSide(color: _accentGlow, width: 1.4),
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: const BorderSide(color: _borderPurple),
+              ),
+              prefixIcon: const Icon(
+                Icons.quickreply_outlined,
+                color: _lavender,
+                size: 19,
+              ),
+              suffixIcon: IconButton(
+                onPressed: _sendingMessage ? null : _sendQuickMessage,
+                tooltip: 'Envoyer au passager',
+                icon: _sendingMessage
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _lavender,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.send_outlined,
+                        color: _lavender,
+                        size: 20,
+                      ),
+              ),
+            ),
           ),
         ],
       ),
