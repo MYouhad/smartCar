@@ -1,0 +1,174 @@
+part of 'trip_search_page.dart';
+
+class PassengerSearchResults extends ConsumerStatefulWidget {
+  const PassengerSearchResults(
+      {super.key,
+      required this.search,
+      required this.seats,
+      required this.budget,
+      required this.departure});
+  final PassengerSearch search;
+  final int seats;
+  final double? budget;
+  final DateTime? departure;
+  @override
+  ConsumerState<PassengerSearchResults> createState() =>
+      _PassengerSearchResultsState();
+}
+
+class _PassengerSearchResultsState
+    extends ConsumerState<PassengerSearchResults> {
+  late Future<List<SearchTripResult>> rows;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    rows = _fetch(ref, widget.search,
+        seats: widget.seats,
+        budget: widget.budget,
+        departure: widget.departure);
+  }
+
+  Widget _ride(SearchTripResult trip) {
+    final driver = trip.driver;
+    final vehicle = trip.vehicle;
+    return Container(
+        decoration: _panel(),
+        child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () async {
+                  await Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => RideJourney(
+                          tripId: trip.id, initialSeats: widget.seats)));
+                  if (mounted) setState(_load);
+                },
+                child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                Text(_when(trip.departureAt),
+                                    style: _type(14, color: _sub)),
+                                Text(
+                                    '${_money(trip.contributionDh!)} DH / place',
+                                    style: _type(17,
+                                        color: _lavender,
+                                        weight: FontWeight.w700))
+                              ]),
+                          const SizedBox(height: 16),
+                          _Timeline(
+                              origin: trip.origin,
+                              destination: trip.destination),
+                          const Divider(color: _raised, height: 26),
+                          Row(children: [
+                            Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Row(children: [
+                                    Flexible(
+                                        child: Text(
+                                            driver.fullName ?? 'Conducteur',
+                                            style: _type(15))),
+                                    if (driver.universityVerified)
+                                      const Padding(
+                                          padding: EdgeInsets.only(left: 5),
+                                          child: Icon(Icons.verified_rounded,
+                                              color: _lavender, size: 16))
+                                  ]),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                      [
+                                        if (vehicle != null)
+                                          '${vehicle.make} ${vehicle.model}',
+                                        '${trip.availableSeats} place${trip.availableSeats > 1 ? "s" : ""}',
+                                        'à ${widget.search.pickupDistance(trip).toStringAsFixed(1)} km'
+                                      ].join(' · '),
+                                      style: _type(13,
+                                          color: _sub, weight: FontWeight.w400))
+                                ])),
+                            const Icon(CupertinoIcons.chevron_right,
+                                size: 19, color: _lavender)
+                          ])
+                        ])))));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+          backgroundColor: _bg,
+          foregroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: Text('Trajets disponibles', style: _type(19))),
+      body: SafeArea(
+          child: _Width(
+              child: FutureBuilder<List<SearchTripResult>>(
+                  future: rows,
+                  builder: (context, snapshot) {
+                    final items = snapshot.data ?? const <SearchTripResult>[];
+                    final waiting =
+                        snapshot.connectionState != ConnectionState.done;
+                    return ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        children: [
+                          Text('Vers ${widget.search.destination.name}',
+                              style: _type(22, weight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          Text(
+                              [
+                                '${widget.seats} place${widget.seats > 1 ? "s" : ""}',
+                                if (widget.budget != null)
+                                  '${_money(widget.budget!)} DH max. par place',
+                                if (widget.departure != null)
+                                  _when(widget.departure!)
+                              ].join(' · '),
+                              style: _type(14, color: _sub)),
+                          const SizedBox(height: 18),
+                          if (waiting)
+                            const LinearProgressIndicator(
+                                color: _accent, backgroundColor: _raised)
+                          else if (snapshot.hasError || items.isEmpty)
+                            Container(
+                                decoration: _panel(),
+                                padding: const EdgeInsets.all(20),
+                                child: Column(children: [
+                                  const Icon(CupertinoIcons.car_fill,
+                                      size: 32, color: _lavender),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                      snapshot.hasError
+                                          ? 'Recherche indisponible pour le moment.'
+                                          : 'Aucun trajet ne correspond à vos critères.',
+                                      textAlign: TextAlign.center,
+                                      style: _type(16)),
+                                  const SizedBox(height: 8),
+                                  TextButton(
+                                      onPressed: () => setState(_load),
+                                      child: Text('Actualiser',
+                                          style: _type(14, color: _lavender))),
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(context),
+                                      child: Text('Modifier ma recherche',
+                                          style: _type(14, color: _lavender)))
+                                ]))
+                          else
+                            for (final trip in items)
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: _ride(trip)),
+                        ]);
+                  }))));
+}

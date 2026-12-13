@@ -16,8 +16,7 @@ final tripSearchRepositoryProvider = Provider<TripSearchRepository>((ref) {
   return ApiTripSearchRepository(dataSource);
 });
 
-final tripSearchProvider =
-    FutureProvider.family<TripSearchPageResult, TripSearchFilter>(
-        (ref, filter) {
+final tripSearchProvider = FutureProvider.autoDispose
+    .family<TripSearchPageResult, TripSearchFilter>((ref, filter) {
   return ref.watch(tripSearchRepositoryProvider).search(filter);
 });

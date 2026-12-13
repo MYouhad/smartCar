@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:dio/dio.dart';
 
@@ -14,24 +15,40 @@ class PlaceSearchService {
     String query, {
     MapLocation? near,
     CancelToken? cancelToken,
+    double? nearbyKm,
   }) async {
     final normalized = query.trim().toLowerCase();
     if (normalized.length < 2) return const [];
     final cacheKey = '${near?.latitude.toStringAsFixed(2)}:'
-        '${near?.longitude.toStringAsFixed(2)}:$normalized';
+        '${near?.longitude.toStringAsFixed(2)}:$nearbyKm:$normalized';
     final cached = _cache[cacheKey];
     if (cached != null) return cached;
 
     final params = <String, dynamic>{
       'q': query.trim(),
-      'limit': 8,
+      'limit': nearbyKm == null ? 8 : 24,
       'lang': 'fr',
       'bbox': '-13.2,27.6,-0.9,35.95',
     };
     if (near != null) {
       params['lat'] = near.latitude;
       params['lon'] = near.longitude;
-      params['zoom'] = 14;
+      params['zoom'] = nearbyKm == null ? 14 : 9;
+      if (nearbyKm != null) {
+        final delta = nearbyKm / 6371;
+        final lat = delta * 180 / math.pi;
+        final lon = math.asin(
+                (math.sin(delta) / math.cos(near.latitude * math.pi / 180))
+                    .clamp(-1, 1)) *
+            180 /
+            math.pi;
+        params['bbox'] = [
+          (near.longitude - lon).clamp(-180, 180),
+          (near.latitude - lat).clamp(-90, 90),
+          (near.longitude + lon).clamp(-180, 180),
+          (near.latitude + lat).clamp(-90, 90)
+        ].join(',');
+      }
     }
     final response = await _client.get<Map<String, dynamic>>(
       'https://photon.komoot.io/api/',
@@ -52,15 +69,33 @@ class PlaceSearchService {
     for (final row in rows) {
       if (row is! Map) continue;
       try {
-        final feature = row is Map ? row.cast<String, dynamic>() : null;
-        if (feature == null) continue;
+        final feature = row.cast<String, dynamic>();
         final place = PlaceSuggestion.fromPhotonFeature(feature);
         final key = '${place.name.toLowerCase()}:'
             '${place.location.latitude.toStringAsFixed(5)}:'
             '${place.location.longitude.toStringAsFixed(5)}';
+        if (nearbyKm != null &&
+            near != null &&
+            place.distanceFrom(near) > nearbyKm) {
+          continue;
+        }
         if (place.name.isNotEmpty && seen.add(key)) places.add(place);
       } on FormatException {
         continue;
+      }
+    }
+    // Keep intercity destinations searchable when the local query is sparse.
+    if (nearbyKm != null &&
+        near != null &&
+        (places.length < 5 ||
+            !places.any((p) => p.name.toLowerCase() == normalized))) {
+      try {
+        final wider = await search(query, near: near, cancelToken: cancelToken);
+        for (final place in wider) {
+          if (place.distanceFrom(near) > nearbyKm) places.add(place);
+        }
+      } on DioException catch (error) {
+        if (places.isEmpty || CancelToken.isCancel(error)) rethrow;
       }
     }
     final q = normalized;
@@ -68,6 +103,11 @@ class PlaceSearchService {
       r'\b(universit|university|facult|faculty|ecole|school|lycee|college|institut)\w*\b',
     ).hasMatch(q);
     places.sort((a, b) {
+      if (nearbyKm != null && near != null) {
+        final localA = a.distanceFrom(near) <= nearbyKm;
+        final localB = b.distanceFrom(near) <= nearbyKm;
+        if (localA != localB) return localA ? -1 : 1;
+      }
       final aName = a.name.toLowerCase();
       final bName = b.name.toLowerCase();
       final aExact = aName == q ? 0 : 1;

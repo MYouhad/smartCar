@@ -60,6 +60,12 @@ class TripSearchRemoteDataSource {
     return SearchTripResult(
       id: value['id'] as String,
       status: value['status'] as String,
+      originLatitude: double.tryParse(details['originLatitude'].toString()),
+      originLongitude: double.tryParse(details['originLongitude'].toString()),
+      destinationLatitude:
+          double.tryParse(details['destinationLatitude'].toString()),
+      destinationLongitude:
+          double.tryParse(details['destinationLongitude'].toString()),
       origin: details['origin'] as String,
       destination: details['destination'] as String,
       departureAt: DateTime.parse(details['departureAt'] as String),
@@ -87,6 +93,7 @@ class TripSearchRemoteDataSource {
           const [],
       driver: SearchTripDriver(
         id: driver?['id'] as String?,
+        photoUrl: driver?['photoUrl'] as String?,
         fullName: driver?['fullName'] as String?,
         university: driver?['university'] as String?,
         universityVerified: driver?['universityVerified'] == true,

@@ -20,7 +20,11 @@ const Trip = sequelize.define('Trip', {
   vehicleCategory: { type: DataTypes.ENUM('CAR', 'MOTORCYCLE'), allowNull: true },
   fuelType: { type: DataTypes.ENUM('DIESEL', 'ESSENCE'), allowNull: true },
   fuelPriceDh: { type: DataTypes.DECIMAL(6, 2), allowNull: true },
-  fuelConsumptionLPer100Km: { type: DataTypes.DECIMAL(6, 2), allowNull: true },
+  fuelConsumptionLPer100Km: {
+    type: DataTypes.DECIMAL(6, 2),
+    field: 'fuel_consumption_l_per_100_km',
+    allowNull: true,
+  },
   estimatedTotalCostDh: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
   confirmedPassengerCount: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
   totalOccupants: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 1 },

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+import 'package:smartcar/features/home/presentation/pages/passenger_route_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,15 +10,40 @@ import 'package:smartcar/features/maps/presentation/providers/maps_provider.dart
 import 'package:smartcar/features/reservations/presentation/providers/reservation_provider.dart';
 import 'package:smartcar/features/trip_search/domain/entities/search_trips.dart';
 import 'package:smartcar/features/trip_search/presentation/providers/trip_search_provider.dart';
-import 'package:smartcar/features/reservations/presentation/pages/ride_journey.dart';
+import 'package:smartcar/features/trip_search/presentation/pages/trip_search_page.dart';
 import 'package:smartcar/features/reservations/data/journey_api.dart';
 import 'package:dio/dio.dart';
+import 'package:smartcar/features/maps/data/services/place_search_service.dart';
 
 class _EmptyTrips extends JourneyApi {
-  _EmptyTrips() : super(Dio(), () async => 'test');
+  bool failOnce;
+  _EmptyTrips({this.failOnce = false}) : super(Dio(), () async => 'test');
   @override
   Future<dynamic> request(String path,
       {String method = 'GET', RideData? body, RideData? query}) async {
+    if (path == '/routes/directions') {
+      expect(query?['endLat'], 33.0);
+      if (failOnce) {
+        failOnce = false;
+        throw StateError('Sign in again');
+      }
+      return {
+        'route': {
+          'distanceMeters': 380000,
+          'distanceKm': 380,
+          'durationSeconds': 14400,
+          'durationMinutes': 240,
+          'geometry': {
+            'type': 'LineString',
+            'coordinates': [
+              [-9, 30],
+              [-8, 31],
+              [-9, 33]
+            ]
+          }
+        }
+      };
+    }
     expect(path, '/trips/search');
     expect(query?['destination'], 'Campus Nord');
     return {'items': []};
@@ -24,7 +51,52 @@ class _EmptyTrips extends JourneyApi {
 }
 
 void main() {
-  for (final width in [320.0, 390.0, 487.0]) {
+  test('web route paint follows the bend and leaves the direct chord clear',
+      () async {
+    final recorder = ui.PictureRecorder();
+    const painter =
+        PassengerRoutePainter([Offset(10, 90), Offset(50, 10), Offset(90, 90)]);
+    painter.paint(Canvas(recorder), const Size(100, 100));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(100, 100);
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    expect(data!.getUint32((10 * 100 + 50) * 4), 0xC6AAFFFF);
+    expect(data.getUint32((50 * 100 + 30) * 4), 0xC6AAFFFF);
+    expect(data.getUint32((90 * 100 + 50) * 4), 0);
+    image.dispose();
+    picture.dispose();
+  });
+
+  test(
+      '60 km local results precede intercity matches and exclude bounding box corners',
+      () async {
+    final client = Dio();
+    final boxes = <String>[];
+    Map<String, dynamic> feature(String name, double lat, double lon) => {
+          'geometry': {
+            'coordinates': [lon, lat]
+          },
+          'properties': {'name': name}
+        };
+    client.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      boxes.add(options.queryParameters['bbox'] as String);
+      handler.resolve(Response(requestOptions: options, data: {
+        'features': boxes.length == 1
+            ? [
+                feature('Campus local', 30.53, -9),
+                feature('Campus coin', 30.5, -8.5)
+              ]
+            : [feature('Campus', 33, -9)]
+      }));
+    }));
+    final service = PlaceSearchService(client);
+    final results = await service.search('Campus',
+        near: const MapLocation(latitude: 30, longitude: -9), nearbyKm: 60);
+    expect(results.map((p) => p.name), ['Campus local', 'Campus']);
+    expect(boxes.length, 2);
+    expect(double.parse(boxes.first.split(',').last), closeTo(30.54, .01));
+  });
+  for (final width in [320.0, 390.0, 487.0, 1024.0]) {
     testWidgets('Campus home shortcuts and search at $width px',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
@@ -33,61 +105,169 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
           overrides: [
-            journeyApiProvider.overrideWithValue(_EmptyTrips()),
+            journeyApiProvider
+                .overrideWithValue(_EmptyTrips(failOnce: width == 390)),
             currentLocationProvider.overrideWith(
                 (_) async => const MapLocation(latitude: 30, longitude: -9)),
             myReservationsProvider.overrideWith((_) async => []),
             tripSearchProvider.overrideWith((_, filter) async =>
-                const TripSearchPageResult(
-                    items: [],
-                    pagination: TripSearchPagination(
-                        page: 1, limit: 50, total: 0, totalPages: 0))),
+                TripSearchPageResult(
+                    items: [
+                      for (final near in [false, true])
+                        for (final fare in [
+                          12.0,
+                          if (near && width == 487) ...[9.5, 16.0]
+                        ])
+                          SearchTripResult(
+                              id: '$near-$fare',
+                              status: 'PUBLISHED',
+                              origin: near ? 'Centre' : 'Gare',
+                              destination: near ? 'Campus Nord' : 'Port',
+                              originLatitude: near ? 30.53 : 31,
+                              originLongitude: -9,
+                              destinationLatitude: near ? 33 : 30.1,
+                              destinationLongitude: -9,
+                              departureAt:
+                                  DateTime.now().add(const Duration(days: 1)),
+                              availableSeats: fare == 12 ? 2 : 1,
+                              capacity: 4,
+                              contributionDh: width == 1024 ? null : fare,
+                              driver: const SearchTripDriver(
+                                  id: '2',
+                                  fullName: 'Sara Ben',
+                                  university: null,
+                                  universityVerified: true),
+                              vehicle: null)
+                    ],
+                    pagination: const TripSearchPagination(
+                        page: 1, limit: 50, total: 2, totalPages: 1))),
           ],
           child: const MaterialApp(
-              home:
-                  Scaffold(body: PassengerHome(userId: '1', verified: true)))));
+              home: Scaffold(
+                  drawer: Drawer(child: Text('Menu')),
+                  body: PassengerHome(
+                      displayName: 'Lina Test',
+                      unread: true,
+                      userId: '1',
+                      verified: true)))));
       await tester.pumpAndSettle();
-      expect(find.text('Étudiant Certifié'), findsOneWidget);
-      await tester.tap(find.text('Amphi Condorcet'));
+      expect(find.text('Bonjour, Lina'), findsOneWidget);
+      expect(find.byType(BottomNavigationBar), findsNothing);
+      expect(
+          find.text(
+              width == 487 ? '3 trajets disponibles' : '1 trajet disponible'),
+          findsOneWidget);
+      for (final label in [
+        'Mes réservations',
+        'Historique des trajets',
+        'Trajets disponibles près de vous',
+        'Élargir la zone',
+        'Actualiser'
+      ]) {
+        expect(find.text(label), findsNothing);
+      }
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('Gare'), findsNothing);
+      await tester.tap(find.byTooltip('Open navigation menu'));
       await tester.pumpAndSettle();
+      expect(find.text('Menu'), findsOneWidget);
+      Navigator.pop(tester.element(find.text('Menu')));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(DraggableScrollableSheet);
+      expect(tester.widget<DraggableScrollableSheet>(sheet).controller!.size,
+          lessThan(.5));
+      final mapLabel = find.text('Carte disponible sur Android, iOS et Web');
+      final before = tester.getCenter(mapLabel).dy;
+      await tester.drag(find.text('Bonjour, Lina'), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(mapLabel).dy, greaterThan(before));
+      await tester.drag(find.text('Bonjour, Lina'), const Offset(0, -610));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(tester.widget<DraggableScrollableSheet>(sheet).controller!.size,
+          greaterThan(.8));
+      expect(tester.getTopLeft(find.text('Port')).dy,
+          lessThan(tester.getTopLeft(find.text('Campus Nord')).dy));
+      expect(find.text('333.6 km'), findsOneWidget);
+      await tester.tap(find.text('Campus Nord').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Gare'), findsNothing);
       expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
-          'Amphi Condorcet');
+          'Campus Nord');
+      if (width == 390) {
+        expect(find.textContaining('Session expirée').hitTestable(),
+            findsOneWidget);
+        await tester.tap(find.byTooltip('Réessayer le trajet'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.textContaining('380.0 km').hitTestable(), findsOneWidget);
       await tester.tap(find.byTooltip('Effacer'));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
           isEmpty);
-      final manage = find.text('Gérer');
-      await tester.scrollUntilVisible(manage, 170,
-          scrollable: find.byType(Scrollable).first);
-      await Scrollable.ensureVisible(tester.element(manage), alignment: 0.5);
+      await tester.tap(find.text('Campus Nord').first);
       await tester.pumpAndSettle();
-      await tester.tap(manage);
+      await tester.ensureVisible(find.text('Rechercher un trajet'));
+      await tester.pump();
+      await tester.tap(find.text('Rechercher un trajet'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).first, 'Campus Nord');
-      await tester.tap(find.text('Enregistrer'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Campus Nord'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Campus Nord'));
-      await tester.pumpAndSettle();
-      expect(find.byType(RideJourney), findsOneWidget);
-      expect(find.text('Tarification du trajet'), findsOneWidget);
-      expect(find.text('Search trips'), findsNothing);
-      expect(find.textContaining('Campus Nord'), findsOneWidget);
+      expect(find.byType(TripSearchPage), findsOneWidget);
+      expect(find.text('Votre budget par place'), findsOneWidget);
       expect(
-          find.text('Aucun départ disponible pour le moment.'), findsOneWidget);
-      expect(find.byType(Slider), findsOneWidget);
-      await Scrollable.ensureVisible(
-          tester.element(find.byTooltip('Augmenter le tarif')),
-          alignment: 0.5);
-      await tester.pump();
-      await tester.tap(find.byTooltip('Augmenter le tarif'));
-      await tester.pump();
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 10);
-      final send = find.ancestor(
-          of: find.text('Envoyer mon offre'),
-          matching: find.byWidgetPredicate((w) => w is ElevatedButton));
-      expect(tester.widget<ElevatedButton>(send).onPressed, isNull);
+          find.textContaining('Prix recommandé par SmartCar'), findsOneWidget);
+      expect(find.text('Campus Nord'), findsOneWidget);
+      expect(find.text('380.0 km'), findsOneWidget);
+      expect(find.text('240 min'), findsOneWidget);
+      expect(find.text('416,82 DH'), findsOneWidget);
+      if (width == 1024) {
+        expect(find.textContaining('Aucun trajet disponible'), findsOneWidget);
+        for (final (step, limit) in [
+          ('Ajouter une place', 4),
+          ('Retirer une place', 1),
+        ]) {
+          for (var i = 0; i < 3; i++) {
+            await tester.tap(find.byTooltip(step));
+            await tester.pump();
+          }
+          expect(find.text('$limit'), findsOneWidget);
+          expect(
+              tester
+                  .widget<IconButton>(find.byWidgetPredicate(
+                      (w) => w is IconButton && w.tooltip == step))
+                  .onPressed,
+              isNull);
+        }
+        for (final (label, count, expected) in [
+          ('Diminuer le budget', 5, '411,82 DH'),
+          ('Augmenter le budget', 15, '426,82 DH')
+        ]) {
+          for (var i = 0; i < count; i++) {
+            await tester.tap(find.byTooltip(label));
+            await tester.pump();
+          }
+          expect(find.text(expected), findsOneWidget);
+          expect(
+              tester
+                  .widget<IconButton>(find.byWidgetPredicate(
+                      (w) => w is IconButton && w.tooltip == label))
+                  .onPressed,
+              isNull);
+        }
+        return;
+      }
+      await tester.tap(find.byTooltip('Diminuer le budget'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Ajouter une place'));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('415,82 DH'), findsOneWidget);
+      await tester.tap(find.text('Trouver des trajets'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PassengerSearchResults), findsOneWidget);
+      expect(find.textContaining('2 places · 415,82 DH'), findsOneWidget);
+      expect(find.text('Centre'), findsOneWidget);
+      expect(find.text('Gare'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

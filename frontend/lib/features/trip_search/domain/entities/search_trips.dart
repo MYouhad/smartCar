@@ -8,6 +8,10 @@ class SearchTripResult {
     required this.availableSeats,
     required this.capacity,
     required this.contributionDh,
+    this.originLatitude,
+    this.originLongitude,
+    this.destinationLatitude,
+    this.destinationLongitude,
     this.routeDistanceKm,
     this.fuelPriceDh,
     this.fuelConsumptionLPer100Km,
@@ -31,6 +35,10 @@ class SearchTripResult {
   final DateTime departureAt;
   final int availableSeats;
   final int capacity;
+  final double? originLatitude,
+      originLongitude,
+      destinationLatitude,
+      destinationLongitude;
   final double? contributionDh;
   final double? routeDistanceKm,
       estimatedTotalCostDh,
@@ -49,12 +57,14 @@ class SearchTripResult {
 class SearchTripDriver {
   const SearchTripDriver({
     required this.id,
+    this.photoUrl,
     required this.fullName,
     required this.university,
     required this.universityVerified,
   });
 
   final String? id;
+  final String? photoUrl;
   final String? fullName;
   final String? university;
   final bool universityVerified;

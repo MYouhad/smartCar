@@ -42,11 +42,16 @@ const _titles = [
 
 class RideJourney extends ConsumerStatefulWidget {
   const RideJourney(
-      {super.key, this.tripId, this.reservationId, this.destination})
+      {super.key,
+      this.tripId,
+      this.reservationId,
+      this.destination,
+      this.initialSeats = 1})
       : assert(destination != null
             ? tripId == null && reservationId == null
             : (tripId == null) != (reservationId == null));
   final String? tripId, reservationId, destination;
+  final int initialSeats;
   @override
   ConsumerState<RideJourney> createState() => _RideJourneyState();
 }
@@ -105,7 +110,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
     initial = trip;
     final d = trip['details'];
     extra.clear();
-    seats = 1;
+    seats = widget.initialSeats;
     options = matches
         .where((o) {
           final other = o['details'];

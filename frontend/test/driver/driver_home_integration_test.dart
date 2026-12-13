@@ -1,3 +1,4 @@
+import 'package:smartcar/features/notifications/presentation/providers/notifications_provider.dart';
 import 'dart:convert';
 import 'package:smartcar/features/reservations/presentation/pages/ride_journey.dart';
 
@@ -147,6 +148,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         authProvider.overrideWith((ref) => auth),
+        notificationRuntimeProvider
+            .overrideWith((ref) => NotificationRuntime(ref)),
         vehicleImagePickerProvider.overrideWithValue(
             (source, {required maxDimension}) async => base64Decode(
                 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFFcAAAAASUVORK5CYII=')),
@@ -181,7 +184,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.text('Bonjour, Salma'), findsOneWidget);
     expect(find.byIcon(Icons.menu), findsOneWidget);
     Navigator.of(tester.element(find.byType(HomePage))).push(
       MaterialPageRoute<void>(
@@ -283,7 +286,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await switchMode('Switch to Passenger Mode');
-    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.text('Bonjour, Salma'), findsOneWidget);
     expect(find.byType(DriverHomePage), findsNothing);
     auth.requireActivation();
     vehicleRequestFails = true;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'passenger_home.dart';
+import '../widgets/app_drawer.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
@@ -14,7 +15,7 @@ import '../../../vehicles/presentation/vehicle_form_page.dart';
 import '../../../vehicles/presentation/vehicle_provider.dart';
 import '../../../driver/data/driver_reservation_repository.dart';
 import '../widgets/smartcar_sidebar.dart';
-import '../widgets/app_drawer.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -296,39 +297,23 @@ class _HomePageState extends ConsumerState<HomePage> {
             : PassengerHome(
                 key: ValueKey(user?.id),
                 userId: user?.id,
+                displayName: user?.displayName,
+                unread: user != null &&
+                    (ref
+                                .watch(notificationsProvider)
+                                .valueOrNull
+                                ?.unreadCount ??
+                            0) >
+                        0,
                 verified: user?.isUniversityVerified == true);
 
     if (isVerified && !isDriver) {
       return Scaffold(
         backgroundColor: campusSurface,
+        extendBodyBehindAppBar: true,
         drawer: SmartCarSidebar(
             selectedLabel: 'profile', onSwitchMode: _switchMode),
-        appBar: AppBar(
-          leading: const DrawerButton(),
-          titleSpacing: 0,
-          centerTitle: false,
-          toolbarHeight: 56,
-          backgroundColor: campusSurface,
-          surfaceTintColor: Colors.transparent,
-          foregroundColor: campusInk,
-          title: Text('Accueil', style: campusTitle(18)),
-          actions: [
-            IconButton(
-                tooltip: 'Notifications',
-                icon: const Icon(Icons.notifications_none_rounded, size: 23),
-                onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                        builder: (_) => const NotificationsPage()))),
-            const SizedBox(width: 12),
-          ],
-          bottom: _openingDriver
-              ? const PreferredSize(
-                  preferredSize: Size.fromHeight(3),
-                  child: LinearProgressIndicator())
-              : null,
-        ),
-        body: SafeArea(top: false, child: bodyContent),
+        body: bodyContent,
       );
     }
     return Scaffold(
