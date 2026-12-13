@@ -31,6 +31,10 @@ const update = fields.min(1);
 const emptyAction = Joi.object({}).unknown(false);
 
 const search = Joi.object({
+  originLatitude: Joi.number().min(-90).max(90),
+  originLongitude: Joi.number().min(-180).max(180),
+  destinationLatitude: Joi.number().min(-90).max(90),
+  destinationLongitude: Joi.number().min(-180).max(180),
   departure: Joi.string().trim().max(255).allow(''),
   origin: Joi.string().trim().max(255).allow(''),
   destination: Joi.string().trim().max(255).allow(''),
@@ -43,16 +47,18 @@ const search = Joi.object({
   }),
   time: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/),
   minPrice: Joi.number().integer().min(0),
-  maxPrice: Joi.number().integer().min(0),
+  maxPrice: Joi.number().min(0),
   minSeats: Joi.number().integer().min(1).max(4294967295),
   smartMatch: Joi.boolean().default(true),
   sort: Joi.string().valid('smart', 'departure', 'price').default('smart'),
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(50).default(20),
-}).unknown(false).custom((value, helpers) => {
+}).and('originLatitude', 'originLongitude')
+  .and('destinationLatitude', 'destinationLongitude')
+  .unknown(false).custom((value, helpers) => {
   const departure = (value.departure || value.origin || '').trim().toLowerCase();
   const destination = (value.destination || '').trim().toLowerCase();
-  if (departure && destination && departure === destination) {
+  if (value.originLatitude == null && value.destinationLatitude == null && departure && destination && departure === destination) {
     return helpers.message({ custom: 'departure and destination must be different' });
   }
   if (value.minPrice != null && value.maxPrice != null && value.minPrice > value.maxPrice) {

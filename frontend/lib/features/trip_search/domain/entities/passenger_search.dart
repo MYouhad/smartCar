@@ -80,12 +80,14 @@ class PassengerSearch {
   TripSearchFilter filter(int page,
       {required int seats, double? budget, DateTime? departure}) {
     final utc = departure?.toUtc().toIso8601String();
-    // The API accepts only whole-DH ceilings. Enforce the exact centimes locally.
     return TripSearchFilter(
         page: page,
         limit: 50,
         minSeats: seats,
-        maxPrice: budget?.ceil(),
+        originPoint: origin,
+        destinationPoint: destination.location,
+        destination: destination.name.length <= 255 ? destination.name : null,
+        maxPrice: budget,
         date: utc?.substring(0, 10),
         time: utc?.substring(11, 16));
   }

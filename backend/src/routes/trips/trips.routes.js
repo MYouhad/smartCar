@@ -13,6 +13,7 @@ router.use((_req, res, next) => {
 });
 router.use(authenticate);
 router.get('/search', validate(schemas.search, 'query'), asyncHandler(controller.search));
+router.get('/search/:id/photo', asyncHandler(controller.driverPhoto));
 router.get('/search/:id', asyncHandler(controller.searchDetails));
 router.get('/', asyncHandler(controller.list));
 router.get('/:id', asyncHandler(controller.get));

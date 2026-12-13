@@ -75,6 +75,16 @@ jest.mock('../src/repositories/trips/trips.repository', () => {
   };
 });
 
+// These unit tests use memory repositories. Exercise real pricing with a deterministic road distance.
+jest.mock('../src/services/routing/routing.service', () => ({
+  directions: async () => ({ distanceMeters: 12000 }),
+}));
+jest.mock('../src/models/trip-pricing-adjustment', () => ({
+  create: async values => ({ id: require('node:crypto').randomUUID(), ...values }),
+}));
+jest.mock('../src/modules/live-trip-location/live-trip-location.cleanup', () => ({
+  clearTripLocation: async () => {}, notifyTripEndedSafely: async () => {},
+}));
 const app = require('../src/app');
 const vehicles = require('../src/repositories/vehicles/vehicles.repository');
 vehicles.create('driver-closed', { passengerCapacity: 2, verificationStatus: 'APPROVED' }, 'vehicle-empty');
@@ -186,12 +196,12 @@ function publicationInput(vehicleId) {
     departureAt: new Date(Date.now() + 86400000).toISOString(),
     vehicleId,
     seats: 2,
-    contributionDh: 40,
+    originLatitude: 30, originLongitude: -9, destinationLatitude: 30.1, destinationLongitude: -9,
   };
 }
 
 function createVehicle(ownerId) {
-  return vehicles.create(ownerId, { passengerCapacity: 2, verificationStatus: 'APPROVED' });
+  return vehicles.create(ownerId, { vehicleType: 'CAR', fuelType: 'ESSENCE', passengerCapacity: 2, verificationStatus: 'APPROVED' });
 }
 
 test.each(['PENDING', 'REJECTED'])('rejects publication and replacement with a %s vehicle', async (status) => {
@@ -222,14 +232,15 @@ test('publishes an authenticated trip and exposes it in both owner GET routes', 
   expect((await get(path, 'driver-b')).status).toBe(404);
 });
 
-test('normalizes a departure with an offset and a zero contribution', async () => {
+test('normalizes a departure with an offset and calculates its contribution', async () => {
   const input = publicationInput(createVehicle('driver-a').id);
   const withOffset = input.departureAt.replace('Z', '-02:00');
-  const result = await publish({ ...input, departureAt: withOffset, contributionDh: 0 });
+  expect((await publish({ ...input, contributionDh: 0 })).status).toBe(400);
+  const result = await publish({ ...input, departureAt: withOffset });
   expect(result.status).toBe(201);
   expect(result.data.details).toMatchObject({
     departureAt: new Date(withOffset).toISOString(),
-    contributionDh: null,
+    contributionDh: 13.16,
   });
 });
 
@@ -290,15 +301,16 @@ test('patches all editable fields and retains the id and published status', asyn
     departureAt: new Date(Date.now() + 172800000).toISOString(),
     vehicleId: replacement.id,
     seats: 1,
-    contributionDh: 20,
+    originLatitude: 30.01, originLongitude: -9, destinationLatitude: 30.11, destinationLongitude: -9,
   };
   const result = await editTrip(original.id, changes);
   expect(result.status).toBe(200);
-  expect(result.data).toEqual({
+  expect(result.data).toMatchObject({
     id: original.id,
     status: 'published',
     details: {
       ...changes,
+      contributionDh: 13.16,
       origin: 'Université',
       paymentMethod: 'CASH',
       paymentTiming: 'DIRECT_BETWEEN_DRIVER_AND_PASSENGER',
@@ -308,13 +320,14 @@ test('patches all editable fields and retains the id and published status', asyn
   expect((await get()).data).toContainEqual(result.data);
 });
 
-test('patches only the supplied fields, including clearing the contribution', async () => {
+test('patches only the supplied fields and protects automatic pricing', async () => {
   const original = await publishedTrip();
-  const result = await editTrip(original.id, { seats: 1, contributionDh: null });
+  expect((await editTrip(original.id, { contributionDh: null })).status).toBe(400);
+  const result = await editTrip(original.id, { seats: 1 });
   expect(result.status).toBe(200);
   expect(result.data).toEqual({
     ...original,
-    details: { ...original.details, seats: 1, contributionDh: null },
+    details: { ...original.details, seats: 1 },
   });
 });
 
@@ -333,7 +346,7 @@ test('rejects unauthenticated edits and hides private trips', async () => {
 test('rejects a foreign vehicle or insufficient capacity without changing the trip', async () => {
   const original = await publishedTrip();
   const foreign = createVehicle('driver-b');
-  const small = vehicles.create('driver-a', { passengerCapacity: 1, verificationStatus: 'APPROVED' });
+  const small = vehicles.create('driver-a', { vehicleType: 'CAR', fuelType: 'ESSENCE', passengerCapacity: 1, verificationStatus: 'APPROVED' });
 
   expect((await editTrip(original.id, { vehicleId: foreign.id })).status).toBe(404);
   expect((await editTrip(original.id, { vehicleId: 'missing' })).status).toBe(404);

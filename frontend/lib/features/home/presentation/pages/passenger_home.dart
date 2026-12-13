@@ -26,7 +26,6 @@ import '../../../reservations/data/journey_api.dart';
 import '../../../trip_search/presentation/providers/trip_search_provider.dart';
 
 const _nearbyKm = PassengerSearch.pickupRadiusKm;
-const _filter = TripSearchFilter(page: 1, limit: 50, minSeats: 1);
 
 const campusSurface = Color(0xff160B24),
     _base = Color(0xff1E1030),
@@ -57,6 +56,7 @@ class PassengerHome extends ConsumerStatefulWidget {
 }
 
 class _PassengerHomeState extends ConsumerState<PassengerHome> {
+  TripSearchFilter _filter = const TripSearchFilter(limit: 50, minSeats: 1);
   final destination = TextEditingController();
   final focus = FocusNode();
   final placeSearch = PlaceSearchService();
@@ -565,6 +565,21 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
   Widget build(BuildContext context) {
     final location = ref.watch(currentLocationProvider);
     final gps = location.valueOrNull;
+    final selected = _selectedPlace;
+    final origin = selected == null ? gps : _routeOrigin ?? gps;
+    final label =
+        selected != null && selected.name.length <= 255 ? selected.name : null;
+    // Keep the Riverpod family key stable while typing or animating the sheet.
+    if (_filter.originPoint != origin ||
+        _filter.destinationPoint != selected?.location ||
+        _filter.destination != label) {
+      _filter = TripSearchFilter(
+          limit: 50,
+          minSeats: 1,
+          originPoint: origin,
+          destinationPoint: selected?.location,
+          destination: label);
+    }
     final result = ref.watch(tripSearchProvider(_filter));
     final rides = (result.valueOrNull?.items ?? const <SearchTripResult>[])
         .where((t) =>
@@ -572,11 +587,10 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
             t.departureAt.isAfter(DateTime.now()) &&
             (widget.userId == null || t.driver.id != widget.userId))
         .toList();
-    final selected = _selectedPlace;
     final matches = rides.where((t) =>
         selected == null || PassengerSearch.matchesDestination(t, selected));
     final nearby = matches
-        .where((t) => gps == null || _distance(t, gps) <= _nearbyKm)
+        .where((t) => origin == null || _distance(t, origin) <= _nearbyKm)
         .toList()
       ..sort((a, b) {
         final byDistance = _distance(a, gps).compareTo(_distance(b, gps));

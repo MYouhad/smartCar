@@ -32,6 +32,13 @@ class _PassengerSearchResultsState
         departure: widget.departure);
   }
 
+  Future<void> _open(SearchTripResult trip) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            RideJourney(tripId: trip.id, initialSeats: widget.seats)));
+    if (mounted) setState(_load);
+  }
+
   Widget _ride(SearchTripResult trip) {
     final driver = trip.driver;
     final vehicle = trip.vehicle;
@@ -41,12 +48,7 @@ class _PassengerSearchResultsState
             color: Colors.transparent,
             child: InkWell(
                 borderRadius: BorderRadius.circular(20),
-                onTap: () async {
-                  await Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => RideJourney(
-                          tripId: trip.id, initialSeats: widget.seats)));
-                  if (mounted) setState(_load);
-                },
+                onTap: () => _open(trip),
                 child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -72,6 +74,8 @@ class _PassengerSearchResultsState
                               destination: trip.destination),
                           const Divider(color: _raised, height: 26),
                           Row(children: [
+                            _DriverPhoto(trip: trip),
+                            const SizedBox(width: 10),
                             Expanded(
                                 child: Column(
                                     crossAxisAlignment:
@@ -88,6 +92,9 @@ class _PassengerSearchResultsState
                                           child: Icon(Icons.verified_rounded,
                                               color: _lavender, size: 16))
                                   ]),
+                                  if (driver.rating != null)
+                                    _detail(Icons.star_rounded,
+                                        '${driver.rating!.toStringAsFixed(1)} / 5'),
                                   const SizedBox(height: 4),
                                   Text(
                                       [
@@ -99,9 +106,16 @@ class _PassengerSearchResultsState
                                       style: _type(13,
                                           color: _sub, weight: FontWeight.w400))
                                 ])),
-                            const Icon(CupertinoIcons.chevron_right,
-                                size: 19, color: _lavender)
-                          ])
+                          ]),
+                          const SizedBox(height: 14),
+                          FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: _primary,
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size.fromHeight(46)),
+                              onPressed: () => _open(trip),
+                              icon: const Icon(Icons.arrow_forward_rounded),
+                              label: const Text('Voir les détails et réserver'))
                         ])))));
   }
 
@@ -112,6 +126,12 @@ class _PassengerSearchResultsState
           backgroundColor: _bg,
           foregroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
+          actions: [
+            IconButton(
+                tooltip: 'Actualiser les trajets',
+                onPressed: () => setState(_load),
+                icon: const Icon(Icons.refresh_rounded))
+          ],
           title: Text('Trajets disponibles', style: _type(19))),
       body: SafeArea(
           child: _Width(
@@ -167,8 +187,34 @@ class _PassengerSearchResultsState
                           else
                             for (final trip in items)
                               Padding(
+                                  key: ValueKey(trip.id),
                                   padding: const EdgeInsets.only(bottom: 14),
                                   child: _ride(trip)),
                         ]);
                   }))));
+}
+
+final _photoProvider =
+    FutureProvider.autoDispose.family<MemoryImage?, String>((ref, id) async {
+  final RideData data = await ref
+      .watch(journeyApiProvider)
+      .request('/trips/search/${Uri.encodeComponent(id)}/photo');
+  final photo = data['photo'];
+  return photo is String && photo.isNotEmpty
+      ? MemoryImage(base64Decode(photo))
+      : null;
+});
+
+class _DriverPhoto extends ConsumerWidget {
+  const _DriverPhoto({required this.trip});
+  final SearchTripResult trip;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final image = ref.watch(_photoProvider(trip.id)).valueOrNull;
+    return CircleAvatar(
+        radius: 22,
+        backgroundColor: _raised,
+        foregroundImage: image,
+        child: const Icon(Icons.person_outline_rounded, color: _lavender));
+  }
 }

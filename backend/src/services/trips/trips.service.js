@@ -94,6 +94,7 @@ function requireUpcomingTrip(trip, action) {
 async function update(ownerId, id, changes) {
   const initial = await tripsRepository.find(ownerId, id);
   if (!initial) throw tripError(404, 'Trip not found');
+  if (initial.passengerRequestId) throw tripError(409, 'Assigned passenger rides cannot be edited');
   const proposed = { ...initial.details, ...changes };
   const routeChanged = ['origin', 'destination', 'originLatitude', 'originLongitude',
     'destinationLatitude', 'destinationLongitude', 'vehicleId']

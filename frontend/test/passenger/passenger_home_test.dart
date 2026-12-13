@@ -22,6 +22,7 @@ class _EmptyTrips extends JourneyApi {
   @override
   Future<dynamic> request(String path,
       {String method = 'GET', RideData? body, RideData? query}) async {
+    if (path.endsWith('/photo')) return {'photo': null};
     if (path == '/routes/directions') {
       expect(query?['endLat'], 33.0);
       if (failOnce) {
@@ -198,6 +199,7 @@ void main() {
                               driver: const SearchTripDriver(
                                   id: '2',
                                   fullName: 'Sara Ben',
+                                  rating: 4.5,
                                   university: null,
                                   universityVerified: true),
                               vehicle: null)
@@ -325,7 +327,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2'), findsOneWidget);
       expect(find.text('415,82 DH'), findsOneWidget);
-      await tester.tap(find.text('Trouver des trajets'));
+      await tester.tap(find.text('Envoyer ma demande aux conducteurs'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Envoyer'));
       await tester.pump();
@@ -366,14 +368,16 @@ void main() {
         await tester.tap(find.text('Back to pricing'));
       }
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Voir les trajets publiés'));
+      await tester.ensureVisible(find.text('Trouver des trajets'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Voir les trajets publiés'));
+      await tester.tap(find.text('Trouver des trajets'));
       await tester.pumpAndSettle();
       expect(find.byType(PassengerSearchResults), findsOneWidget);
       expect(find.textContaining('2 places · 415,82 DH'), findsOneWidget);
       expect(find.text('Centre'), findsOneWidget);
       expect(find.text('Gare'), findsNothing);
+      expect(find.text('Voir les détails et réserver'), findsOneWidget);
+      expect(find.text('4.5 / 5'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

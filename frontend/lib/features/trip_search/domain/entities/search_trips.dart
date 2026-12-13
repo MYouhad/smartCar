@@ -58,6 +58,7 @@ class SearchTripDriver {
   const SearchTripDriver({
     required this.id,
     this.photoUrl,
+    this.rating,
     required this.fullName,
     required this.university,
     required this.universityVerified,
@@ -65,6 +66,7 @@ class SearchTripDriver {
 
   final String? id;
   final String? photoUrl;
+  final double? rating;
   final String? fullName;
   final String? university;
   final bool universityVerified;

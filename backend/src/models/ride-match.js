@@ -6,5 +6,6 @@ module.exports = db.define('RideMatch', {
   passengerId: { type: DataTypes.UUID, allowNull: false },
   itinerary: { type: DataTypes.JSON, allowNull: false },
   status: { type: DataTypes.STRING(24), allowNull: false },
+  requestedDeparture: DataTypes.DATE(3),
   bookingId: DataTypes.UUID,
 }, { tableName: 'ride_matches', underscored: true });
