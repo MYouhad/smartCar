@@ -250,7 +250,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No rides available yet'), findsOneWidget);
     expect(find.text('Fac De Sciences'), findsOneWidget);
-    await tester.tap(find.text('Send Request to Drivers'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Send Request to Drivers'));
     await tester.pumpAndSettle();
 
     expect(api.submitted, isNotNull);
