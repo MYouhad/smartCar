@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/splash/presentation/pages/splash_page.dart';
@@ -25,7 +24,9 @@ class SmartCarApp extends StatelessWidget {
           navigatorKey: _appNavigatorKey,
           title: 'SmartCar',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light,
+          theme: AppTheme.dark,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
           home: const SplashPage(),
         ),
       ),

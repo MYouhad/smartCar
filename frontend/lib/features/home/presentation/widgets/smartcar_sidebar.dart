@@ -378,9 +378,9 @@ class _SmartCarSidebarState extends ConsumerState<SmartCarSidebar> {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              const Color(0xFF241142).withValues(alpha: 0.94),
-              const Color(0xFF090710).withValues(alpha: 0.88),
-              const Color(0xFF241142).withValues(alpha: 0.96),
+              AppColors.surfaceContainerLow.withValues(alpha: 0.94),
+              AppColors.surface.withValues(alpha: 0.88),
+              AppColors.surfaceContainerLow.withValues(alpha: 0.96),
             ],
             stops: const [0.0, 0.48, 1.0],
             begin: Alignment.topCenter,

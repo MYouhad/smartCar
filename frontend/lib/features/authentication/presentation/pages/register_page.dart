@@ -1,8 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
@@ -10,7 +7,6 @@ import '../../../../shared/widgets/smartcar_logo.dart';
 import '../../../../core/validators/email_validator.dart';
 import '../../../../core/validators/required_validator.dart';
 import '../../../../core/widgets/auth_error_dialog.dart';
-import '../../../home/presentation/pages/home_page.dart';
 import '../../../email_verification/presentation/pages/email_verification_page.dart';
 import '../providers/auth_provider.dart';
 
@@ -71,17 +67,18 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     }
 
     final fullName =
-        '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim();
+        '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
+            .trim();
     final success = await ref.read(authProvider.notifier).signUpWithEmail(
-          fullName: fullName,
-          university: '',
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-          emailType: _universityRegistration ? 'UNIVERSITY' : 'PERSONAL',
-          accountType:
-              EmailValidator.getAccountType(_emailController.text) ?? 'STUDENT',
-          studentCardPayload: const <String, String>{},
-        );
+      fullName: fullName,
+      university: '',
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+      emailType: _universityRegistration ? 'UNIVERSITY' : 'PERSONAL',
+      accountType:
+          EmailValidator.getAccountType(_emailController.text) ?? 'STUDENT',
+      studentCardPayload: const <String, String>{},
+    );
     if (!mounted) return;
     if (success) {
       Navigator.of(context).pushReplacement(
@@ -131,7 +128,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         fontSize: 12.5,
       ),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.surfaceContainerHigh,
       prefixIcon: Padding(
         padding: const EdgeInsets.only(left: 12, right: 8),
         child: Icon(icon, size: 18, color: AppColors.outline),
@@ -148,7 +145,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.brandIndigo, width: 1.5),
+        borderSide:
+            const BorderSide(color: AppColors.inversePrimary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -177,7 +175,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           Text(
             trailing,
             style: AppTypography.caption.copyWith(
-              color: AppColors.brandIndigo,
+              color: AppColors.inversePrimary,
               fontSize: 9,
               fontWeight: FontWeight.w700,
             ),
@@ -194,7 +192,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     final canPop = Navigator.of(context).canPop();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF5B0EEA),
+      backgroundColor: AppColors.surface,
       body: Stack(
         children: [
           // Realistic campus photo + rich purple cinematic overlay (30% header + 36px corner overlap)
@@ -218,9 +216,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       end: Alignment.bottomCenter,
                       stops: [0.0, 0.5, 1.0],
                       colors: [
-                        Color(0xAD1E0845),
-                        Color(0x9E36107A),
-                        Color(0xBF5516B8),
+                        Color(0xE61E1030),
+                        Color(0xD9160B24),
+                        Color(0xF2160B24),
                       ],
                     ),
                   ),
@@ -238,512 +236,532 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 physics: const ClampingScrollPhysics(),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // ── Vibrant Purple Header (30% of screen) ──
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight * 0.30,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // ── Vibrant Purple Header (30% of screen) ──
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight * 0.30,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            24,
+                            topPadding + 14,
+                            24,
+                            24,
                           ),
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              24,
-                              topPadding + 14,
-                              24,
-                              24,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    if (canPop) ...[
-                                      InkWell(
-                                        onTap: () =>
-                                            Navigator.of(context).pop(),
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: Container(
-                                          width: 36,
-                                          height: 36,
-                                          decoration: BoxDecoration(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.14),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          child: const Icon(
-                                            Icons.arrow_back_ios_new_rounded,
-                                            color: Colors.white,
-                                            size: 16,
-                                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  if (canPop) ...[
+                                    InkWell(
+                                      onTap: () => Navigator.of(context).pop(),
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: const Icon(
+                                          Icons.arrow_back_ios_new_rounded,
+                                          color: Colors.white,
+                                          size: 16,
                                         ),
                                       ),
-                                      const SizedBox(width: 12),
-                                    ],
-                                    const Expanded(
-                                      child: SmartCarLogo(
-                                        variant: SmartCarLogoVariant.horizontal,
-                                        symbolSize: 42,
-                                        wordmarkFontSize: 22,
-                                        showTagline: true,
-                                        onDarkBackground: true,
-                                      ),
                                     ),
+                                    const SizedBox(width: 12),
                                   ],
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'Join SmartCar',
-                                      style: AppTypography.headlineLg.copyWith(
-                                        color: Colors.white,
-                                        fontSize: 32,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.7,
-                                      ),
+                                  const Expanded(
+                                    child: SmartCarLogo(
+                                      variant: SmartCarLogoVariant.horizontal,
+                                      symbolSize: 42,
+                                      wordmarkFontSize: 22,
+                                      showTagline: true,
+                                      onDarkBackground: true,
                                     ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Connect with verified classmates for safe, affordable daily rides.',
-                                      style: AppTypography.bodyMd.copyWith(
-                                        color: const Color(0xFFE6DCFF),
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                  ),
+                                ],
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Join SmartCar',
+                                    style: AppTypography.headlineLg.copyWith(
+                                      color: Colors.white,
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.7,
                                     ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Connect with verified classmates for safe, affordable daily rides.',
+                                    style: AppTypography.bodyMd.copyWith(
+                                      color: const Color(0xFFE6DCFF),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
+                      ),
 
-                        // ── Rounded Light Form Sheet ──
-                        Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF6F6FA),
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(36),
-                              ),
+                      // Shared dark form surface grows with its content.
+                      SizedBox(
+                        child: Container(
+                          width: double.infinity,
+                          decoration: const BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(36),
                             ),
-                            padding: EdgeInsets.fromLTRB(
-                              24,
-                              28,
-                              24,
-                              bottomPadding + 24,
-                            ),
-                            child: Form(
-                              key: _formKey,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                            _fieldLabel('First name'),
-                            const SizedBox(height: 5),
-                            Container(
-                              height: 52,
-                              decoration: _fieldBox,
-                              child: TextFormField(
-                                controller: _firstNameController,
-                                style: AppTypography.bodyMd.copyWith(
-                                  color: AppColors.onSurface,
-                                  fontSize: 14,
-                                ),
-                                validator: (value) =>
-                                    value == null || value.trim().isEmpty
-                                        ? 'Enter your first name.'
-                                        : null,
-                                decoration: _inputDecoration(
-                                  hint: 'ex. Youssef',
-                                  icon: Icons.person_outline_rounded,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            _fieldLabel('Last name'),
-                            const SizedBox(height: 5),
-                            Container(
-                              height: 52,
-                              decoration: _fieldBox,
-                              child: TextFormField(
-                                controller: _lastNameController,
-                                style: AppTypography.bodyMd.copyWith(
-                                  color: AppColors.onSurface,
-                                  fontSize: 14,
-                                ),
-                                validator: (value) =>
-                                    value == null || value.trim().isEmpty
-                                        ? 'Enter your last name.'
-                                        : null,
-                                decoration: _inputDecoration(
-                                  hint: 'ex. El Amrani',
-                                  icon: Icons.person_outline_rounded,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            _fieldLabel('Registration email type'),
-                            const SizedBox(height: 5),
-                            SegmentedButton<bool>(
-                              segments: const [
-                                ButtonSegment<bool>(value: false, label: Text('Personal'), icon: Icon(Icons.person_outline)),
-                                ButtonSegment<bool>(value: true, label: Text('University'), icon: Icon(Icons.school_outlined)),
-                              ],
-                              selected: {_universityRegistration},
-                              onSelectionChanged: (selection) {
-                                setState(() => _universityRegistration = selection.first);
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                            _fieldLabel('Email address', trailing: 'required'),
-                            const SizedBox(height: 5),
-                            Container(
-                              height: 52,
-                              decoration: _fieldBox,
-                              child: TextFormField(
-                                controller: _emailController,
-                                style: AppTypography.bodyMd.copyWith(
-                                  color: AppColors.onSurface,
-                                  fontSize: 14,
-                                ),
-                                validator: (value) {
-                                  final v = (value ?? '').trim();
-                                  if (v.isEmpty) {
-                                    return 'Enter your email address.';
-                                  }
-                                  final regex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-                                  if (!regex.hasMatch(v)) {
-                                    return 'Enter a valid email address.';
-                                  }
-                                  return null;
-                                },
-                                keyboardType: TextInputType.emailAddress,
-                                decoration: _inputDecoration(
-                                  hint: 'name@gmail.com or @univ.ma',
-                                  icon: Icons.alternate_email_rounded,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            _fieldLabel('Create Password',
-                                trailing: '8+ chars, 1 number'),
-                            const SizedBox(height: 5),
-                            Container(
-                              height: 52,
-                              decoration: _fieldBox,
-                              child: TextFormField(
-                                controller: _passwordController,
-                                style: AppTypography.bodyMd.copyWith(
-                                  color: AppColors.onSurface,
-                                  fontSize: 14,
-                                ),
-                                validator: RequiredValidator.validatePassword,
-                                obscureText: _obscurePassword,
-                                onChanged: (_) => setState(() {}),
-                                decoration: _inputDecoration(
-                                  hint: '••••••••••••',
-                                  icon: Icons.lock_outline_rounded,
-                                ).copyWith(
-                                  suffixIcon: IconButton(
-                                    onPressed: () => setState(() =>
-                                        _obscurePassword = !_obscurePassword),
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      size: 18,
-                                      color: AppColors.outline,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 7),
-                            Row(
+                          ),
+                          padding: EdgeInsets.fromLTRB(
+                            24,
+                            28,
+                            24,
+                            bottomPadding + 24,
+                          ),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                for (var index = 0; index < 4; index++)
-                                  Expanded(
-                                    child: Container(
-                                      height: 3,
-                                      margin: EdgeInsets.only(
-                                          right: index == 3 ? 0 : 5),
-                                      decoration: BoxDecoration(
-                                        color: _passwordStrength > index
-                                            ? AppColors.brandIndigo
-                                            : AppColors.outlineVariant,
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                      ),
+                                _fieldLabel('First name'),
+                                const SizedBox(height: 5),
+                                Container(
+                                  height: 52,
+                                  decoration: _fieldBox,
+                                  child: TextFormField(
+                                    controller: _firstNameController,
+                                    style: AppTypography.bodyMd.copyWith(
+                                      color: AppColors.onSurface,
+                                      fontSize: 14,
+                                    ),
+                                    validator: (value) =>
+                                        value == null || value.trim().isEmpty
+                                            ? 'Enter your first name.'
+                                            : null,
+                                    decoration: _inputDecoration(
+                                      hint: 'ex. Youssef',
+                                      icon: Icons.person_outline_rounded,
                                     ),
                                   ),
-                                const SizedBox(width: 8),
-                                if (_passwordStrength > 0)
-                                  Text(
-                                    _strengthLabel,
-                                    style: const TextStyle(
-                                      color: AppColors.brandIndigo,
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
+                                ),
+                                const SizedBox(height: 10),
+                                _fieldLabel('Last name'),
+                                const SizedBox(height: 5),
+                                Container(
+                                  height: 52,
+                                  decoration: _fieldBox,
+                                  child: TextFormField(
+                                    controller: _lastNameController,
+                                    style: AppTypography.bodyMd.copyWith(
+                                      color: AppColors.onSurface,
+                                      fontSize: 14,
+                                    ),
+                                    validator: (value) =>
+                                        value == null || value.trim().isEmpty
+                                            ? 'Enter your last name.'
+                                            : null,
+                                    decoration: _inputDecoration(
+                                      hint: 'ex. El Amrani',
+                                      icon: Icons.person_outline_rounded,
                                     ),
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 9),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryFixed,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
+                                ),
+                                const SizedBox(height: 10),
+                                _fieldLabel('Registration email type'),
+                                const SizedBox(height: 5),
+                                SegmentedButton<bool>(
+                                  segments: const [
+                                    ButtonSegment<bool>(
+                                        value: false,
+                                        label: Text('Personal'),
+                                        icon: Icon(Icons.person_outline)),
+                                    ButtonSegment<bool>(
+                                        value: true,
+                                        label: Text('University'),
+                                        icon: Icon(Icons.school_outlined)),
+                                  ],
+                                  selected: {_universityRegistration},
+                                  onSelectionChanged: (selection) {
+                                    setState(() => _universityRegistration =
+                                        selection.first);
+                                  },
+                                ),
+                                const SizedBox(height: 10),
+                                _fieldLabel('Email address',
+                                    trailing: 'required'),
+                                const SizedBox(height: 5),
+                                Container(
+                                  height: 52,
+                                  decoration: _fieldBox,
+                                  child: TextFormField(
+                                    controller: _emailController,
+                                    style: AppTypography.bodyMd.copyWith(
+                                      color: AppColors.onSurface,
+                                      fontSize: 14,
                                     ),
-                                    child: const Icon(
-                                      Icons.verified_user_outlined,
-                                      size: 16,
-                                      color: AppColors.brandIndigo,
+                                    validator: (value) {
+                                      final v = (value ?? '').trim();
+                                      if (v.isEmpty) {
+                                        return 'Enter your email address.';
+                                      }
+                                      final regex =
+                                          RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+                                      if (!regex.hasMatch(v)) {
+                                        return 'Enter a valid email address.';
+                                      }
+                                      return null;
+                                    },
+                                    keyboardType: TextInputType.emailAddress,
+                                    decoration: _inputDecoration(
+                                      hint: 'name@gmail.com or @univ.ma',
+                                      icon: Icons.alternate_email_rounded,
                                     ),
                                   ),
-                                  const SizedBox(width: 9),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Zero-Stranger Guarantee',
-                                            style: AppTypography.labelSm
-                                                .copyWith(
-                                                    fontSize: 10.5,
-                                                    fontWeight:
-                                                        FontWeight.w800)),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'Physical Student ID is visually synced before departure. You only share vehicles with verified peers.',
-                                          style: AppTypography.caption.copyWith(
-                                              fontSize: 9.5, height: 1.28),
+                                ),
+                                const SizedBox(height: 10),
+                                _fieldLabel('Create Password',
+                                    trailing: '8+ chars, 1 number'),
+                                const SizedBox(height: 5),
+                                Container(
+                                  height: 52,
+                                  decoration: _fieldBox,
+                                  child: TextFormField(
+                                    controller: _passwordController,
+                                    style: AppTypography.bodyMd.copyWith(
+                                      color: AppColors.onSurface,
+                                      fontSize: 14,
+                                    ),
+                                    validator:
+                                        RequiredValidator.validatePassword,
+                                    obscureText: _obscurePassword,
+                                    onChanged: (_) => setState(() {}),
+                                    decoration: _inputDecoration(
+                                      hint: '••••••••••••',
+                                      icon: Icons.lock_outline_rounded,
+                                    ).copyWith(
+                                      suffixIcon: IconButton(
+                                        onPressed: () => setState(() =>
+                                            _obscurePassword =
+                                                !_obscurePassword),
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                          size: 18,
+                                          color: AppColors.outline,
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            GestureDetector(
-                              onTap: () => setState(
-                                  () => _acceptedTerms = !_acceptedTerms),
-                              behavior: HitTestBehavior.opaque,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 18,
-                                    height: 18,
-                                    margin: const EdgeInsets.only(top: 1),
-                                    decoration: BoxDecoration(
-                                      color: _acceptedTerms
-                                          ? AppColors.brandIndigo
-                                          : Colors.white,
-                                      borderRadius: BorderRadius.circular(5),
-                                      border: Border.all(
-                                        color: _acceptedTerms
-                                            ? AppColors.brandIndigo
-                                            : AppColors.outlineVariant,
                                       ),
                                     ),
-                                    child: _acceptedTerms
-                                        ? const Icon(Icons.check_rounded,
-                                            size: 13, color: Colors.white)
-                                        : null,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text.rich(
-                                      const TextSpan(
-                                        children: [
-                                          TextSpan(
-                                              text: 'I agree to the Carpool '),
-                                          TextSpan(
-                                            text: 'Guidelines',
-                                            style: TextStyle(
-                                                color: AppColors.brandIndigo,
-                                                fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 7),
+                                Row(
+                                  children: [
+                                    for (var index = 0; index < 4; index++)
+                                      Expanded(
+                                        child: Container(
+                                          height: 3,
+                                          margin: EdgeInsets.only(
+                                              right: index == 3 ? 0 : 5),
+                                          decoration: BoxDecoration(
+                                            color: _passwordStrength > index
+                                                ? AppColors.brandIndigo
+                                                : AppColors.outlineVariant,
+                                            borderRadius:
+                                                BorderRadius.circular(999),
                                           ),
-                                          TextSpan(
-                                              text:
-                                                  ', passenger etiquette code, and safety terms.'),
-                                        ],
+                                        ),
                                       ),
-                                      style: AppTypography.caption.copyWith(
-                                          fontSize: 9.5, height: 1.28),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Container(
-                              width: double.infinity,
-                              height: 54,
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                  colors: [
-                                    Color(0xFF7D2BE8),
-                                    Color(0xFF5B0EEA),
+                                    const SizedBox(width: 8),
+                                    if (_passwordStrength > 0)
+                                      Text(
+                                        _strengthLabel,
+                                        style: const TextStyle(
+                                          color: AppColors.inversePrimary,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                   ],
                                 ),
-                                borderRadius: BorderRadius.circular(999),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x3D5B0EEA),
-                                    blurRadius: 16,
-                                    offset: Offset(0, 6),
+                                const SizedBox(height: 12),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 9),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
-                                ],
-                              ),
-                              child: ElevatedButton(
-                                onPressed:
-                                    authState.isLoading ? null : _handleSignUp,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: const StadiumBorder(),
-                                ),
-                                child: authState.isLoading
-                                    ? const SizedBox(
-                                        width: 21,
-                                        height: 21,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white),
-                                      )
-                                    : const FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.surfaceContainerHigh,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.verified_user_outlined,
+                                          size: 16,
+                                          color: AppColors.inversePrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 9),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
+                                            Text('Zero-Stranger Guarantee',
+                                                style: AppTypography.labelSm
+                                                    .copyWith(
+                                                        fontSize: 10.5,
+                                                        fontWeight:
+                                                            FontWeight.w800)),
+                                            const SizedBox(height: 2),
                                             Text(
-                                              'Create Account',
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                            SizedBox(width: 8),
-                                            Icon(
-                                              Icons.arrow_forward_rounded,
-                                              size: 19,
+                                              'Physical Student ID is visually synced before departure. You only share vehicles with verified peers.',
+                                              style: AppTypography.caption
+                                                  .copyWith(
+                                                      fontSize: 9.5,
+                                                      height: 1.28),
                                             ),
                                           ],
                                         ),
                                       ),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            const Center(
-                              child: Text(
-                                'OR SIGN UP WITH',
-                                style: TextStyle(
-                                    color: AppColors.outline,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 54,
-                              child: OutlinedButton(
-                                onPressed: authState.isLoading
-                                    ? null
-                                    : _handleGoogleSignUp,
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: AppColors.onSurface,
-                                  side: const BorderSide(
-                                    color: Color(0xFFE4E0F0),
-                                    width: 1.2,
+                                    ],
                                   ),
-                                  shape: const StadiumBorder(),
                                 ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
+                                const SizedBox(height: 10),
+                                GestureDetector(
+                                  onTap: () => setState(
+                                      () => _acceptedTerms = !_acceptedTerms),
+                                  behavior: HitTestBehavior.opaque,
                                   child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      CustomPaint(
-                                        size: const Size(18, 18),
-                                        painter: _GoogleIconPainter(),
+                                      Container(
+                                        width: 18,
+                                        height: 18,
+                                        margin: const EdgeInsets.only(top: 1),
+                                        decoration: BoxDecoration(
+                                          color: _acceptedTerms
+                                              ? AppColors.brandIndigo
+                                              : AppColors.surfaceContainerHigh,
+                                          borderRadius:
+                                              BorderRadius.circular(5),
+                                          border: Border.all(
+                                            color: _acceptedTerms
+                                                ? AppColors.brandIndigo
+                                                : AppColors.outlineVariant,
+                                          ),
+                                        ),
+                                        child: _acceptedTerms
+                                            ? const Icon(Icons.check_rounded,
+                                                size: 13, color: Colors.white)
+                                            : null,
                                       ),
-                                      const SizedBox(width: 10),
-                                      const Text(
-                                        'Continue with Google',
-                                        style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text.rich(
+                                          const TextSpan(
+                                            children: [
+                                              TextSpan(
+                                                  text:
+                                                      'I agree to the Carpool '),
+                                              TextSpan(
+                                                text: 'Guidelines',
+                                                style: TextStyle(
+                                                    color:
+                                                        AppColors.brandIndigo,
+                                                    fontWeight:
+                                                        FontWeight.w700),
+                                              ),
+                                              TextSpan(
+                                                  text:
+                                                      ', passenger etiquette code, and safety terms.'),
+                                            ],
+                                          ),
+                                          style: AppTypography.caption.copyWith(
+                                              fontSize: 9.5, height: 1.28),
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Center(
-                              child: TextButton(
-                                onPressed: () => Navigator.of(context).pop(),
-                                child: Text.rich(
-                                  const TextSpan(
-                                    children: [
-                                      TextSpan(text: 'Already registered? '),
-                                      TextSpan(
-                                        text: 'Log in',
-                                        style: TextStyle(
-                                            color: AppColors.brandIndigo,
-                                            fontWeight: FontWeight.w700),
+                                const SizedBox(height: 16),
+                                Container(
+                                  width: double.infinity,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                      colors: [
+                                        Color(0xFF7D2BE8),
+                                        Color(0xFF5B0EEA),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x3D5B0EEA),
+                                        blurRadius: 16,
+                                        offset: Offset(0, 6),
                                       ),
                                     ],
                                   ),
-                                  style: AppTypography.bodySm.copyWith(
-                                      color: AppColors.onSurfaceVariant,
-                                      fontSize: 12),
+                                  child: ElevatedButton(
+                                    onPressed: authState.isLoading
+                                        ? null
+                                        : _handleSignUp,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: authState.isLoading
+                                        ? const SizedBox(
+                                            width: 21,
+                                            height: 21,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white),
+                                          )
+                                        : const FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  'Create Account',
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                SizedBox(width: 8),
+                                                Icon(
+                                                  Icons.arrow_forward_rounded,
+                                                  size: 19,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 14),
+                                const Center(
+                                  child: Text(
+                                    'OR SIGN UP WITH',
+                                    style: TextStyle(
+                                        color: AppColors.outline,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 54,
+                                  child: OutlinedButton(
+                                    onPressed: authState.isLoading
+                                        ? null
+                                        : _handleGoogleSignUp,
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor:
+                                          AppColors.surfaceContainerLow,
+                                      foregroundColor: AppColors.onSurface,
+                                      side: const BorderSide(
+                                        color: AppColors.outlineVariant,
+                                        width: 1.2,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          CustomPaint(
+                                            size: const Size(18, 18),
+                                            painter: _GoogleIconPainter(),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          const Text(
+                                            'Continue with Google',
+                                            style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Center(
+                                  child: TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(),
+                                    child: Text.rich(
+                                      const TextSpan(
+                                        children: [
+                                          TextSpan(
+                                              text: 'Already registered? '),
+                                          TextSpan(
+                                            text: 'Log in',
+                                            style: TextStyle(
+                                                color: AppColors.inversePrimary,
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                        ],
+                                      ),
+                                      style: AppTypography.bodySm.copyWith(
+                                          color: AppColors.onSurfaceVariant,
+                                          fontSize: 12),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
-        );
-      },
-    ),
-  ],
-),
-);
-}
+        ],
+      ),
+    );
+  }
 }
 
 class _RegisterHeaderPatternPainter extends CustomPainter {
@@ -783,7 +801,7 @@ class _RegisterHeaderPatternPainter extends CustomPainter {
 }
 
 const BoxDecoration _fieldBox = BoxDecoration(
-  color: Colors.white,
+  color: AppColors.surfaceContainerHigh,
   borderRadius: BorderRadius.all(Radius.circular(16)),
   boxShadow: [
     BoxShadow(
@@ -793,7 +811,6 @@ const BoxDecoration _fieldBox = BoxDecoration(
     ),
   ],
 );
-
 
 class _GoogleIconPainter extends CustomPainter {
   @override

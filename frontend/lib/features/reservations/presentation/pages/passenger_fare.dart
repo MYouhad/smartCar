@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -40,9 +41,10 @@ class PassengerFare extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = dark ? Colors.white : const Color(0xff111d23);
-    final muted = dark ? const Color(0xffd3e4f2) : const Color(0xff3f4753);
-    final purple = const Color(0xff512078);
+    final ink = dark ? Colors.white : AppColors.onSurface;
+    final muted =
+        dark ? AppColors.onSurfaceVariant : AppColors.onSurfaceVariant;
+    final purple = AppColors.inversePrimary;
     String money(double? amount) =>
         amount == null ? '—' : '${amount.toStringAsFixed(2)} DH';
     TextStyle type(double size, {bool bold = false, Color? color}) =>
@@ -154,7 +156,7 @@ class PassengerFare extends StatelessWidget {
           Text(value,
               style: type(13,
                   bold: true,
-                  color: highlight ? const Color(0xff512078) : null)),
+                  color: highlight ? AppColors.inversePrimary : null)),
         ]),
       );
 }

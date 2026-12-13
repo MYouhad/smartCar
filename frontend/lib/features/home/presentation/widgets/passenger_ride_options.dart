@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 /// The two directions stay explicit: request a driver or browse published rides.
@@ -16,7 +17,7 @@ class PassengerRideOptions extends StatelessWidget {
       Card(
         margin: EdgeInsets.zero,
         elevation: 0,
-        color: const Color(0xff28183B),
+        color: AppColors.surfaceContainerLow,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
             padding: const EdgeInsets.all(16),
@@ -24,7 +25,7 @@ class PassengerRideOptions extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(children: [
-                    Icon(icon, size: 22, color: const Color(0xffC6AAFF)),
+                    Icon(icon, size: 22, color: AppColors.inversePrimary),
                     const SizedBox(width: 10),
                     Expanded(
                         child: Text(title,
@@ -40,13 +41,13 @@ class PassengerRideOptions extends StatelessWidget {
                           style: const TextStyle(
                               fontSize: 14,
                               height: 1.4,
-                              color: Color(0xffB9ADC9)))),
+                              color: AppColors.onSurfaceVariant))),
                   const SizedBox(height: 12),
                   if (primary)
                     FilledButton(
                         onPressed: onTap,
                         style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xff7040C8),
+                            backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(44)),
                         child: Text(action))
@@ -54,9 +55,10 @@ class PassengerRideOptions extends StatelessWidget {
                     OutlinedButton(
                         onPressed: onTap,
                         style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xffC6AAFF),
+                            foregroundColor: AppColors.inversePrimary,
                             minimumSize: const Size.fromHeight(44),
-                            side: const BorderSide(color: Color(0xff45325B))),
+                            side: const BorderSide(
+                                color: AppColors.outlineVariant)),
                         child: Text(action)),
                 ])),
       );

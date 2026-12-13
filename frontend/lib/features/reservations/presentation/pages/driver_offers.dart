@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -30,11 +31,11 @@ class DriverOffers extends StatefulWidget {
 class _DriverOffersState extends State<DriverOffers> {
   _Sort sort = _Sort.recommended;
   bool get dark => Theme.of(context).brightness == Brightness.dark;
-  Color get paper => dark ? const Color(0xff122737) : Colors.white;
-  Color get ink => dark ? Colors.white : const Color(0xff111d23);
-  Color get blue => dark ? const Color(0xff94d4ff) : const Color(0xff0061a7);
-  Color get ice => dark ? const Color(0xff203b50) : const Color(0xffe9f6fd);
-  Color get muted => dark ? const Color(0xffbed4e3) : const Color(0xff465464);
+  Color get paper => AppColors.surfaceContainerLow;
+  Color get ink => AppColors.onSurface;
+  Color get blue => AppColors.inversePrimary;
+  Color get ice => AppColors.surfaceContainerHigh;
+  Color get muted => AppColors.onSurfaceVariant;
   TextStyle type(double size, {Color? color, bool strong = false}) =>
       GoogleFonts.plusJakartaSans(
           color: color ?? ink,
@@ -78,7 +79,7 @@ class _DriverOffersState extends State<DriverOffers> {
   Widget tag(String label, {IconData? icon, bool accent = false}) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-          color: accent && !dark ? const Color(0xffd3e7ff) : ice,
+          color: accent && !dark ? AppColors.primaryContainer : ice,
           borderRadius: BorderRadius.circular(30)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[
@@ -160,7 +161,7 @@ class _DriverOffersState extends State<DriverOffers> {
                         child: MapLibreMap(
                             options: MapOptions(
                                 style: MapStyle.url(
-                                    'https://tiles.openfreemap.org/styles/positron'),
+                                    'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'),
                                 initCamera: CameraUpdate.points(points,
                                     padding: const EdgeInsets.all(40))),
                             children: [
@@ -174,7 +175,7 @@ class _DriverOffersState extends State<DriverOffers> {
                                               ? Icons.trip_origin
                                               : Icons.location_on,
                                           size: 32,
-                                          color: const Color(0xff0061a7),
+                                          color: AppColors.primary,
                                           semanticLabel: i == 0
                                               ? 'Départ'
                                               : 'Destination'))
@@ -375,7 +376,7 @@ class _DriverOffersState extends State<DriverOffers> {
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
                           selected: sort == item,
-                          selectedColor: const Color(0xff0061a7),
+                          selectedColor: AppColors.primary,
                           backgroundColor: paper,
                           checkmarkColor: Colors.white,
                           shape: const StadiumBorder(),

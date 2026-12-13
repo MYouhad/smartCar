@@ -1,6 +1,3 @@
-import 'package:dio/dio.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
@@ -10,8 +7,6 @@ import '../../../../core/validators/required_validator.dart';
 import '../../../../shared/widgets/smartcar_logo.dart';
 import '../../../../core/widgets/auth_error_dialog.dart';
 import '../../../home/presentation/pages/home_page.dart';
-import '../../../email_verification/presentation/pages/email_verification_page.dart';
-import '../../../university_verification/presentation/pages/university_verification_page.dart';
 import '../providers/auth_provider.dart';
 import 'register_page.dart';
 
@@ -61,8 +56,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         ),
       );
     } else {
-      final errorMessage =
-          ref.read(authProvider).errorMessage ?? 'Login failed. Please try again.';
+      final errorMessage = ref.read(authProvider).errorMessage ??
+          'Login failed. Please try again.';
       await showAuthErrorDialog(context, errorMessage, title: 'Sign In Failed');
     }
   }
@@ -104,7 +99,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           ),
           title: Text(
             'Reset Password',
-            style: AppTypography.headlineSm.copyWith(fontWeight: FontWeight.w700),
+            style:
+                AppTypography.headlineSm.copyWith(fontWeight: FontWeight.w700),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -181,7 +177,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF5B0EEA),
+      backgroundColor: AppColors.surface,
       body: Stack(
         children: [
           // Realistic campus photo + rich purple cinematic overlay (30% header + 36px corner overlap)
@@ -205,9 +201,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       end: Alignment.bottomCenter,
                       stops: [0.0, 0.5, 1.0],
                       colors: [
-                        Color(0xAD1E0845),
-                        Color(0x9E36107A),
-                        Color(0xBF5516B8),
+                        Color(0xE61E1030),
+                        Color(0xD9160B24),
+                        Color(0xF2160B24),
                       ],
                     ),
                   ),
@@ -282,7 +278,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           child: Container(
                             width: double.infinity,
                             decoration: const BoxDecoration(
-                              color: Color(0xFFF6F6FA),
+                              color: AppColors.surface,
                               borderRadius: BorderRadius.vertical(
                                 top: Radius.circular(36),
                               ),
@@ -317,7 +313,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         child: Text(
                                           'Forgot password?',
                                           style: AppTypography.bodySm.copyWith(
-                                            color: const Color(0xFF5B0EEA),
+                                            color: AppColors.surface,
                                             fontWeight: FontWeight.w600,
                                             fontSize: 13,
                                           ),
@@ -329,7 +325,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   _PasswordInput(
                                     controller: _passwordController,
                                     obscureText: _obscurePassword,
-                                    validator: RequiredValidator.validatePassword,
+                                    validator:
+                                        RequiredValidator.validatePassword,
                                     onToggleVisibility: () {
                                       setState(() {
                                         _obscurePassword = !_obscurePassword;
@@ -511,7 +508,7 @@ class _CampusEmailInput extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
@@ -532,11 +529,11 @@ class _CampusEmailInput extends StatelessWidget {
         decoration: InputDecoration(
           hintText: 'Enter Your Verified Mail',
           hintStyle: AppTypography.bodyMd.copyWith(
-            color: const Color(0xFF9A9AAA),
+            color: AppColors.onSurfaceVariant,
             fontSize: 14,
           ),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: AppColors.surfaceContainerHigh,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 15,
@@ -545,7 +542,7 @@ class _CampusEmailInput extends StatelessWidget {
             padding: EdgeInsets.only(left: 14, right: 10),
             child: Icon(
               Icons.mail_outline_rounded,
-              color: Color(0xFF777684),
+              color: AppColors.onSurfaceVariant,
               size: 20,
             ),
           ),
@@ -561,7 +558,7 @@ class _CampusEmailInput extends StatelessWidget {
                 vertical: 4,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAE8FC),
+                color: AppColors.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -569,14 +566,14 @@ class _CampusEmailInput extends StatelessWidget {
                 children: [
                   const Icon(
                     Icons.verified_rounded,
-                    color: AppColors.brandIndigo,
+                    color: AppColors.inversePrimary,
                     size: 11,
                   ),
                   const SizedBox(width: 3),
                   Text(
                     'Verified',
                     style: AppTypography.labelSm.copyWith(
-                      color: AppColors.brandIndigo,
+                      color: AppColors.inversePrimary,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
@@ -600,7 +597,7 @@ class _CampusEmailInput extends StatelessWidget {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(
-              color: AppColors.brandIndigo,
+              color: AppColors.inversePrimary,
               width: 1.5,
             ),
           ),
@@ -644,7 +641,7 @@ class _PasswordInput extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
@@ -665,12 +662,12 @@ class _PasswordInput extends StatelessWidget {
         decoration: InputDecoration(
           hintText: 'Enter Your Password',
           hintStyle: const TextStyle(
-            color: Color(0xFF9A9AAA),
+            color: AppColors.onSurfaceVariant,
             fontSize: 14,
             letterSpacing: 1,
           ),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: AppColors.surfaceContainerHigh,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 15,
@@ -679,7 +676,7 @@ class _PasswordInput extends StatelessWidget {
             padding: EdgeInsets.only(left: 14, right: 10),
             child: Icon(
               Icons.lock_outline_rounded,
-              color: Color(0xFF777684),
+              color: AppColors.onSurfaceVariant,
               size: 20,
             ),
           ),
@@ -692,7 +689,7 @@ class _PasswordInput extends StatelessWidget {
               obscureText
                   ? Icons.visibility_outlined
                   : Icons.visibility_off_outlined,
-              color: const Color(0xFF777684),
+              color: AppColors.onSurfaceVariant,
               size: 20,
             ),
             onPressed: onToggleVisibility,
@@ -708,7 +705,7 @@ class _PasswordInput extends StatelessWidget {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(
-              color: AppColors.brandIndigo,
+              color: AppColors.inversePrimary,
               width: 1.5,
             ),
           ),
@@ -759,19 +756,18 @@ class _RememberMeRow extends StatelessWidget {
             height: 24,
             padding: const EdgeInsets.all(2.5),
             decoration: BoxDecoration(
-              color: value ? AppColors.brandIndigo : const Color(0xFFC7C5D4),
+              color: value ? AppColors.brandIndigo : AppColors.outlineVariant,
               borderRadius: BorderRadius.circular(999),
             ),
             child: AnimatedAlign(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeInOut,
-              alignment:
-                  value ? Alignment.centerRight : Alignment.centerLeft,
+              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               child: Container(
                 width: 19,
                 height: 19,
                 decoration: const BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceContainerHigh,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
@@ -905,9 +901,9 @@ class _GoogleSignInButton extends StatelessWidget {
       width: double.infinity,
       height: 54,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFE4E0F0), width: 1.2),
+        border: Border.all(color: AppColors.outlineVariant, width: 1.2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0D000000),
@@ -975,7 +971,7 @@ class _SignUpFooter extends StatelessWidget {
               child: Text(
                 'Create one',
                 style: AppTypography.bodySm.copyWith(
-                  color: AppColors.brandIndigo,
+                  color: AppColors.inversePrimary,
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                 ),

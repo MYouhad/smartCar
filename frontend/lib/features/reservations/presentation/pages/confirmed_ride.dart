@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,12 +7,12 @@ import 'package:intl/intl.dart';
 import '../../data/journey_api.dart';
 import 'journey_map.dart';
 
-const _background = Color(0xff10091f);
-const _surface = Color(0xff211437);
-const _raised = Color(0xff302044);
-const _accent = Color(0xffa78bfa);
-const _text = Color(0xfff5f0ff);
-const _muted = Color(0xffb8accd);
+const _background = AppColors.surface;
+const _surface = AppColors.surfaceContainerLow;
+const _raised = AppColors.surfaceContainerHigh;
+const _accent = AppColors.inversePrimary;
+const _text = AppColors.onSurface;
+const _muted = AppColors.onSurfaceVariant;
 
 class ConfirmedRide extends StatefulWidget {
   const ConfirmedRide(

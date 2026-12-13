@@ -429,10 +429,10 @@ class _NoRideRequestDialogState extends State<_NoRideRequestDialog> {
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xff45325B))),
+            borderSide: const BorderSide(color: AppColors.outlineVariant)),
         enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xff45325B))),
+            borderSide: const BorderSide(color: AppColors.outlineVariant)),
         focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(color: _accent, width: 1.5)),
@@ -495,7 +495,8 @@ class _NoRideRequestDialogState extends State<_NoRideRequestDialog> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                           minimumSize: const Size.fromHeight(64),
-                          side: const BorderSide(color: Color(0xff45325B)),
+                          side:
+                              const BorderSide(color: AppColors.outlineVariant),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14))),
                       child: Row(children: [

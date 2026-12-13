@@ -43,7 +43,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     final initial = fullName.isNotEmpty ? fullName[0].toUpperCase() : 'S';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF090710),
+      backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,
       drawer: const AppDrawer(selectedLabel: 'Profile'),
       appBar: AppBar(
@@ -64,10 +64,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              Color(0xFF241142),
-              Color(0xFF090710),
-              Color(0xFF090710),
-              Color(0xFF2E1459),
+              AppColors.surfaceContainerLow,
+              AppColors.surface,
+              AppColors.surface,
+              AppColors.surfaceContainerHigh,
             ],
             stops: [0.0, 0.28, 0.72, 1.0],
             begin: Alignment.topCenter,
@@ -123,7 +123,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF241142),
+                                      color: AppColors.surfaceContainerLow,
                                       borderRadius: BorderRadius.circular(999),
                                       border: Border.all(
                                         color: Colors.white

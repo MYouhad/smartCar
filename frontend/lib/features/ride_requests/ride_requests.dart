@@ -350,7 +350,7 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
                             lat: pickup.latitude, lon: pickup.longitude),
                         size: const Size(36, 36),
                         child: Material(
-                          color: const Color(0xFF7040C8),
+                          color: AppColors.primary,
                           shape: const CircleBorder(),
                           child: IconButton(
                             iconSize: 18,

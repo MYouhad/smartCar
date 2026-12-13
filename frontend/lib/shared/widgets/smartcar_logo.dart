@@ -28,7 +28,7 @@ class SmartCarLogo extends StatelessWidget {
     this.symbolSize = 84,
     this.wordmarkFontSize = 30,
     this.showTagline = false,
-    this.onDarkBackground = false,
+    this.onDarkBackground = true,
   });
 
   @override
@@ -287,7 +287,8 @@ class _SmartCarSymbolPainter extends CustomPainter {
     double angleRad,
   ) {
     final oval = Path()
-      ..addOval(Rect.fromCenter(center: Offset.zero, width: rx * 2, height: ry * 2));
+      ..addOval(
+          Rect.fromCenter(center: Offset.zero, width: rx * 2, height: ry * 2));
     final matrix = Matrix4.identity()
       ..translateByDouble(cx, cy, 0.0, 1.0)
       ..rotateZ(angleRad);

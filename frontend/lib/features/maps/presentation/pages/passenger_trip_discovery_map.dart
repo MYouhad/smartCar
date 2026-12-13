@@ -53,7 +53,8 @@ enum _SelectionTarget { pickup, destination }
 
 class _PassengerTripDiscoveryMapState
     extends ConsumerState<PassengerTripDiscoveryMap> {
-  static const _styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
+  static const _styleUrl =
+      'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
   static const _fallbackCenter = Geographic(lon: -7.9811, lat: 31.6295);
   static const _tripColors = [
     Color(0xFF5546D9),

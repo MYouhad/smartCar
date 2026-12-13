@@ -125,8 +125,7 @@ class _UniversityVerificationPageState
   }
 
   Future<Dio> _dio() async {
-    final token =
-        await FirebaseAuth.instance.currentUser?.getIdToken(true);
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken(true);
     return Dio(BaseOptions(
       baseUrl: _baseUrl,
       headers: {
@@ -148,12 +147,11 @@ class _UniversityVerificationPageState
         final flowState = _flowState();
         _syncPollingTimer(flowState);
         _codeSent = flowState == 'university_email_verification_required';
-        _universityEmailVerified =
-            _isUniversityRegistrationEmail() ||
-                flowState == 'profile_completion_required' ||
-                (_status?['verifiedUniversityEmail'] != null &&
-                    !_codeSent &&
-                    flowState != 'university_email_required');
+        _universityEmailVerified = _isUniversityRegistrationEmail() ||
+            flowState == 'profile_completion_required' ||
+            (_status?['verifiedUniversityEmail'] != null &&
+                !_codeSent &&
+                flowState != 'university_email_required');
         final existingEmail = _status?['verifiedUniversityEmail']?.toString() ??
             _status?['pendingUniversityEmail']?.toString() ??
             _status?['universityEmail']?.toString();
@@ -263,7 +261,8 @@ class _UniversityVerificationPageState
     });
     try {
       final dio = await _dio();
-      await dio.post('/verification/university-email/confirm', data: {'code': code});
+      await dio
+          .post('/verification/university-email/confirm', data: {'code': code});
       setState(() {
         _universityEmailVerified = true;
         _codeSent = false;
@@ -284,7 +283,8 @@ class _UniversityVerificationPageState
   }
 
   bool get _canSubmit {
-    final emailOk = _isUniversityRegistrationEmail() || _universityEmailVerified;
+    final emailOk =
+        _isUniversityRegistrationEmail() || _universityEmailVerified;
     return emailOk && _card != null && _profilePhoto != null && !_loading;
   }
 
@@ -317,7 +317,8 @@ class _UniversityVerificationPageState
         'university': matched is Map && matched['name'] != null
             ? matched['name']
             : 'Université Ibn Zohr (UIZ)',
-        if (matched is Map && matched['id'] != null) 'universityId': matched['id'],
+        if (matched is Map && matched['id'] != null)
+          'universityId': matched['id'],
         'faculty': _selectedFaculty,
         if (_universityEmailController.text.trim().isNotEmpty)
           'universityEmail': _universityEmailController.text.trim(),
@@ -325,8 +326,10 @@ class _UniversityVerificationPageState
             ? MultipartFile.fromBytes(_cardBytes!, filename: _card!.name)
             : await MultipartFile.fromFile(_card!.path, filename: _card!.name),
         'profilePhoto': kIsWeb
-            ? MultipartFile.fromBytes(_profilePhotoBytes!, filename: _profilePhoto!.name)
-            : await MultipartFile.fromFile(_profilePhoto!.path, filename: _profilePhoto!.name),
+            ? MultipartFile.fromBytes(_profilePhotoBytes!,
+                filename: _profilePhoto!.name)
+            : await MultipartFile.fromFile(_profilePhoto!.path,
+                filename: _profilePhoto!.name),
       });
       await dio.post('/verification/request', data: form);
       _isEditingDeclined = false;
@@ -337,7 +340,8 @@ class _UniversityVerificationPageState
         _error = apiErrorMessage(
           data,
           statusCode: error.response?.statusCode,
-          fallback: 'Could not submit your verification request. Please try again.',
+          fallback:
+              'Could not submit your verification request. Please try again.',
         );
       });
     } finally {
@@ -356,9 +360,9 @@ class _UniversityVerificationPageState
   }
 
   BoxDecoration get _cardDecoration => BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFDAD8E3)),
+        border: Border.all(color: AppColors.outlineVariant),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0F1F1FD1),
@@ -376,28 +380,29 @@ class _UniversityVerificationPageState
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFF9A9AAA)),
+      hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
       filled: true,
-      fillColor: Colors.white,
-      prefixIcon: Icon(icon, color: const Color(0xFF6B6B7B)),
+      fillColor: AppColors.surfaceContainerHigh,
+      prefixIcon: Icon(icon, color: AppColors.onSurfaceVariant),
       contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFDAD8E3)),
+        borderSide: const BorderSide(color: AppColors.outlineVariant),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFDAD8E3)),
+        borderSide: const BorderSide(color: AppColors.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFF8C8CF5), width: 1.5),
+        borderSide:
+            const BorderSide(color: AppColors.inversePrimary, width: 1.5),
       ),
     );
   }
 
   ButtonStyle get _primaryPillStyle => FilledButton.styleFrom(
-        backgroundColor: const Color(0xFF1F1FD1),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(54),
         shape: const StadiumBorder(),
@@ -406,10 +411,10 @@ class _UniversityVerificationPageState
       );
 
   ButtonStyle get _secondaryPillStyle => OutlinedButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF0D0D12),
+        backgroundColor: AppColors.surfaceContainerLow,
+        foregroundColor: AppColors.onSurface,
         minimumSize: const Size.fromHeight(48),
-        side: const BorderSide(color: Color(0xFFDAD8E3)),
+        side: const BorderSide(color: AppColors.outlineVariant),
         shape: const StadiumBorder(),
         textStyle: AppTypography.labelMd,
       );
@@ -429,12 +434,16 @@ class _UniversityVerificationPageState
         children: [
           Row(
             children: [
-              const Icon(Icons.alternate_email_rounded, color: AppColors.primary),
+              const Icon(Icons.alternate_email_rounded,
+                  color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text('University email', style: AppTypography.headlineSm)),
+              Expanded(
+                  child: Text('University email',
+                      style: AppTypography.headlineSm)),
               if (isVerified)
                 const Chip(
-                  label: Text('Verified', style: TextStyle(color: Colors.white, fontSize: 12)),
+                  label: Text('Verified',
+                      style: TextStyle(color: Colors.white, fontSize: 12)),
                   backgroundColor: Colors.green,
                   padding: EdgeInsets.zero,
                 ),
@@ -447,7 +456,8 @@ class _UniversityVerificationPageState
                     ? 'Your university email address has been verified.'
                     : 'Verify your email address using the link sent by Firebase, then refresh.')
                 : 'Enter your official university email address. We’ll send you a verification code to confirm your affiliation.',
-            style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+            style: AppTypography.bodySm
+                .copyWith(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -475,7 +485,8 @@ class _UniversityVerificationPageState
           ] else if (!isPrimaryUni && !_universityEmailVerified) ...[
             const SizedBox(height: 12),
             if (_error != null) ...[
-              Text(_error!, style: AppTypography.bodySm.copyWith(color: AppColors.error)),
+              Text(_error!,
+                  style: AppTypography.bodySm.copyWith(color: AppColors.error)),
               const SizedBox(height: 8),
             ],
             if (!_codeSent)
@@ -536,14 +547,16 @@ class _UniversityVerificationPageState
             children: [
               const Icon(Icons.badge_outlined, color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text('Student ID', style: AppTypography.headlineSm)),
+              Expanded(
+                  child: Text('Student ID', style: AppTypography.headlineSm)),
               if (_card != null)
                 IconButton(
                   onPressed: () => setState(() {
                     _card = null;
                     _cardBytes = null;
                   }),
-                  icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                  icon:
+                      const Icon(Icons.delete_outline, color: AppColors.error),
                   tooltip: 'Remove',
                 ),
             ],
@@ -551,7 +564,8 @@ class _UniversityVerificationPageState
           const SizedBox(height: 4),
           Text(
             'Upload a clear photo of your valid student ID (JPG, PNG, or WebP, up to 5 MB).',
-            style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+            style: AppTypography.bodySm
+                .copyWith(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
           if (_cardBytes != null) ...[
@@ -559,7 +573,8 @@ class _UniversityVerificationPageState
               borderRadius: BorderRadius.circular(12),
               child: kIsWeb
                   ? Image.memory(_cardBytes!, height: 160, fit: BoxFit.cover)
-                  : Image.file(File(_card!.path), height: 160, fit: BoxFit.cover),
+                  : Image.file(File(_card!.path),
+                      height: 160, fit: BoxFit.cover),
             ),
             const SizedBox(height: 10),
           ],
@@ -569,7 +584,8 @@ class _UniversityVerificationPageState
                 child: OutlinedButton.icon(
                   onPressed: _loading
                       ? null
-                      : () => _pickImage(isProfilePhoto: false, source: ImageSource.gallery),
+                      : () => _pickImage(
+                          isProfilePhoto: false, source: ImageSource.gallery),
                   icon: const Icon(Icons.upload_rounded),
                   label: Text(_card == null ? 'Upload ID' : 'Replace'),
                 ),
@@ -580,7 +596,8 @@ class _UniversityVerificationPageState
                   child: OutlinedButton.icon(
                     onPressed: _loading
                         ? null
-                        : () => _pickImage(isProfilePhoto: false, source: ImageSource.camera),
+                        : () => _pickImage(
+                            isProfilePhoto: false, source: ImageSource.camera),
                     icon: const Icon(Icons.camera_alt_outlined),
                     label: const Text('Camera'),
                   ),
@@ -602,16 +619,20 @@ class _UniversityVerificationPageState
         children: [
           Row(
             children: [
-              const Icon(Icons.account_circle_outlined, color: AppColors.primary),
+              const Icon(Icons.account_circle_outlined,
+                  color: AppColors.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text('Profile photo', style: AppTypography.headlineSm)),
+              Expanded(
+                  child:
+                      Text('Profile photo', style: AppTypography.headlineSm)),
               if (_profilePhoto != null)
                 IconButton(
                   onPressed: () => setState(() {
                     _profilePhoto = null;
                     _profilePhotoBytes = null;
                   }),
-                  icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                  icon:
+                      const Icon(Icons.delete_outline, color: AppColors.error),
                   tooltip: 'Remove',
                 ),
             ],
@@ -619,18 +640,20 @@ class _UniversityVerificationPageState
           const SizedBox(height: 4),
           Text(
             'Add a profile photo so other verified university members can recognize you.',
-            style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+            style: AppTypography.bodySm
+                .copyWith(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
           Center(
             child: CircleAvatar(
               radius: 48,
-              backgroundColor: AppColors.primaryFixed,
+              backgroundColor: AppColors.primaryContainer,
               backgroundImage: _profilePhotoBytes != null
                   ? MemoryImage(_profilePhotoBytes!)
                   : null,
               child: _profilePhotoBytes == null
-                  ? const Icon(Icons.person_rounded, size: 44, color: AppColors.primary)
+                  ? const Icon(Icons.person_rounded,
+                      size: 44, color: AppColors.primary)
                   : null,
             ),
           ),
@@ -641,9 +664,11 @@ class _UniversityVerificationPageState
                 child: OutlinedButton.icon(
                   onPressed: _loading
                       ? null
-                      : () => _pickImage(isProfilePhoto: true, source: ImageSource.gallery),
+                      : () => _pickImage(
+                          isProfilePhoto: true, source: ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(_profilePhoto == null ? 'Choose a photo' : 'Replace'),
+                  label: Text(
+                      _profilePhoto == null ? 'Choose a photo' : 'Replace'),
                 ),
               ),
               if (!kIsWeb) ...[
@@ -652,7 +677,8 @@ class _UniversityVerificationPageState
                   child: OutlinedButton.icon(
                     onPressed: _loading
                         ? null
-                        : () => _pickImage(isProfilePhoto: true, source: ImageSource.camera),
+                        : () => _pickImage(
+                            isProfilePhoto: true, source: ImageSource.camera),
                     icon: const Icon(Icons.camera_alt_outlined),
                     label: const Text('Camera'),
                   ),
@@ -666,7 +692,6 @@ class _UniversityVerificationPageState
   }
 
   Widget _buildCompletionForm() {
-    final isCaseA = !_isUniversityRegistrationEmail();
     return Form(
       key: _formKey,
       child: Column(
@@ -676,7 +701,8 @@ class _UniversityVerificationPageState
           const SizedBox(height: 6),
           Text(
             'Complete a few more steps to verify your university identity and join the SmartCar community.',
-            style: AppTypography.bodyMd.copyWith(color: AppColors.onSurfaceVariant),
+            style: AppTypography.bodyMd
+                .copyWith(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
           ClipRRect(
@@ -684,7 +710,7 @@ class _UniversityVerificationPageState
             child: LinearProgressIndicator(
               value: _progressValue,
               minHeight: 6,
-              backgroundColor: Colors.white.withValues(alpha: 0.7),
+              backgroundColor: AppColors.surfaceContainerHigh,
               color: AppColors.primary,
             ),
           ),
@@ -692,9 +718,9 @@ class _UniversityVerificationPageState
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: const Color(0xFFF3F1FA),
+              color: AppColors.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(9999),
-              border: Border.all(color: const Color(0xFFDAD8E3)),
+              border: Border.all(color: AppColors.outlineVariant),
             ),
             child: Row(
               children: [
@@ -724,7 +750,8 @@ class _UniversityVerificationPageState
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.account_balance_outlined, color: AppColors.primary),
+                    const Icon(Icons.account_balance_outlined,
+                        color: AppColors.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -737,7 +764,8 @@ class _UniversityVerificationPageState
                 const SizedBox(height: 6),
                 Text(
                   'Choose your faculty or school at Ibn Zohr University.',
-                  style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+                  style: AppTypography.bodySm
+                      .copyWith(color: AppColors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
@@ -761,7 +789,8 @@ class _UniversityVerificationPageState
                   onChanged: _loading
                       ? null
                       : (val) {
-                          if (val != null) setState(() => _selectedFaculty = val);
+                          if (val != null)
+                            setState(() => _selectedFaculty = val);
                         },
                 ),
               ],
@@ -775,17 +804,19 @@ class _UniversityVerificationPageState
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.75),
+              color: AppColors.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                const Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.primary),
+                const Icon(Icons.lock_outline_rounded,
+                    size: 18, color: AppColors.primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Your information and university documents are private and will only be reviewed by the SmartCar verification team.',
-                    style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+                    style: AppTypography.bodySm
+                        .copyWith(color: AppColors.onSurfaceVariant),
                   ),
                 ),
               ],
@@ -793,7 +824,8 @@ class _UniversityVerificationPageState
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: AppTypography.bodySm.copyWith(color: AppColors.error)),
+            Text(_error!,
+                style: AppTypography.bodySm.copyWith(color: AppColors.error)),
           ],
           const SizedBox(height: 20),
           FilledButton(
@@ -803,7 +835,8 @@ class _UniversityVerificationPageState
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
                   )
                 : const Text('Submit verification'),
           ),
@@ -832,7 +865,7 @@ class _UniversityVerificationPageState
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF1F1FD1) : Colors.transparent,
+            color: selected ? AppColors.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(9999),
           ),
           child: Row(
@@ -841,7 +874,7 @@ class _UniversityVerificationPageState
               Icon(
                 icon,
                 size: 16,
-                color: selected ? Colors.white : const Color(0xFF464552),
+                color: selected ? Colors.white : AppColors.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -849,7 +882,7 @@ class _UniversityVerificationPageState
                   overflow: TextOverflow.ellipsis,
                   text: TextSpan(
                     style: AppTypography.labelSm.copyWith(
-                      color: selected ? Colors.white : const Color(0xFF0D0D12),
+                      color: selected ? Colors.white : AppColors.onSurface,
                     ),
                     children: [
                       TextSpan(
@@ -862,7 +895,7 @@ class _UniversityVerificationPageState
                           fontWeight: FontWeight.w400,
                           color: selected
                               ? Colors.white.withValues(alpha: 0.85)
-                              : const Color(0xFF6B6B7B),
+                              : AppColors.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -888,7 +921,7 @@ class _UniversityVerificationPageState
         Expanded(
           child: Text(
             label,
-            style: AppTypography.bodySm.copyWith(color: const Color(0xFF0D0D12)),
+            style: AppTypography.bodySm.copyWith(color: AppColors.onSurface),
           ),
         ),
       ],
@@ -908,12 +941,12 @@ class _UniversityVerificationPageState
                 width: 72,
                 height: 72,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFC9C9F7),
+                  color: AppColors.inversePrimary,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.hourglass_top_rounded,
-                  color: Color(0xFF1F1FD1),
+                  color: AppColors.primary,
                   size: 34,
                 ),
               ),
@@ -921,36 +954,40 @@ class _UniversityVerificationPageState
             const SizedBox(height: 16),
             Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFC9C9F7),
+                  color: AppColors.inversePrimary,
                   borderRadius: BorderRadius.circular(9999),
                 ),
                 child: Text(
                   'Awaiting review',
-                  style: AppTypography.labelSm.copyWith(color: const Color(0xFF1F1FD1)),
+                  style:
+                      AppTypography.labelSm.copyWith(color: AppColors.primary),
                 ),
               ),
             ),
             const SizedBox(height: 14),
             Text(
               'Verification in progress',
-              style: AppTypography.headlineMd.copyWith(color: const Color(0xFF0D0D12)),
+              style:
+                  AppTypography.headlineMd.copyWith(color: AppColors.onSurface),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               'Your profile is complete. Our support team is reviewing your information and university documents.',
-              style: AppTypography.bodyMd.copyWith(color: const Color(0xFF6B6B7B)),
+              style: AppTypography.bodyMd
+                  .copyWith(color: AppColors.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF7F5FD),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFDAD8E3)),
+                border: Border.all(color: AppColors.outlineVariant),
               ),
               child: Column(
                 children: [
@@ -968,7 +1005,7 @@ class _UniversityVerificationPageState
                   const SizedBox(height: 10),
                   _timelineRow(
                     icon: Icons.radio_button_checked_rounded,
-                    color: const Color(0xFF8C8CF5),
+                    color: AppColors.inversePrimary,
                     label: 'Manual review by Support',
                   ),
                 ],
@@ -1002,9 +1039,12 @@ class _UniversityVerificationPageState
           children: [
             Row(
               children: [
-                const Icon(Icons.verified_rounded, color: Colors.green, size: 30),
+                const Icon(Icons.verified_rounded,
+                    color: Colors.green, size: 30),
                 const SizedBox(width: 12),
-                Expanded(child: Text('Identity verified', style: AppTypography.headlineSm)),
+                Expanded(
+                    child: Text('Identity verified',
+                        style: AppTypography.headlineSm)),
               ],
             ),
             const SizedBox(height: 12),
@@ -1014,7 +1054,8 @@ class _UniversityVerificationPageState
             ),
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed: () => Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+              onPressed: () =>
+                  Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
                 MaterialPageRoute<void>(builder: (_) => const HomePage()),
                 (_) => false,
               ),
@@ -1039,9 +1080,12 @@ class _UniversityVerificationPageState
         children: [
           Row(
             children: [
-              const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 30),
+              const Icon(Icons.error_outline_rounded,
+                  color: AppColors.error, size: 30),
               const SizedBox(width: 12),
-              Expanded(child: Text('Request declined', style: AppTypography.headlineSm)),
+              Expanded(
+                  child: Text('Request declined',
+                      style: AppTypography.headlineSm)),
             ],
           ),
           const SizedBox(height: 12),
@@ -1057,7 +1101,8 @@ class _UniversityVerificationPageState
               color: AppColors.errorContainer.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Text('Reason: $reason', style: AppTypography.bodyMd.copyWith(color: AppColors.error)),
+            child: Text('Reason: $reason',
+                style: AppTypography.bodyMd.copyWith(color: AppColors.error)),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -1086,8 +1131,9 @@ class _UniversityVerificationPageState
   @override
   Widget build(BuildContext context) {
     final flowState = _flowState();
-    final isTerminalStatus =
-        flowState == 'pending' || flowState == 'approved' || (flowState == 'declined' && !_isEditingDeclined);
+    final isTerminalStatus = flowState == 'pending' ||
+        flowState == 'approved' ||
+        (flowState == 'declined' && !_isEditingDeclined);
 
     return Scaffold(
       body: Container(
@@ -1098,9 +1144,9 @@ class _UniversityVerificationPageState
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Color(0xFFB7ACEB),
-              Color(0xFFE6E1F8),
-              Color(0xFFF7F5FD),
+              AppColors.surface,
+              AppColors.surfaceContainerLow,
+              AppColors.surface,
             ],
           ),
         ),
@@ -1108,7 +1154,8 @@ class _UniversityVerificationPageState
           child: _loading && _status == null
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 480),

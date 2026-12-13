@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -9,7 +10,8 @@ import '../../../maps/data/datasources/maps_remote_datasource.dart';
 import '../../data/journey_api.dart';
 import '../../../maps/domain/entities/road_route.dart';
 
-const _style = 'https://tiles.openfreemap.org/styles/liberty';
+const _style =
+    'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 Marker _marker(Geographic point, IconData icon, String label, Color color) =>
     Marker(
         point: point,
@@ -136,17 +138,15 @@ class _PinPickerState extends ConsumerState<PinPicker> {
                                   Geographic(lon: p.longitude, lat: p.latitude))
                               .toList()))
                     ],
-                    color: const Expression<Color>.literal(Color(0xff0061a7)),
+                    color: const Expression<Color>.literal(AppColors.primary),
                     width: const Expression<num>.literal(5))
             ],
                 children: [
               WidgetLayer(markers: [
                 if (a != null)
-                  _marker(
-                      a!, Icons.trip_origin, 'Pickup', const Color(0xff0061a7)),
+                  _marker(a!, Icons.trip_origin, 'Pickup', AppColors.primary),
                 if (b != null)
-                  _marker(
-                      b!, Icons.place, 'Destination', const Color(0xff263238))
+                  _marker(b!, Icons.place, 'Destination', AppColors.onSurface)
               ])
             ])),
         if (routing) const LinearProgressIndicator(),
@@ -196,7 +196,7 @@ class JourneyMap extends ConsumerWidget {
       required this.ride,
       required this.moving,
       this.embedded = false,
-      this.accentColor = const Color(0xff0061a7)});
+      this.accentColor = AppColors.primary});
   final bool embedded;
   final RideData ride;
   final bool moving;

@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,13 +7,14 @@ import 'package:maplibre/maplibre.dart';
 import '../../../maps/domain/entities/road_route.dart';
 import '../../data/journey_api.dart';
 
-const _background = Color(0xff10091f),
-    _surface = Color(0xff211437),
-    _accent = Color(0xffa78bfa),
-    _primaryText = Color(0xfff5f0ff),
-    _secondaryText = Color(0xffb8accd),
+const _background = AppColors.surface,
+    _surface = AppColors.surfaceContainerLow,
+    _accent = AppColors.inversePrimary,
+    _primaryText = AppColors.onSurface,
+    _secondaryText = AppColors.onSurfaceVariant,
     _routeColor = Color(0xff8b6cf6),
-    _mapStyle = 'https://tiles.openfreemap.org/styles/liberty';
+    _mapStyle =
+        'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 TextStyle _type(double size, Color color, {bool bold = false}) =>
     GoogleFonts.plusJakartaSans(
         fontSize: size,
@@ -43,7 +45,7 @@ class SearchRadar extends StatelessWidget {
     const blue = _accent;
     const paper = _background;
     const pale = _surface;
-    const soft = Color(0xff302044);
+    const soft = AppColors.surfaceContainerHigh;
     final narrow = MediaQuery.sizeOf(context).width < 365;
     final trip = ride['trip'];
     final negotiatedPrice = ride['offered_price'] as num?;
