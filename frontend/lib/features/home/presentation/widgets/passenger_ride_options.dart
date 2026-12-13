@@ -64,31 +64,31 @@ class PassengerRideOptions extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final request = _option(context,
             icon: Icons.route_outlined,
-            title: 'Search a Trip',
+            title: 'Request a Ride',
             description:
                 'Send a ride request and let available drivers find you.',
             action: 'Request a Ride',
             onTap: onRequest,
-            primary: true,
+            primary: false,
             wide: box.maxWidth >= 600);
         final explore = _option(context,
             icon: Icons.directions_car_outlined,
-            title: 'Find a Trip',
+            title: 'Search a Trip',
             description: 'Explore available rides published by drivers.',
-            action: 'Explore Trips',
+            action: 'Search Trips',
             onTap: onExplore,
-            primary: false,
+            primary: true,
             wide: box.maxWidth >= 600);
         // At 600+: 2 * ((availableWidth - 16) / 2) + 16 = availableWidth.
         if (box.maxWidth >= 600) {
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: request),
+            Expanded(child: explore),
             const SizedBox(width: 16),
-            Expanded(child: explore)
+            Expanded(child: request)
           ]);
         }
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [request, const SizedBox(height: 12), explore]);
+            children: [explore, const SizedBox(height: 12), request]);
       });
 }

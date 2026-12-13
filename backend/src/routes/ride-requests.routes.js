@@ -213,6 +213,8 @@ router.post('/matching/:id/accept', validate(acceptSchema), asyncHandler(async (
     if (match.bookingId || !openMatchStatuses.includes(match.status) || !details) {
       fail(409, 'This ride request is no longer available');
     }
+    // Keep passenger-origin trips out of the public driver-trip listing.
+    details.passengerRequestId = match.id;
     // ASAP requests have no scheduled time. Allow time to reach the pickup.
     details.departureAt ??= new Date(Date.now() + 5 * 60000);
     const accepted = await confirmRide(req.user.uid, match.passengerId, details,

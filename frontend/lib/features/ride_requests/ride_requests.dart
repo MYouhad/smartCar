@@ -479,7 +479,8 @@ class _PublishRideRequestPageState
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppColors.surface,
         appBar: AppBar(
-            title: Text(widget.exploreTrips ? 'Find a Trip' : 'Search a Trip')),
+            title:
+                Text(widget.exploreTrips ? 'Search a Trip' : 'Request a Ride')),
         body: SafeArea(
             child: Center(
                 child: ConstrainedBox(

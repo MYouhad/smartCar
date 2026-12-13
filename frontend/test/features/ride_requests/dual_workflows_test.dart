@@ -3,6 +3,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:dio/dio.dart';
+import 'package:smartcar/features/trip_search/presentation/pages/trip_search_page.dart';
+import 'package:smartcar/features/trip_search/presentation/providers/trip_search_provider.dart';
+import 'package:smartcar/features/trip_search/domain/entities/search_trips.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,8 +135,8 @@ void main() {
                           child: PassengerRideOptions(
                               onRequest: () => requested++,
                               onExplore: () => explored++)))))));
-      await tester.tap(find.text('Request a Ride'));
-      await tester.tap(find.text('Explore Trips'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Request a Ride'));
+      await tester.tap(find.text('Search Trips'));
       expect(requested, 1);
       expect(explored, 1);
       expect(tester.takeException(), isNull);
@@ -170,11 +173,33 @@ void main() {
     expect(find.text('Additional notes (optional)'), findsOneWidget);
   });
   testWidgets(
-      'Find a Trip uses exploration action and never publishes an empty search',
+      'Search a Trip loads the existing driver-trip endpoint without publishing',
+      (tester) async {
+    final api = TestRequests();
+    var searches = 0;
+    await tester.pumpWidget(ProviderScope(overrides: [
+      rideRequestApiProvider.overrideWithValue(api),
+      tripSearchProvider.overrideWith((ref, filter) async {
+        searches++;
+        expect(filter.minSeats, 1);
+        return const TripSearchPageResult(
+            items: [],
+            pagination: TripSearchPagination(
+                page: 1, limit: 50, total: 0, totalPages: 0));
+      }),
+    ], child: const MaterialApp(home: PassengerSearchResults())));
+    await tester.pumpAndSettle();
+    expect(searches, 1);
+    expect(find.text('Trips published by drivers'), findsOneWidget);
+    expect(find.text('Search a Trip'), findsOneWidget);
+    expect(api.calls, isEmpty);
+  });
+  testWidgets(
+      'trip filters only search driver trips and never publish an empty search',
       (tester) async {
     final api = TestRequests();
     await open(tester, const PublishRideRequestPage(exploreTrips: true), api);
-    expect(find.text('Find a Trip'), findsOneWidget);
+    expect(find.text('Search a Trip'), findsOneWidget);
     expect(find.text('Find a Driver'), findsNothing);
     await tester.ensureVisible(find.text('Explore Trips'));
     await tester.tap(find.text('Explore Trips'));

@@ -177,6 +177,13 @@ async function run() {
     const legacyAccepted = await request(path + '/matching/' + matchId + '/accept', driverUid, { vehicleId: winnerVehicle.id });
     assert.equal(legacyAccepted.status, 201, JSON.stringify(legacyAccepted.data));
     assert.equal((await Match.findByPk(matchId)).status, 'accepted');
+    const legacyTrip = await Trip.findByPk(legacyAccepted.data.tripId);
+    assert.equal(legacyTrip.passengerRequestId, matchId);
+    await Booking.update({ status: 'CANCELLED' }, { where: { id: legacyAccepted.data.reservationId } });
+    const publicTrips = await request('/trips/search', 'passenger');
+    assert.equal(publicTrips.status, 200);
+    assert(!publicTrips.data.items.some(item => item.id === legacyTrip.id));
+    assert.equal((await request('/trips/search/' + legacyTrip.id, 'passenger')).status, 404);
 
     // Only the external road-distance provider is stubbed; HTTP, pricing,
     // publication, search, and booking all use the real backend and database.

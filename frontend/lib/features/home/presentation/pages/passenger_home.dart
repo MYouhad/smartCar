@@ -409,9 +409,9 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
     ]);
   }
 
-  Future<void> _planJourney({bool explore = false}) async {
-    final published = await Navigator.of(context).push<bool>(MaterialPageRoute(
-        builder: (_) => PublishRideRequestPage(exploreTrips: explore)));
+  Future<void> _planJourney() async {
+    final published = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const PublishRideRequestPage()));
     if (published == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: const Text('Request sent to drivers.'),
@@ -655,7 +655,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
           const SizedBox(height: 16),
           PassengerRideOptions(
               onRequest: () => _planJourney(),
-              onExplore: () => _planJourney(explore: true)),
+              onExplore: () => open(const PassengerSearchResults())),
           TextButton.icon(
               icon: const Icon(Icons.list_alt),
               label: const Text('My Trip Requests'),
