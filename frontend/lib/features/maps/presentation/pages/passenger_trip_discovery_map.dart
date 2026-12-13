@@ -10,6 +10,8 @@ import '../../domain/entities/map_location.dart';
 import '../../domain/entities/live_driver_position.dart';
 import '../../domain/entities/passenger_map_selection.dart';
 import '../../domain/entities/passenger_map_trip.dart';
+import '../../domain/entities/road_route.dart';
+import '../../../reservations/data/journey_api.dart';
 import '../providers/maps_provider.dart';
 
 /// Reusable map UI for selecting a pickup and destination and inspecting
@@ -71,6 +73,17 @@ class _PassengerTripDiscoveryMapState
   bool _hasInteractedWithMap = false;
   bool _hasAutoFilledPickup = false;
 
+  final Map<String, RoadRoute> _routeCache = {};
+  RoadRoute? _selectionRoute;
+  bool _selectionRouting = false;
+  String? _selectionRouteError;
+  int _selectionRouteRequestId = 0;
+
+  RoadRoute? _selectedTripRoute;
+  bool _tripRouting = false;
+  String? _tripRouteError;
+  int _tripRouteRequestId = 0;
+
   PassengerMapTrip? get _selectedTrip {
     for (final trip in widget.trips) {
       if (trip.id == _selectedTripId) return trip;
@@ -96,6 +109,9 @@ class _PassengerTripDiscoveryMapState
           widget.selection.pickupLabel.trim().isEmpty) {
         _useCurrentLocationAsPickup(existingLocation);
       }
+      if (widget.selection.hasCompleteRoute) {
+        _loadSelectionRoute();
+      }
     });
   }
 
@@ -111,9 +127,27 @@ class _PassengerTripDiscoveryMapState
         _destinationController.text != widget.selection.destinationLabel) {
       _destinationController.text = widget.selection.destinationLabel;
     }
+    if (oldWidget.selection.pickupLocation != widget.selection.pickupLocation ||
+        oldWidget.selection.destinationLocation !=
+            widget.selection.destinationLocation) {
+      if (widget.selection.hasCompleteRoute) {
+        _loadSelectionRoute();
+      } else {
+        _selectionRouteRequestId++;
+        setState(() {
+          _selectionRoute = null;
+          _selectionRouting = false;
+          _selectionRouteError = null;
+        });
+      }
+    }
     if (oldWidget.trips != widget.trips) {
       if (!widget.trips.any((trip) => trip.id == _selectedTripId)) {
         _selectedTripId = null;
+        _selectedTripRoute = null;
+        _tripRouting = false;
+        _tripRouteError = null;
+        _tripRouteRequestId++;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_hasInteractedWithMap) _fitAllTrips();
@@ -372,22 +406,14 @@ class _PassengerTripDiscoveryMapState
               ),
             ),
           ),
-        if (widget.selection.hasCompleteRoute)
-          const Positioned(
+        if (_shouldShowRouteStatus)
+          Positioned(
             left: 12,
             right: 12,
             top: 56,
             child: SafeArea(
               top: false,
-              child: Card(
-                child: Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Straight-line preview only; road routing is unavailable.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
+              child: _buildRouteStatusCard(),
             ),
           ),
         if (selectedTrip != null)
@@ -400,7 +426,15 @@ class _PassengerTripDiscoveryMapState
               child: _DemoTripInfoCard(
                 trip: selectedTrip,
                 demoPreview: widget.demoPreview,
-                onClose: () => setState(() => _selectedTripId = null),
+                onClose: () {
+                  _tripRouteRequestId++;
+                  setState(() {
+                    _selectedTripId = null;
+                    _selectedTripRoute = null;
+                    _tripRouting = false;
+                    _tripRouteError = null;
+                  });
+                },
                 onUseStops: () => _useTripStops(selectedTrip),
               ),
             ),
@@ -433,43 +467,212 @@ class _PassengerTripDiscoveryMapState
     );
   }
 
-  List<Layer> _buildRouteLayers() {
-    final layers = <Layer>[];
+  bool get _shouldShowRouteStatus =>
+      _selectionRouting ||
+      _tripRouting ||
+      _selectionRouteError != null ||
+      _tripRouteError != null ||
+      _selectionRoute != null ||
+      _selectedTripRoute != null;
 
-    for (final (index, trip) in widget.trips.indexed) {
-      final isSelected = trip.id == _selectedTripId;
-      layers.add(
-        PolylineLayer(
-          id: 'passenger-trip-route-${trip.id}',
-          polylines: [
-            Feature<LineString>(
-              id: trip.id,
-              geometry: LineString.from([
-                _point(trip.pickupLocation),
-                _point(trip.destinationLocation),
-              ]),
-            ),
-          ],
-          color: Expression<Color>.literal(
-            isSelected ? const Color(0xFF2B246F) : _tripColor(index),
+  Widget _buildRouteStatusCard() {
+    final isLoading = _selectionRouting || _tripRouting;
+    final error = _selectionRouteError ?? _tripRouteError;
+    final route = _selectionRoute ?? _selectedTripRoute;
+
+    if (isLoading) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LinearProgressIndicator(),
+              SizedBox(height: 8),
+              Text('Calculating road route…', textAlign: TextAlign.center),
+            ],
           ),
-          opacity: Expression<num>.literal(isSelected ? 0.95 : 0.64),
-          width: Expression<num>.literal(isSelected ? 5 : 3),
         ),
       );
     }
 
-    if (widget.selection.hasCompleteRoute) {
+    if (error != null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.error_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(error)),
+              TextButton(
+                onPressed: _retryActiveRoute,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (route != null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(
+            '${route.distanceKm.toStringAsFixed(1)} km · '
+            '${route.durationMinutes} min road route',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
+  }
+
+  String _routeKey(MapLocation from, MapLocation to) =>
+      '${from.latitude},${from.longitude}->${to.latitude},${to.longitude}';
+
+  Future<RoadRoute> _fetchRoadRoute(MapLocation from, MapLocation to) async {
+    final key = _routeKey(from, to);
+    final cached = _routeCache[key];
+    if (cached != null) return cached;
+
+    final response = await ref
+        .read(journeyApiProvider)
+        .directions(
+          startLat: from.latitude,
+          startLng: from.longitude,
+          endLat: to.latitude,
+          endLng: to.longitude,
+        )
+        .timeout(const Duration(seconds: 20));
+    final parsed = RoadRoute.fromJson(response);
+    _routeCache[key] = parsed;
+    if (_routeCache.length > 50) {
+      _routeCache.remove(_routeCache.keys.first);
+    }
+    return parsed;
+  }
+
+  Future<void> _loadSelectionRoute() async {
+    final pickup = widget.selection.pickupLocation;
+    final destination = widget.selection.destinationLocation;
+    if (pickup == null || destination == null) return;
+
+    final requestId = ++_selectionRouteRequestId;
+    setState(() {
+      _selectionRouting = true;
+      _selectionRouteError = null;
+      _selectionRoute = null;
+    });
+
+    try {
+      final loaded = await _fetchRoadRoute(pickup, destination);
+      if (!mounted || requestId != _selectionRouteRequestId) return;
+      setState(() => _selectionRoute = loaded);
+      await _fitLocations(loaded.points);
+    } catch (_) {
+      if (!mounted || requestId != _selectionRouteRequestId) return;
+      setState(() {
+        _selectionRoute = null;
+        _selectionRouteError =
+            'Could not calculate a road route. Check your connection and retry.';
+      });
+    } finally {
+      if (mounted && requestId == _selectionRouteRequestId) {
+        setState(() => _selectionRouting = false);
+      }
+    }
+  }
+
+  Future<void> _loadSelectedTripRoute(PassengerMapTrip trip) async {
+    final requestId = ++_tripRouteRequestId;
+    setState(() {
+      _tripRouting = true;
+      _tripRouteError = null;
+      _selectedTripRoute = null;
+    });
+
+    try {
+      final loaded = await _fetchRoadRoute(
+        trip.pickupLocation,
+        trip.destinationLocation,
+      );
+      if (!mounted ||
+          requestId != _tripRouteRequestId ||
+          _selectedTripId != trip.id) {
+        return;
+      }
+      setState(() => _selectedTripRoute = loaded);
+      await _fitLocations(loaded.points);
+    } catch (_) {
+      if (!mounted ||
+          requestId != _tripRouteRequestId ||
+          _selectedTripId != trip.id) {
+        return;
+      }
+      setState(() {
+        _selectedTripRoute = null;
+        _tripRouteError =
+            'Could not calculate trip road route. Check your connection and retry.';
+      });
+    } finally {
+      if (mounted && requestId == _tripRouteRequestId) {
+        setState(() => _tripRouting = false);
+      }
+    }
+  }
+
+  void _retryActiveRoute() {
+    if (widget.selection.hasCompleteRoute && _selectionRouteError != null) {
+      _loadSelectionRoute();
+      return;
+    }
+    final trip = _selectedTrip;
+    if (trip != null && _tripRouteError != null) {
+      _loadSelectedTripRoute(trip);
+    }
+  }
+
+  List<Layer> _buildRouteLayers() {
+    final layers = <Layer>[];
+    final selectedTrip = _selectedTrip;
+    final tripRoute = _selectedTripRoute;
+
+    if (selectedTrip != null && tripRoute != null) {
+      layers.add(
+        PolylineLayer(
+          id: 'passenger-trip-route-${selectedTrip.id}',
+          polylines: [
+            Feature<LineString>(
+              id: selectedTrip.id,
+              geometry: LineString.from(
+                tripRoute.points.map(_point).toList(growable: false),
+              ),
+            ),
+          ],
+          color: const Expression<Color>.literal(Color(0xFF2B246F)),
+          opacity: const Expression<num>.literal(0.95),
+          width: const Expression<num>.literal(5),
+        ),
+      );
+    }
+
+    if (widget.selection.hasCompleteRoute && _selectionRoute != null) {
       layers.add(
         PolylineLayer(
           id: 'passenger-selected-route',
           polylines: [
             Feature<LineString>(
               id: 'passenger-selected-route',
-              geometry: LineString.from([
-                _point(widget.selection.pickupLocation!),
-                _point(widget.selection.destinationLocation!),
-              ]),
+              geometry: LineString.from(
+                _selectionRoute!.points.map(_point).toList(growable: false),
+              ),
             ),
           ],
           color: const Expression<Color>.literal(Color(0xFF176B59)),
@@ -667,6 +870,7 @@ class _PassengerTripDiscoveryMapState
       trip.pickupLocation,
       trip.destinationLocation,
     ]);
+    _loadSelectedTripRoute(trip);
   }
 
   void _useTripStops(PassengerMapTrip trip) {
