@@ -13,6 +13,7 @@ class _RideMatchingState extends ConsumerState<RideMatching>
   late final MatchingController model;
   final seen = <String>{};
   bool dialog = false;
+  String? previousError;
   final photos = <String, MemoryImage>{};
   MatchRequest get q => widget.request;
   @override
@@ -27,6 +28,14 @@ class _RideMatchingState extends ConsumerState<RideMatching>
   void _changed() {
     if (!mounted) return;
     setState(() {});
+    if (model.error == MatchingController.unavailable &&
+        previousError != model.error) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+            const SnackBar(content: Text(MatchingController.unavailable)));
+    }
+    previousError = model.error;
     if (model.done) ref.invalidate(myReservationsProvider);
     photos.removeWhere(
         (id, _) => !model.offers.any((offer) => offer['id'] == id));
@@ -52,32 +61,54 @@ class _RideMatchingState extends ConsumerState<RideMatching>
     super.dispose();
   }
 
-  Future<void> _decide([RideData? offer]) async {
+  Future<void> _decide([RideData? selected]) async {
     if (dialog || model.busy || model.done) return;
     dialog = true;
+    final offer = selected == null ? null : await model.preview(selected);
+    if (!mounted || (selected != null && offer == null)) {
+      dialog = false;
+      return;
+    }
     final ok = await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
-                scrollable: true,
-                backgroundColor: _card,
-                title: Text(
-                    offer == null ? 'Cancel request?' : 'Confirm reservation?',
-                    style: _type(21)),
-                content: Text(
-                    offer == null
-                        ? 'This will stop matching and close all pending offers.'
-                        : '${offer["driver"]["fullName"]}\n${offer["origin"]} → ${offer["destination"]}\n${_when(DateTime.parse(offer["departure"]))}\n${q.seats} × ${offer["price"]} DH · ${_money(offer["price"] * 1.0 * q.seats)} DH total',
-                    style: _type(16)),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c, false),
-                      child: Text(offer == null ? 'Keep looking' : 'Back',
-                          style: _type(14, color: _lavender))),
-                  FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: _primary),
-                      onPressed: () => Navigator.pop(c, true),
-                      child: Text(offer == null ? 'Cancel request' : 'Confirm'))
-                ]));
+        builder: (c) => ListenableBuilder(
+            listenable: model,
+            builder: (context, _) {
+              final withdrawn = offer != null &&
+                  !model.offers.any((o) =>
+                      o['id'] == offer['id'] && o['price'] == offer['price']);
+              return AlertDialog(
+                  scrollable: true,
+                  backgroundColor: _card,
+                  title: Text(
+                      offer == null ? 'Cancel request?' : 'Confirm Booking',
+                      style: _type(21)),
+                  content: Text(
+                      withdrawn
+                          ? MatchingController.unavailable
+                          : model.offline && offer != null
+                              ? 'Connection interrupted. Reconnecting...'
+                              : offer == null
+                                  ? 'This will stop matching and close all pending offers.'
+                                  : '${offer["driver"]["fullName"]}\n${offer["origin"]} → ${offer["destination"]}\n${_when(DateTime.parse(offer["departure"]))}\n${offer["vehicle"]["make"]} ${offer["vehicle"]["model"]} · ${offer["vehicle"]["color"]}\n${offer["requestedSeats"]} × ${offer["price"]} DH · ${_money((offer["total"] as num).toDouble())} DH total',
+                      style: _type(16)),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(c, false),
+                        child: Text(offer == null ? 'Keep looking' : 'Back',
+                            style: _type(14, color: _lavender))),
+                    FilledButton(
+                        style:
+                            FilledButton.styleFrom(backgroundColor: _primary),
+                        onPressed: withdrawn ||
+                                model.done ||
+                                (model.offline && offer != null)
+                            ? null
+                            : () => Navigator.pop(c, true),
+                        child:
+                            Text(offer == null ? 'Cancel request' : 'Confirm'))
+                  ]);
+            }));
     dialog = false;
     if (mounted && ok == true) await model.act(offer);
   }
@@ -125,7 +156,7 @@ class _RideMatchingState extends ConsumerState<RideMatching>
   }
 
   Widget _status() {
-    final count = model.offers.length;
+    final count = model.accepted.length;
     final (title, detail, icon) = switch (model.status) {
       'accepted' => (
           'Reservation confirmed',
@@ -158,19 +189,15 @@ class _RideMatchingState extends ConsumerState<RideMatching>
           Icons.schedule
         ),
       'offers_received' when count > 0 => (
-          '$count ${count == 1 ? "offer" : "offers"}',
-          count > 1
-              ? 'Multiple drivers are interested in your trip.'
-              : model.offers.first['price'] == q.price
-                  ? 'Great news! A driver has accepted your offer.'
-                  : 'A driver proposed a different fare.',
-          Icons.local_offer_outlined
+          count == 1
+              ? 'One driver accepted your offer.'
+              : '$count drivers accepted your offer!',
+          count == 1 ? '' : 'Several drivers are interested in your trip.',
+          Icons.check_circle_rounded
         ),
       _ => (
           'Looking for drivers...',
-          model.snapshot['invited'] == 0
-              ? 'No available drivers found yet. Your request is still active.'
-              : "We're finding drivers who can accept your offer.",
+          'Still waiting for drivers to accept your offer.',
           Icons.directions_car_filled_rounded
         )
     };
@@ -214,24 +241,31 @@ class _RideMatchingState extends ConsumerState<RideMatching>
               children: [
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Your offer per seat', style: _type(12, color: _sub)),
-                  Text('${_money(q.price)} DH',
+                  Text('${_money(model.proposedPrice)} DH',
                       style:
                           _type(26, color: _lavender, weight: FontWeight.w800))
                 ]),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${q.seats} ${q.seats == 1 ? "seat" : "seats"} · Total',
+                  Text(
+                      '${model.seats} ${model.seats == 1 ? "seat" : "seats"} · Total',
                       style: _type(12, color: _sub)),
-                  Text('${_money(q.price * q.seats)} DH', style: _type(20))
+                  Text('${_money(model.proposedTotal)} DH', style: _type(20))
                 ])
               ]),
           const Divider(color: Color(0xff45325B), height: 26),
-          _Timeline(origin: 'Ma position', destination: s.destination.name),
+          if (model.offers.isEmpty)
+            _Timeline(origin: 'Ma position', destination: s.destination.name)
+          else
+            Text('Ma position → ${s.destination.name}', style: _type(15)),
           const SizedBox(height: 14),
           Wrap(spacing: 16, runSpacing: 8, children: [
             _detail(Icons.route_rounded, '${_money(s.route.distanceKm)} km'),
             _detail(Icons.schedule, '${s.route.durationMinutes} min'),
-            if (q.departure != null)
-              _detail(Icons.calendar_month_outlined, _when(q.departure!))
+            _detail(
+                Icons.calendar_month_outlined,
+                q.departure == null
+                    ? 'Flexible departure'
+                    : _when(q.departure!))
           ])
         ]));
   }
@@ -239,67 +273,106 @@ class _RideMatchingState extends ConsumerState<RideMatching>
   Widget _offer(RideData o, [VoidCallback? close]) {
     final d = o['driver'], v = o['vehicle'];
     final price = (o['price'] as num).toDouble();
+    final accepted = price == model.proposedPrice;
+    final bike = v['vehicleType'] == 'MOTORCYCLE';
+    final profile = Row(children: [
+      CircleAvatar(
+          radius: 23,
+          backgroundColor: _raised,
+          foregroundImage: o['photo'] == null
+              ? null
+              : photos.putIfAbsent(
+                  o['id'], () => MemoryImage(base64Decode(o['photo']))),
+          child: const Icon(Icons.person, color: _lavender)),
+      const SizedBox(width: 10),
+      Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Flexible(
+              child: Text(d['fullName'],
+                  style: _type(16, weight: FontWeight.w800))),
+          if (d['universityVerified'] == true)
+            const Padding(
+                padding: EdgeInsets.only(left: 4),
+                child: Tooltip(
+                    message: 'University verified',
+                    child: Icon(Icons.verified, color: _lavender, size: 17)))
+        ]),
+        const SizedBox(height: 3),
+        _detail(
+            Icons.star_rounded,
+            o['rating'] == null
+                ? 'No reviews yet'
+                : '${o["rating"]} · ${o["reviews"]} reviews')
+      ]))
+    ]);
+    final fare = Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      Text('${_money(price)} DH',
+          style: _type(21, color: _lavender, weight: FontWeight.w800)),
+      Text('per seat', style: _type(12, color: _sub))
+    ]);
     return Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(15),
         decoration: _panel(),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            CircleAvatar(
-                radius: 23,
-                backgroundColor: _raised,
-                foregroundImage: o['photo'] == null
-                    ? null
-                    : photos.putIfAbsent(
-                        o['id'], () => MemoryImage(base64Decode(o['photo']))),
-                child: const Icon(Icons.person, color: _lavender)),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(d['fullName'],
-                      style: _type(17, weight: FontWeight.w800)),
-                  _detail(
-                      Icons.star_rounded,
-                      o['rating'] == null
-                          ? 'No reviews yet'
-                          : '${o["rating"]} · ${o["reviews"]} reviews')
-                ])),
-            if (d['universityVerified'] == true)
-              const Tooltip(
-                  message: 'University verified',
-                  child: Icon(Icons.verified, color: _lavender))
+          LayoutBuilder(
+              builder: (context, box) => box.maxWidth < 300 ||
+                      MediaQuery.textScalerOf(context).scale(16) > 18
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [profile, const SizedBox(height: 8), fare])
+                  : Row(children: [
+                      Expanded(child: profile),
+                      const SizedBox(width: 8),
+                      fare
+                    ])),
+          const SizedBox(height: 12),
+          _detail(bike ? Icons.two_wheeler : Icons.directions_car_rounded,
+              '${v["make"]} ${v["model"]} · ${v["color"]}'),
+          const SizedBox(height: 6),
+          Wrap(spacing: 14, runSpacing: 6, children: [
+            _detail(Icons.event_seat_outlined, '${o["seats"]} seats available'),
+            if (v['verificationStatus'] == 'APPROVED')
+              _detail(Icons.verified_outlined, 'Verified vehicle')
           ]),
-          const SizedBox(height: 14),
-          _detail(Icons.directions_car_rounded,
-              '${v["make"]} ${v["model"]} · ${v["color"]} · ${o["seats"]} available'),
-          if (v['verificationStatus'] == 'APPROVED')
-            _detail(Icons.verified_outlined, 'Vehicle verified'),
-          const Divider(height: 24, color: _raised),
-          _Timeline(origin: o['origin'], destination: o['destination']),
+          const Divider(height: 22, color: Color(0xff45325B)),
+          Text('${o["origin"]} → ${o["destination"]}', style: _type(14)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 14, runSpacing: 6, children: [
+            _detail(Icons.schedule, _when(DateTime.parse(o['departure']))),
+            if (o['pickupKm'] != null)
+              _detail(Icons.near_me_outlined,
+                  '${o["pickupKm"].toStringAsFixed(1)} km from pickup')
+          ]),
           const SizedBox(height: 12),
-          _detail(Icons.route,
-              'Matching destination · ${o["pickupKm"].toStringAsFixed(1)} km to pickup'),
-          _detail(Icons.schedule, _when(DateTime.parse(o['departure']))),
+          Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                Text(accepted ? '✓ Accepted' : 'Counteroffer',
+                    style: _type(14, color: _lavender)),
+                Text('${_money((o["total"] as num).toDouble())} DH total',
+                    style: _type(15, weight: FontWeight.w800))
+              ]),
           const SizedBox(height: 12),
-          Text(
-              '${price == q.price ? "Accepted" : "Counteroffer"} · ${_money(price)} DH / seat',
-              style: _type(16, color: _lavender)),
-          const SizedBox(height: 10),
           FilledButton(
               style: FilledButton.styleFrom(
                   backgroundColor: _primary,
                   foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(48)),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14))),
               onPressed: model.busy || model.offline || model.error != null
                   ? null
                   : () {
                       close?.call();
                       _decide(o);
                     },
-              child: const Text('Choose Driver'))
+              child: const Text('Choose this driver'))
         ]));
   }
 
@@ -308,6 +381,7 @@ class _RideMatchingState extends ConsumerState<RideMatching>
     ref.listen(matchSignalProvider, (_, next) {
       if (next != null) model.refresh();
     });
+    final comparing = model.offers.isNotEmpty;
     return PopScope(
         canPop: model.done,
         onPopInvokedWithResult: (popped, _) {
@@ -325,27 +399,50 @@ class _RideMatchingState extends ConsumerState<RideMatching>
                 title: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Ride Matching',
-                          style: _type(21, weight: FontWeight.w800)),
-                      Text('Finding drivers for your trip',
-                          style: _type(13, color: _sub))
+                      FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                              comparing
+                                  ? 'Drivers interested in your trip'
+                                  : 'Ride Matching',
+                              style: _type(20, weight: FontWeight.w800))),
+                      FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                              comparing
+                                  ? 'Choose the driver that best suits you'
+                                  : 'Finding drivers for your trip',
+                              style: _type(13, color: _sub)))
                     ])),
             body: SafeArea(
                 top: false,
                 child: LayoutBuilder(builder: (context, box) {
                   final map = _map();
-                  final compact =
-                      box.maxHeight < (model.offers.isEmpty ? 500 : 640);
+                  final compact = comparing || box.maxHeight < 500;
                   final details = ListView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                       children: [
-                        if (compact) SizedBox(height: 235, child: map),
-                        if (compact) const SizedBox(height: 16),
-                        _Width(child: _status()),
-                        const SizedBox(height: 16),
-                        for (final offer in model.offers)
+                        if (comparing) _Width(child: _status()),
+                        if (comparing) const SizedBox(height: 12),
+                        if (compact)
+                          _Width(
+                              child: SizedBox(
+                                  height: comparing ? 216 : 235, child: map)),
+                        if (compact) const SizedBox(height: 12),
+                        if (!comparing) _Width(child: _status()),
+                        if (!comparing) const SizedBox(height: 16),
+                        _Width(child: _summary()),
+                        if (comparing) const SizedBox(height: 16),
+                        for (final offer in model.accepted)
                           _Width(child: _offer(offer)),
-                        _Width(child: _summary())
+                        if (model.counters.isNotEmpty)
+                          _Width(
+                              child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Text('Counteroffers',
+                                      style: _type(17, color: _lavender)))),
+                        for (final offer in model.counters)
+                          _Width(child: _offer(offer)),
                       ]);
                   return Column(children: [
                     if (!compact)

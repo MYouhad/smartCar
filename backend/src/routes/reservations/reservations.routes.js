@@ -18,6 +18,9 @@ const Joi = require('joi');
 const refresh = Joi.object({ knownPhotos: Joi.array().items(Joi.string().guid()).max(6) });
 const match = require('../../services/reservations/matching');
 const matchId = validate(schemas.idParam, 'params');
+router.post('/matching/:id/preview', matchId,
+  validate(Joi.object({ offerId: Joi.string().guid().required() }).required()),
+  asyncHandler(async (req, res) => res.json(await match.preview(req.user.uid, req.params.id, req.body.offerId))));
 router.put('/matching/:id', matchId, validate(require('../../validators/reservations/match')),
   asyncHandler(async (req, res) => res.json(await match.submit(req.user.uid, req.params.id, req.body))));
 for (const action of ['refresh', 'cancel']) {

@@ -52,6 +52,20 @@ class _EmptyTrips extends JourneyApi {
       return {'status': 'CONFIRMED', 'id': 'a'};
     }
     if (path.startsWith('/reservations/matching/')) {
+      if (path.endsWith('/preview')) {
+        expect(body?['offerId'], 'a');
+        return {
+          'id': 'a',
+          'price': 415.82,
+          'total': 831.64,
+          'requestedSeats': 2,
+          'origin': 'Centre',
+          'destination': 'Campus Nord',
+          'departure': DateTime.now().toIso8601String(),
+          'driver': {'fullName': 'Driver a'},
+          'vehicle': {'make': 'Brand', 'model': 'Model', 'color': 'Blue'}
+        };
+      }
       if (method == 'PUT') {
         expect(body?['price'], 415.82);
         expect(body?['seats'], 2);
@@ -59,11 +73,11 @@ class _EmptyTrips extends JourneyApi {
         return {'status': 'pending'};
       }
       if (path.endsWith('/cancel')) return {'status': 'cancelled'};
-      if (withReplies)
+      if (withReplies) {
         return {
           'status': 'offers_received',
           'offers': [
-            for (final id in ['a', 'b'])
+            for (final id in ['a', 'b', 'c'])
               <String, dynamic>{
                 'id': id,
                 'origin': 'Centre',
@@ -72,7 +86,8 @@ class _EmptyTrips extends JourneyApi {
                 'departure': DateTime.now()
                     .add(const Duration(hours: 1))
                     .toIso8601String(),
-                'price': id == 'a' ? 415.82 : 420,
+                'price': id != 'c' ? 415.82 : 420,
+                'total': id != 'c' ? 831.64 : 840,
                 'pickupKm': 1.5,
                 'reviews': 2,
                 'rating': '4.5',
@@ -89,6 +104,7 @@ class _EmptyTrips extends JourneyApi {
               }
           ]
         };
+      }
       return {'status': 'searching', 'offers': [], 'invited': 0};
     }
     expect(path, '/trips/search');
@@ -317,15 +333,22 @@ void main() {
       await tester.pump();
       expect(find.byType(RideMatching), findsOneWidget);
       if (width == 390) {
-        expect(find.text('Multiple drivers are interested in your trip.'),
+        expect(find.text('2 drivers accepted your offer!'), findsOneWidget);
+        expect(find.text('Several drivers are interested in your trip.'),
             findsOneWidget);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
-        final choose = find.text('Choose Driver').first;
-        await tester.ensureVisible(choose);
+        final choose = find.text('Choose this driver').first;
+        await tester.scrollUntilVisible(choose, 150,
+            scrollable: find
+                .descendant(
+                    of: find.byType(RideMatching),
+                    matching: find.byType(Scrollable))
+                .first);
         await tester.pumpAndSettle();
         await tester.tap(choose);
         await tester.pumpAndSettle();
+        expect(find.text('Confirm Booking'), findsOneWidget);
         expect(find.text('Reservation confirmed'), findsNothing);
         await tester.tap(find.text('Confirm'));
         await tester.pumpAndSettle();

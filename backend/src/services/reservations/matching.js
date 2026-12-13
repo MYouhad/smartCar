@@ -38,7 +38,31 @@ function compatible(q, trip) {
 
 const closed = m => ['accepted', 'expired', 'cancelled'].includes(m.status);
 const expired = q => q.departure && Date.parse(q.departure) <= Date.now();
-const summary = m => ({ id: m.id, status: m.status, bookingId: m.bookingId });
+const summary = m => ({
+  id: m.id, status: m.status, bookingId: m.bookingId,
+  proposedPrice: m.itinerary.price, requestedSeats: m.itinerary.seats,
+  proposedTotal: Number((m.itinerary.price * m.itinerary.seats).toFixed(2)),
+});
+
+// This check never reserves seats. Confirmation repeats the checks under lock.
+async function preview(uid, requestId, offerId) {
+  return repo.transaction(async transaction => {
+    const passengerId = await repo.resolveVerifiedUserId(uid, transaction);
+    const { match, booking, trip } = await repo.findTripAndBookingForUpdate(offerId, transaction);
+    if (!match || match.id !== requestId || match.passengerId !== passengerId ||
+        booking?.passengerId !== passengerId) fail(404, 'Offer not found');
+    if (booking.status !== 'PENDING' || booking.driverPrice == null) fail(409, 'Offer unavailable');
+    await validateReply(match, trip, booking, transaction);
+    const confirmed = await Booking.findAll({ where: { tripId: trip.id, status: 'CONFIRMED' }, transaction });
+    const seats = remainingSeats(trip.seats, confirmedSeatCount(confirmed));
+    if (seats < booking.seatsBooked) fail(409, 'Offer unavailable');
+    const driver = await trip.getDriver({ attributes: ['id', 'fullName'], transaction });
+    const vehicle = await trip.getVehicle({ attributes: ['make', 'model', 'color'], transaction });
+    return { id: booking.id, requestId, driver, vehicle, seats, requestedSeats: booking.seatsBooked,
+      origin: trip.origin, destination: trip.destination, departure: trip.departureAt,
+      price: Number(booking.driverPrice), total: Number((booking.driverPrice * booking.seatsBooked).toFixed(2)) };
+  });
+}
 const group = m => ({ passengerId: m.passengerId, requestGroup: m.id });
 
 async function submit(uid, id, itinerary) {
@@ -93,7 +117,7 @@ async function candidates(m, transaction) {
     include: [
       { model: User, as: 'driver', attributes: ['id', 'fullName', 'universityVerified'],
         where: { status: { [Op.ne]: 'SUSPENDED' } } },
-      { model: Vehicle, as: 'vehicle', attributes: ['make', 'model', 'color', 'verificationStatus', 'ownerId'],
+      { model: Vehicle, as: 'vehicle', attributes: ['make', 'model', 'color', 'verificationStatus', 'ownerId', 'vehicleType'],
         where: { verificationStatus: 'APPROVED' } },
       { model: Booking, as: 'bookings', attributes: ['seatsBooked', 'status'] },
     ], order: [['departureAt', 'ASC'], ['id', 'ASC']], transaction,
@@ -154,7 +178,7 @@ async function sync(uid, id, action, knownPhotos = []) {
     for (const [t, b] of selected.values()) {
       if (b.driverPrice == null) continue;
       const position = b.offerLocation;
-      offers.push({ id: b.id, driver: t.driver.toJSON(), vehicle: t.vehicle.toJSON(),
+      offers.push({ id: b.id, total: Number((b.driverPrice * b.seatsBooked).toFixed(2)), driver: t.driver.toJSON(), vehicle: t.vehicle.toJSON(),
         origin: t.origin, destination: t.destination, departure: t.departureAt,
         pickupKm: km(m.itinerary.origin, t.originLatitude, t.originLongitude),
         seats: remainingSeats(t.seats, confirmedSeatCount(t.bookings)), price: Number(b.driverPrice),
@@ -184,4 +208,4 @@ async function enrich(offer, knownPhotos) {
   }
 }
 
-module.exports = { submit, sync, compatible, validateReply };
+module.exports = { preview, submit, sync, compatible, validateReply };

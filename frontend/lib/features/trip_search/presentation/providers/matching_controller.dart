@@ -63,7 +63,47 @@ class MatchingController extends ChangeNotifier {
   bool get done => const ['expired', 'accepted', 'cancelled'].contains(status);
   List<RideData> get offers =>
       (snapshot['offers'] as List? ?? []).cast<RideData>();
+  double get proposedPrice =>
+      (snapshot['proposedPrice'] as num?)?.toDouble() ?? request.price;
+  int get seats => snapshot['requestedSeats'] ?? request.seats;
+  double get proposedTotal =>
+      (snapshot['proposedTotal'] as num?)?.toDouble() ?? proposedPrice * seats;
+  List<RideData> get accepted =>
+      offers.where((o) => o['price'] == proposedPrice).toList();
+  List<RideData> get counters =>
+      offers.where((o) => o['price'] != proposedPrice).toList();
   int _generation = 0;
+  static const unavailable = "This driver's offer is no longer available.";
+
+  Future<RideData?> preview(RideData offer) async {
+    if (busy || done || _disposed || offline) return null;
+    busy = true;
+    _generation++;
+    _timer?.cancel();
+    notifyListeners();
+    try {
+      final RideData details = await api.request('${request.path}/preview',
+          method: 'POST', body: {'offerId': offer['id']});
+      if (details['id'] != offer['id'] ||
+          details['price'] != offer['price'] ||
+          details['requestedSeats'] != seats) {
+        error = unavailable;
+        _queued = true;
+        return null;
+      }
+      return details;
+    } catch (e) {
+      _failure(e);
+      if (error == unavailable) _queued = true;
+      return null;
+    } finally {
+      busy = false;
+      if (!_disposed) {
+        notifyListeners();
+        _schedule();
+      }
+    }
+  }
 
   void pause(bool value) {
     _paused = value;
@@ -119,7 +159,7 @@ class MatchingController extends ChangeNotifier {
         ? null
         : switch (code) {
             401 || 403 => 'Sign in with a verified account to continue.',
-            409 => 'Offer unavailable. Check the latest replies.',
+            404 || 409 => unavailable,
             _ => 'Request unavailable. Please try again.',
           };
   }
@@ -148,6 +188,7 @@ class MatchingController extends ChangeNotifier {
       error = null;
     } catch (e) {
       _failure(e);
+      if (error == unavailable) _queued = true;
     } finally {
       busy = false;
       if (!_disposed) {
