@@ -84,6 +84,8 @@ final notificationLifecycleProvider = Provider<void>((ref) {
   ref.watch(notificationRuntimeProvider);
 });
 
+final matchSignalProvider = StateProvider<String?>((_) => null);
+
 class NotificationRuntime {
   NotificationRuntime(this._ref);
   final Ref _ref;
@@ -94,7 +96,7 @@ class NotificationRuntime {
     if (_started) return;
     final bearer = await FirebaseAuth.instance.currentUser?.getIdToken();
     _ref.read(_lastFirebaseBearerProvider.notifier).state = bearer;
-    await _ref.read(fcmLifecycleProvider).start();
+
     final dio = _ref.read(driverApiDioProvider);
     final baseUri = Uri.parse(dio.options.baseUrl);
     final serverUrl =
@@ -107,6 +109,12 @@ class NotificationRuntime {
     );
     await _socket!.start();
     _started = true;
+    // Socket delivery works even if the browser denies push permission.
+    try {
+      await _ref.read(fcmLifecycleProvider).start();
+    } catch (_) {
+      debugPrint('Push unavailable. Using the notification socket.');
+    }
   }
 
   void handleFcm(Map<String, dynamic> payload) {
@@ -119,6 +127,9 @@ class NotificationRuntime {
   }
 
   void _ingest(NotificationModel notification) {
+    if (notification.data['event'] == 'quote') {
+      _ref.read(matchSignalProvider.notifier).state = notification.id;
+    }
     _ref.read(notificationsProvider.notifier).receive(notification);
   }
 

@@ -37,9 +37,9 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier()
-      : _firebaseAuth = FirebaseAuthService(),
-        _dio = Dio(BaseOptions(
+  AuthNotifier({FirebaseAuthService? firebaseAuth, Dio? dio})
+      : _firebaseAuth = firebaseAuth ?? FirebaseAuthService(),
+        _dio = dio ?? Dio(BaseOptions(
           baseUrl: const String.fromEnvironment(
             'API_BASE_URL',
             defaultValue: kIsWeb
@@ -57,9 +57,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     Map<String, dynamic> data,
     String fallbackEmail,
   ) {
-    final profile = data['user'] is Map
-        ? Map<String, dynamic>.from(data['user'] as Map)
-        : <String, dynamic>{};
+    final raw = data['user'];
+    if (raw is! Map || raw['universityVerified'] is! bool) {
+      throw const FormatException('Missing SmartCar verification state');
+    }
+    final profile = Map<String, dynamic>.from(raw);
     final driverProfile = profile['driverProfile'] is Map
         ? Map<String, dynamic>.from(profile['driverProfile'] as Map)
         : null;
@@ -176,17 +178,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       final idToken = await _firebaseAuth.getIdToken(forceRefresh: true);
       if (idToken == null) throw Exception('Authentication token unavailable');
-      await _dio.get(
+      final response = await _dio.get(
         '/auth/me',
         options: Options(headers: {'Authorization': 'Bearer $idToken'}),
       );
 
-      final authUser = AuthUser(
-        id: user.uid,
-        email: user.email ?? email,
-        displayName: user.displayName,
-        photoUrl: user.photoURL,
-        isVerifiedStudent: true,
+      final authUser = _authUserFromResponse(
+        Map<String, dynamic>.from(response.data as Map),
+        user.email ?? email,
       );
 
       state = state.copyWith(
@@ -237,18 +236,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       final idToken = await _firebaseAuth.getIdToken(forceRefresh: true);
       if (idToken == null) throw Exception('Authentication token unavailable');
-      await _dio.post(
+      final response = await _dio.post(
         '/auth/google',
         data: studentCardPayload ?? const <String, String>{},
         options: Options(headers: {'Authorization': 'Bearer $idToken'}),
       );
 
-      final authUser = AuthUser(
-        id: user.uid,
-        email: user.email ?? '',
-        displayName: user.displayName,
-        photoUrl: user.photoURL,
-        isVerifiedStudent: true,
+      final authUser = _authUserFromResponse(
+        Map<String, dynamic>.from(response.data as Map),
+        user.email ?? '',
       );
 
       state = state.copyWith(
@@ -313,7 +309,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       final idToken = await _firebaseAuth.getIdToken(forceRefresh: true);
       if (idToken == null) throw Exception('Authentication token unavailable');
-      await _dio.post(
+      final response = await _dio.post(
         '/auth/register',
         data: {
           'fullName': fullName,
@@ -325,11 +321,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         options: Options(headers: {'Authorization': 'Bearer $idToken'}),
       );
 
-      final authUser = AuthUser(
-        id: user.uid,
-        email: user.email ?? email,
-        displayName: fullName,
-        isVerifiedStudent: true,
+      final authUser = _authUserFromResponse(
+        Map<String, dynamic>.from(response.data as Map),
+        user.email ?? email,
       );
 
       state = state.copyWith(

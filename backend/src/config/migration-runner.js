@@ -11,7 +11,7 @@ const LOCK_NAME = 'smartcar:dev4:migrations';
 // automatic pricing migration (12).
 // The 20261201 vehicle migration is owned by the legacy schema path and may
 // already have been applied by model sync.
-const DEV4_PREFIX = /^202612(?:03|04|10|11|12)\d{6}-.*\.js$/;
+const DEV4_PREFIX = /^202612(?:03|04|10|11|12|13)\d{6}-.*\.js$/;
 
 function migrationFiles(directory) {
   return fs.readdirSync(directory)

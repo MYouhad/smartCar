@@ -2,7 +2,7 @@ const Joi = require('joi');
 
 const uuid = Joi.string().trim().guid({ version: ['uuidv4', 'uuidv1'] });
 
-const fare = Joi.number().integer().min(1).max(999999);
+const fare = Joi.number().strict().precision(2).min(0.01).max(999999);
 const price = Joi.object({ price: fare.required() }).required().unknown(false);
 const create = Joi.object({
   tripId: uuid.required(),
@@ -41,6 +41,10 @@ const reject = Joi.object({
 
 module.exports = {
   price,
+  quote: price.keys({ location: Joi.object({
+    latitude: Joi.number().min(-90).max(90).required(),
+    longitude: Joi.number().min(-180).max(180).required(),
+  }) }),
   revision: price.keys({ previous: fare.required() }),
   create,
   idParam,

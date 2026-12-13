@@ -656,7 +656,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
                     _moveSheet(rest);
                   }
                 },
-                child: _CampusMap(
+                child: CampusMap(
                     location: selected == null ? gps : _routeOrigin,
                     destinationName: selected?.name,
                     onDestinationTap: () {
@@ -751,9 +751,11 @@ double _distance(SearchTripResult trip, MapLocation? gps) {
       : _place(trip.origin, start, '').distanceFrom(gps);
 }
 
-class _CampusMap extends StatefulWidget {
-  const _CampusMap(
-      {required this.location,
+class CampusMap extends StatefulWidget {
+  const CampusMap(
+      {super.key,
+      this.extraMarkers = const [],
+      required this.location,
       required this.destinationName,
       required this.onDestinationTap,
       required this.trips,
@@ -770,10 +772,11 @@ class _CampusMap extends StatefulWidget {
   final VoidCallback retry;
   final ValueChanged<SearchTripResult> openRide;
   @override
-  State<_CampusMap> createState() => _CampusMapState();
+  State<CampusMap> createState() => _CampusMapState();
+  final List<Marker> extraMarkers;
 }
 
-class _CampusMapState extends State<_CampusMap> {
+class _CampusMapState extends State<CampusMap> {
   MapController? controller;
   bool alternate = false;
   Geographic get point => Geographic(
@@ -846,7 +849,7 @@ class _CampusMapState extends State<_CampusMap> {
   }
 
   @override
-  void didUpdateWidget(_CampusMap oldWidget) {
+  void didUpdateWidget(CampusMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     if ((widget.destination == null &&
             oldWidget.trips.firstOrNull?.id != widget.trips.firstOrNull?.id) ||
@@ -994,6 +997,7 @@ class _CampusMapState extends State<_CampusMap> {
                                             color: _purple, size: 39),
                                       ]))),
                         ),
+                      ...widget.extraMarkers,
                     ])
                   ]),
             if (mobile && MediaQuery.sizeOf(context).height > 490)

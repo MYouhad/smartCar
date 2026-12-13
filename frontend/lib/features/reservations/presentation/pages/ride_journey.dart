@@ -662,7 +662,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
 
   List<Widget> confirm() {
     final r = current;
-    final int quote = r['driver_price'];
+    final num quote = r['driver_price'];
     return [
       panel([profile(r)]),
       route(r['trip']),

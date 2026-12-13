@@ -29,7 +29,7 @@ class Reservation {
   final ReservationStatus status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
-  final int? offeredPrice, acceptedPrice, driverPrice;
+  final num? offeredPrice, acceptedPrice, driverPrice;
   final bool expired;
   final String? rejectionReason;
   final double? pickupLatitude;

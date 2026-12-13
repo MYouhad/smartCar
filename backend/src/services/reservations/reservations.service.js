@@ -124,10 +124,10 @@ async function listDriverRequests(firebaseUid, filters) {
   return reservationsRepository.listForDriver(firebaseUid, filters);
 }
 
-async function respond(firebaseUid, reservationId, price, confirming = false) {
+async function respond(firebaseUid, reservationId, price, confirming = false, location) {
   return reservationsRepository.transaction(async (transaction) => {
     const driverId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
-    const { trip, booking } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
+    const { trip, booking, match } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
     if (!booking || (confirming ? booking.passengerId : trip.driverId) !== driverId) {
       throw reservationError(404, 'Reservation not found');
     }
@@ -144,14 +144,21 @@ async function respond(firebaseUid, reservationId, price, confirming = false) {
       throw reservationError(409, 'Not enough available seats to accept this reservation');
     }
 
+    if (match) {
+      if (confirming) await reservationsRepository.resolveVerifiedUserId(firebaseUid, transaction);
+      await require('./matching').validateReply(match, trip, booking, transaction);
+    }
     if (booking.offeredPrice != null) {
       if (!confirming) {
         if (booking.driverPrice != null) throw reservationError(409, 'Already responded');
+        if (match) await match.update({ status: 'offers_received' }, { transaction });
         notifyAfterCommit(transaction, booking.passengerId, booking.id, 'quote');
         return reservationsRepository.updateBookingStatus(booking, 'PENDING', transaction,
-          { driverPrice: price ?? booking.offeredPrice });
+          { driverPrice: price ?? booking.offeredPrice,
+            ...(match && location ? { offerLocation: { ...location, at: Date.now() } } : {}) });
       }
-      if (!price || price !== booking.driverPrice) throw reservationError(409, 'Offer unavailable');
+      if (!price || price !== Number(booking.driverPrice)) throw reservationError(409, 'Offer unavailable');
+      if (match) await match.update({ status: 'accepted', bookingId: booking.id }, { transaction });
       await reservationsRepository.closeAlternatives(booking, transaction);
       notifyAfterCommit(transaction, trip.driverId, booking.id, 'confirmed');
       return reservationsRepository.updateBookingStatus(booking, 'CONFIRMED', transaction,
@@ -178,7 +185,7 @@ async function reject(firebaseUid, reservationId, reason = '') {
   }
   return reservationsRepository.transaction(async (transaction) => {
     const driverId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
-    const { trip, booking } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
+    const { trip, booking, match } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
     if (!booking || trip.driverId !== driverId) {
       throw reservationError(404, 'Reservation not found');
     }
@@ -187,6 +194,7 @@ async function reject(firebaseUid, reservationId, reason = '') {
       throw reservationError(409, 'Only pending reservations can be rejected');
     }
 
+    if (match && match.status === 'accepted') throw reservationError(409, 'Already confirmed');
     const trimmedReason = reason.trim();
     return reservationsRepository.updateBookingStatus(
       booking,
@@ -200,7 +208,7 @@ async function reject(firebaseUid, reservationId, reason = '') {
 async function cancel(firebaseUid, reservationId) {
   return reservationsRepository.transaction(async (transaction) => {
     const passengerId = await reservationsRepository.resolveUserId(firebaseUid, transaction);
-    const { trip, booking } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
+    const { trip, booking, match } = await reservationsRepository.findTripAndBookingForUpdate(reservationId, transaction);
     if (!booking || booking.passengerId !== passengerId) {
       throw reservationError(404, 'Reservation not found');
     }
@@ -214,6 +222,7 @@ async function cancel(firebaseUid, reservationId) {
     }
 
     const wasConfirmed = booking.status === 'CONFIRMED';
+    if (!wasConfirmed && match) await match.update({ status: 'cancelled' }, { transaction });
     if (!wasConfirmed) await reservationsRepository.closeAlternatives(booking, transaction);
     return reservationsRepository.updateBookingStatus(
       booking,
@@ -230,7 +239,8 @@ async function cancel(firebaseUid, reservationId) {
 async function reviseFare(uid, id, price, previous) {
   return reservationsRepository.transaction(async transaction => {
     const passengerId = await reservationsRepository.resolveUserId(uid, transaction);
-    const { booking, trip } = await reservationsRepository.findTripAndBookingForUpdate(id, transaction);
+    const { booking, trip, match } = await reservationsRepository.findTripAndBookingForUpdate(id, transaction);
+    if (match) throw reservationError(409, 'Cancel and resubmit to change the fare');
     if (!booking || booking.passengerId !== passengerId) {
       throw reservationError(404, 'Reservation not found');
     }
@@ -240,7 +250,7 @@ async function reviseFare(uid, id, price, previous) {
       throw reservationError(409, 'This request is no longer available');
     }
     const group = await reservationsRepository.pendingGroup(booking, transaction);
-    if (!group.length || group.some(row => row.driverPrice != null || row.offeredPrice !== previous)) {
+    if (!group.length || group.some(row => row.driverPrice != null || Number(row.offeredPrice) !== previous)) {
       throw reservationError(409, 'Offer changed or a driver has already replied');
     }
     for (const row of group) {

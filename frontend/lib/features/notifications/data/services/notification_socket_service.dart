@@ -22,12 +22,23 @@ class SocketIoNotificationAdapter implements NotificationSocketAdapter {
           .setAuth({'token': token})
           .build(),
     );
-    _socket = socket..connect();
+    _socket = socket;
+    _listen();
+    socket.connect();
   }
 
   @override
   void onNotification(void Function(Map<String, dynamic>) callback) {
-    _socket?.on('notification:new', (value) {
+    _callback = callback;
+    _listen();
+  }
+
+  void Function(Map<String, dynamic>)? _callback;
+  void _listen() {
+    final callback = _callback;
+    if (callback == null || _socket == null) return;
+    _socket!.off('notification:new');
+    _socket!.on('notification:new', (value) {
       if (value is Map) callback(Map<String, dynamic>.from(value));
     });
   }

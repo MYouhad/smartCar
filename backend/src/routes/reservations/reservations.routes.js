@@ -13,6 +13,17 @@ router.use((_req, res, next) => {
   next();
 });
 router.use(authenticate);
+
+const Joi = require('joi');
+const refresh = Joi.object({ knownPhotos: Joi.array().items(Joi.string().guid()).max(6) });
+const match = require('../../services/reservations/matching');
+const matchId = validate(schemas.idParam, 'params');
+router.put('/matching/:id', matchId, validate(require('../../validators/reservations/match')),
+  asyncHandler(async (req, res) => res.json(await match.submit(req.user.uid, req.params.id, req.body))));
+for (const action of ['refresh', 'cancel']) {
+  router.post('/matching/:id/' + action, matchId, validate(action === 'refresh' ? refresh : schemas.emptyAction),
+    asyncHandler(async (req, res) => res.json(await match.sync(req.user.uid, req.params.id, action, req.body?.knownPhotos))));
+}
 router.post('/', validate(schemas.create), asyncHandler(controller.create));
 router.get('/me', asyncHandler(controller.listMine));
 router.get('/driver/requests', asyncHandler(controller.listDriverRequests));
@@ -23,15 +34,15 @@ router.patch('/:id/accept', validate(schemas.emptyAction), asyncHandler(controll
 router.patch('/:id/reject', validate(schemas.reject), asyncHandler(controller.reject));
 
 for (const action of ['quote', 'confirm']) {
-  router.patch('/:id/' + action, validate(schemas.idParam, 'params'), validate(schemas.price),
+  router.patch('/:id/' + action, validate(schemas.idParam, 'params'), validate(action === 'quote' ? schemas.quote : schemas.price),
     asyncHandler(async (req, res) => {
       const service = require('../../services/reservations/reservations.service');
-      res.json(await service.respond(req.user.uid, req.params.id, req.body.price, action === 'confirm'));
+      res.json(await service.respond(req.user.uid, req.params.id, req.body.price, action === 'confirm', req.body.location));
     }));
 }
 
 const repository = require('../../repositories/reservations/reservations.repository');
-const Joi = require('joi');
+
 
 router.patch('/:id/fare', validate(schemas.idParam, 'params'), validate(schemas.revision),
   asyncHandler(async (req, res) => {

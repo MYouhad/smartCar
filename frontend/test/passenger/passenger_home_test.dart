@@ -17,6 +17,7 @@ import 'package:smartcar/features/maps/data/services/place_search_service.dart';
 
 class _EmptyTrips extends JourneyApi {
   bool failOnce;
+  bool withReplies = false;
   _EmptyTrips({this.failOnce = false}) : super(Dio(), () async => 'test');
   @override
   Future<dynamic> request(String path,
@@ -24,6 +25,7 @@ class _EmptyTrips extends JourneyApi {
     if (path == '/routes/directions') {
       expect(query?['endLat'], 33.0);
       if (failOnce) {
+        withReplies = true;
         failOnce = false;
         throw StateError('Sign in again');
       }
@@ -43,6 +45,51 @@ class _EmptyTrips extends JourneyApi {
           }
         }
       };
+    }
+    if (path == '/reservations/a/confirm') {
+      expect(method, 'PATCH');
+      expect(body?['price'], 415.82);
+      return {'status': 'CONFIRMED', 'id': 'a'};
+    }
+    if (path.startsWith('/reservations/matching/')) {
+      if (method == 'PUT') {
+        expect(body?['price'], 415.82);
+        expect(body?['seats'], 2);
+        expect(body?['points'], hasLength(3));
+        return {'status': 'pending'};
+      }
+      if (path.endsWith('/cancel')) return {'status': 'cancelled'};
+      if (withReplies)
+        return {
+          'status': 'offers_received',
+          'offers': [
+            for (final id in ['a', 'b'])
+              <String, dynamic>{
+                'id': id,
+                'origin': 'Centre',
+                'destination': 'Campus Nord',
+                'seats': 3,
+                'departure': DateTime.now()
+                    .add(const Duration(hours: 1))
+                    .toIso8601String(),
+                'price': id == 'a' ? 415.82 : 420,
+                'pickupKm': 1.5,
+                'reviews': 2,
+                'rating': '4.5',
+                'driver': {
+                  'fullName': 'Driver $id',
+                  'universityVerified': true
+                },
+                'vehicle': {
+                  'make': 'Brand',
+                  'model': 'Model',
+                  'color': 'Blue',
+                  'verificationStatus': 'APPROVED'
+                }
+              }
+          ]
+        };
+      return {'status': 'searching', 'offers': [], 'invited': 0};
     }
     expect(path, '/trips/search');
     expect(query?['destination'], 'Campus Nord');
@@ -263,6 +310,42 @@ void main() {
       expect(find.text('2'), findsOneWidget);
       expect(find.text('415,82 DH'), findsOneWidget);
       await tester.tap(find.text('Trouver des trajets'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Envoyer'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+      expect(find.byType(RideMatching), findsOneWidget);
+      if (width == 390) {
+        expect(find.text('Multiple drivers are interested in your trip.'),
+            findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        final choose = find.text('Choose Driver').first;
+        await tester.ensureVisible(choose);
+        await tester.pumpAndSettle();
+        await tester.tap(choose);
+        await tester.pumpAndSettle();
+        expect(find.text('Reservation confirmed'), findsNothing);
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
+        expect(find.text('Reservation confirmed'), findsOneWidget);
+        await tester.pageBack();
+      } else {
+        expect(find.text('Looking for drivers...'), findsOneWidget);
+        await tester.tap(find.text('Cancel request'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('Cancel request').last);
+        await tester.pumpAndSettle();
+        expect(
+            find.text('Your ride request has been cancelled.'), findsOneWidget);
+        await tester.tap(find.text('Back to pricing'));
+      }
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Voir les trajets publiés'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Voir les trajets publiés'));
       await tester.pumpAndSettle();
       expect(find.byType(PassengerSearchResults), findsOneWidget);
       expect(find.textContaining('2 places · 415,82 DH'), findsOneWidget);

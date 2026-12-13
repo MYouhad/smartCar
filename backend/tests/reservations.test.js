@@ -77,11 +77,16 @@ test('validates reservation creation', async () => {
   })).status).toBe(400);
 });
 
+test('ordinary bookings cannot bypass matching by submitting an offer', async () => {
+  expect((await request('POST', '', 'passenger-a', {
+    tripId: '11111111-1111-4111-8111-111111111111', seatsBooked: 2, offered_price: 25,
+  })).status).toBe(400);
+});
+
 test('creates a pending reservation', async () => {
   const result = await request('POST', '', 'passenger-a', {
     tripId: '11111111-1111-4111-8111-111111111111',
     seatsBooked: 2,
-    offered_price: 25,
   });
 
   expect(result.status).toBe(201);
