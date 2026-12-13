@@ -1,4 +1,5 @@
 const messages = {
+  request_accepted: ['Ride request accepted', 'A driver accepted your request. Open My ride requests or My Rides for details.'],
   request: ['New passenger offer', 'Review the proposed fare in your requests.'],
   quote: ['Driver offer received', 'Compare replies in your reservations.'],
   confirmed: ['Passenger confirmed', 'Your passenger accepted the fare.'],

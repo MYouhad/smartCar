@@ -649,6 +649,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
               }
             },
           ),
+          TextButton.icon(icon: const Icon(Icons.list_alt), label: const Text('My ride requests'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyRideRequestsPage()))),
           const SizedBox(height: 14)
         ],
         KeyedSubtree(

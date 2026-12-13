@@ -10,6 +10,12 @@ const RideRequest = sequelize.define('RideRequest', {
   departureAt: { type: DataTypes.DATE(3), allowNull: false },
   seats: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
   contributionDh: { type: DataTypes.DECIMAL(8, 2), allowNull: false },
+  creatorRole: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'PASSENGER' },
+  status: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'OPEN' },
+  originLatitude: DataTypes.DOUBLE,
+  originLongitude: DataTypes.DOUBLE,
+  destinationLatitude: DataTypes.DOUBLE,
+  destinationLongitude: DataTypes.DOUBLE,
   acceptedTripId: { type: DataTypes.UUID, allowNull: true },
 }, { tableName: 'ride_requests', underscored: true, timestamps: false });
 RideRequest.belongsTo(User, { as: 'passenger', foreignKey: 'passengerId' });

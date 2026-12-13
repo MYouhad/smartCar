@@ -6,16 +6,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../authentication/presentation/providers/auth_provider.dart';
+import '../maps/domain/entities/map_location.dart';
+import '../maps/domain/entities/road_route.dart';
+import '../maps/presentation/pages/trip_map_page.dart';
+import '../home/presentation/pages/passenger_home.dart' show CampusMap;
+import '../reservations/data/journey_api.dart';
 import '../../core/network/dio_client.dart';
 import '../../core/services/firebase_auth_service.dart';
 import '../trips/presentation/providers/trip_provider.dart';
 import '../vehicles/domain/vehicle.dart';
 import '../vehicles/presentation/vehicle_provider.dart';
 
-final _apiProvider = Provider((ref) => _RideRequestApi(
-      ref.watch(driverApiDioProvider),
-      FirebaseAuthService().getIdToken,
-    ));
+final _apiProvider = Provider((ref) {
+  ref.watch(authProvider.select((state) => state.user?.id));
+  return _RideRequestApi(
+      ref.watch(driverApiDioProvider), FirebaseAuthService().getIdToken);
+});
+
+final _myRequestsProvider = FutureProvider.autoDispose((ref) async {
+  final response = await ref.watch(_apiProvider).send('GET', action: '/me');
+  return (response.data as List).cast<Map<String, dynamic>>();
+});
 
 final _requestsProvider = FutureProvider.autoDispose((ref) async {
   final response = await ref.watch(_apiProvider).send('GET');
@@ -46,14 +58,16 @@ class _RideRequestApi {
 
 class _RideRequest {
   _RideRequest.fromJson(Map<String, dynamic> json)
-      : id = json['id'] as String,
-        passenger = json['passengerName'] as String,
+      : json = json,
+        id = json['id'] as String,
+        passenger = json['passengerName'] as String? ?? 'Passenger',
         origin = json['origin'] as String,
         destination = json['destination'] as String,
         departure = DateTime.parse(json['departureAt'] as String).toLocal(),
         seats = json['seats'] as int,
         price = json['contributionDh'] as num;
 
+  final Map<String, dynamic> json;
   final String id;
   final String passenger;
   final String origin;
@@ -103,6 +117,7 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   }
 
   Future<void> _accept(_RideRequest request) async {
+    if (_accepting) return;
     setState(() => _accepting = true);
     try {
       final vehicles = await ref.read(vehiclesProvider.future);
@@ -186,6 +201,16 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
                   Text(DateFormat('dd MMM yyyy · HH:mm')
                       .format(request.departure)),
                   Text('${request.seats} seats · ${request.price} DH per seat'),
+                  TextButton(
+                      onPressed: () =>
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => RideRequestDetailsPage(
+                                  request: request.json,
+                                  onAccept: () {
+                                    Navigator.of(context).pop();
+                                    _accept(request);
+                                  }))),
+                      child: const Text('View details and route')),
                   Align(
                     alignment: Alignment.centerRight,
                     child: FilledButton(
@@ -217,6 +242,7 @@ class _PublishRideRequestPageState
   final _destination = TextEditingController();
   final _seats = TextEditingController(text: '1');
   final _price = TextEditingController();
+  MapLocation? _originPoint, _destinationPoint;
   DateTime? _departure;
   bool _saving = false;
   String? _error;
@@ -258,13 +284,20 @@ class _PublishRideRequestPageState
     });
     try {
       await ref.read(_apiProvider).send('POST', data: {
+        'originLatitude': _originPoint?.latitude,
+        'originLongitude': _originPoint?.longitude,
+        'destinationLatitude': _destinationPoint?.latitude,
+        'destinationLongitude': _destinationPoint?.longitude,
         'origin': _origin.text.trim(),
         'destination': _destination.text.trim(),
         'departureAt': departure.toUtc().toIso8601String(),
         'seats': int.parse(_seats.text.trim()),
         'contributionDh': int.parse(_price.text.trim()),
       });
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        ref.invalidate(_myRequestsProvider);
+        Navigator.pop(context, true);
+      }
     } catch (error) {
       if (mounted) setState(() => _error = _errorMessage(error));
     } finally {
@@ -313,16 +346,55 @@ class _PublishRideRequestPageState
   Widget _place(String label, TextEditingController controller) =>
       TextFormField(
         controller: controller,
+        enabled: !_saving,
         maxLength: 255,
-        decoration: InputDecoration(labelText: label),
-        validator: (value) =>
-            value?.trim().isNotEmpty == true ? null : 'Required',
+        onChanged: (_) => setState(() {
+          if (controller == _origin) {
+            _originPoint = null;
+          } else {
+            _destinationPoint = null;
+          }
+        }),
+        decoration: InputDecoration(
+            labelText: label,
+            suffixIcon: IconButton(
+              tooltip: 'Choose location on map',
+              icon: const Icon(Icons.location_searching),
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      final point = await Navigator.of(context)
+                          .push<MapLocation>(MaterialPageRoute(
+                              builder: (_) => const TripMapPage()));
+                      if (!mounted || point == null) return;
+                      setState(() {
+                        controller.text = [
+                          point.latitude.toStringAsFixed(6),
+                          point.longitude.toStringAsFixed(6)
+                        ].join(', ');
+                        if (controller == _origin) {
+                          _originPoint = point;
+                        } else {
+                          _destinationPoint = point;
+                        }
+                      });
+                    },
+            )),
+        validator: (value) {
+          if (value?.trim().isNotEmpty != true) return 'Required';
+          if (controller == _destination &&
+              value!.trim().toLowerCase() ==
+                  _origin.text.trim().toLowerCase()) {
+            return 'Choose a different destination.';
+          }
+          return null;
+        },
       );
-
   Widget _number(
           String label, TextEditingController controller, int min, int max) =>
       TextFormField(
         controller: controller,
+        enabled: !_saving,
         keyboardType: TextInputType.number,
         decoration: InputDecoration(labelText: label),
         validator: (value) {
@@ -335,4 +407,224 @@ class _PublishRideRequestPageState
           return null;
         },
       );
+}
+
+String _routeLabel(Map<String, dynamic> r) =>
+    [r['origin'], r['destination']].join(' → ');
+String _fareLabel(Map<String, dynamic> r) =>
+    [r['seats'], ' seats · ', r['contributionDh'], ' DH per seat'].join();
+String _driverLabel(Map<String, dynamic> r) => [
+      'Driver: ',
+      r['trip']['driver']?['fullName'] ?? 'Assigned',
+      ' · Trip: ',
+      r['trip']['status']
+    ].join();
+
+class MyRideRequestsPage extends ConsumerStatefulWidget {
+  const MyRideRequestsPage({super.key});
+  @override
+  ConsumerState<MyRideRequestsPage> createState() => _MyRideRequestsPageState();
+}
+
+class _MyRideRequestsPageState extends ConsumerState<MyRideRequestsPage> {
+  Timer? _timer;
+  bool _busy = false;
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!_busy && !ref.read(_myRequestsProvider).isLoading) {
+        ref.invalidate(_myRequestsProvider);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _cancel(String id) async {
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(_apiProvider)
+          .send('POST', action: ['/', id, '/cancel'].join(), data: {});
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_errorMessage(error))));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        ref.invalidate(_myRequestsProvider);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final requests = ref.watch(_myRequestsProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('My ride requests'), actions: [
+        IconButton(
+            onPressed: () => ref.invalidate(_myRequestsProvider),
+            icon: const Icon(Icons.refresh))
+      ]),
+      floatingActionButton: FloatingActionButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(
+              builder: (_) => const PublishRideRequestPage())),
+          child: const Icon(Icons.add)),
+      body: requests.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+            child: TextButton(
+                onPressed: () => ref.invalidate(_myRequestsProvider),
+                child: Text([_errorMessage(error), ' Tap to retry.'].join()))),
+        data: (items) => RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(_myRequestsProvider);
+            await ref.read(_myRequestsProvider.future);
+          },
+          child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                if (items.isEmpty)
+                  const Text(
+                      'No ride requests yet. Create a request to find a driver.'),
+                for (final r in items)
+                  Card(
+                      child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(_routeLabel(r),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium),
+                                Text(DateFormat('dd MMM yyyy · HH:mm').format(
+                                    DateTime.parse(r['departureAt'] as String)
+                                        .toLocal())),
+                                Text(_fareLabel(r)),
+                                Text(['Status: ', r['status']].join()),
+                                TextButton(
+                                    onPressed: () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                RideRequestDetailsPage(
+                                                    request: r))),
+                                    child:
+                                        const Text('View details and route')),
+                                if (r['trip'] != null) Text(_driverLabel(r)),
+                                if (r['status'] == 'OPEN')
+                                  TextButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _cancel(r['id'] as String),
+                                      child: const Text('Cancel request')),
+                              ]))),
+              ]),
+        ),
+      ),
+    );
+  }
+}
+
+class RideRequestDetailsPage extends ConsumerStatefulWidget {
+  const RideRequestDetailsPage(
+      {super.key, required this.request, this.onAccept});
+  final Map<String, dynamic> request;
+  final VoidCallback? onAccept;
+  @override
+  ConsumerState<RideRequestDetailsPage> createState() =>
+      _RideRequestDetailsPageState();
+}
+
+class _RideRequestDetailsPageState
+    extends ConsumerState<RideRequestDetailsPage> {
+  RoadRoute? _route;
+  String? _error;
+  bool _loading = false;
+  MapLocation? _point(String prefix) {
+    final lat = widget.request[[prefix, 'Latitude'].join()] as num?;
+    final lng = widget.request[[prefix, 'Longitude'].join()] as num?;
+    return lat == null || lng == null
+        ? null
+        : MapLocation(latitude: lat.toDouble(), longitude: lng.toDouble());
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_load);
+  }
+
+  Future<void> _load() async {
+    final start = _point('origin'), end = _point('destination');
+    if (!mounted || _loading || start == null || end == null) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final json = await ref.read(journeyApiProvider).directions(
+          startLat: start.latitude,
+          startLng: start.longitude,
+          endLat: end.latitude,
+          endLng: end.longitude);
+      if (mounted) {
+        setState(() => _route = RoadRoute.fromJson(json));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Route unavailable. Tap to retry.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.request;
+    return Scaffold(
+        appBar: AppBar(title: const Text('Ride request details')),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          Text(_routeLabel(r), style: Theme.of(context).textTheme.titleLarge),
+          Text(DateFormat('dd MMM yyyy · HH:mm')
+              .format(DateTime.parse(r['departureAt'] as String).toLocal())),
+          Text(_fareLabel(r)),
+          Text(['Status: ', r['status']].join()),
+          if (r['passengerName'] != null)
+            Text(['Passenger: ', r['passengerName']].join()),
+          if (r['passengerUniversity'] != null)
+            Text(r['passengerUniversity'] as String),
+          if (r['trip'] != null) Text(_driverLabel(r)),
+          if (widget.onAccept != null)
+            FilledButton(
+                onPressed: widget.onAccept,
+                child: const Text('Accept request')),
+          if (_loading) const LinearProgressIndicator(),
+          if (_error != null)
+            TextButton(onPressed: _load, child: Text(_error!)),
+          if (_point('origin') != null && _point('destination') != null)
+            SizedBox(
+                height: 340,
+                child: CampusMap(
+                    location: _point('origin'),
+                    destinationName: r['destination'] as String,
+                    onDestinationTap: () {},
+                    trips: const [],
+                    destination: _point('destination'),
+                    route: _route,
+                    retry: _load,
+                    openRide: (_) {})),
+        ]));
+  }
 }
