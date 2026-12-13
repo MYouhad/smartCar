@@ -18,7 +18,10 @@ final _apiProvider = Provider((ref) => _RideRequestApi(
     ));
 
 final _requestsProvider = FutureProvider.autoDispose((ref) async {
-  final response = await ref.watch(_apiProvider).send('GET');
+  final cancellation = CancelToken();
+  ref.onDispose(cancellation.cancel);
+  final response =
+      await ref.watch(_apiProvider).send('GET', cancellation: cancellation);
   return (response.data as List<dynamic>)
       .cast<Map<String, dynamic>>()
       .map(_RideRequest.fromJson)
@@ -32,13 +35,16 @@ class _RideRequestApi {
   final Future<String?> Function() getToken;
 
   Future<Response<dynamic>> send(String method,
-      {String action = '', Map<String, dynamic>? data}) async {
+      {String action = '',
+      Map<String, dynamic>? data,
+      CancelToken? cancellation}) async {
     final token = await getToken();
     if (token == null || token.isEmpty) {
       throw StateError('A signed-in account is required.');
     }
     return dio.request<dynamic>('/ride-requests$action',
         data: data,
+        cancelToken: cancellation,
         options: Options(
             method: method, headers: {'Authorization': 'Bearer $token'}));
   }
@@ -85,23 +91,42 @@ class DriverRideRequests extends ConsumerStatefulWidget {
 
 class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   late final Timer _refreshTimer;
+  late final AppLifecycleListener _lifecycle;
+  final _acceptedRequestIds = <String>{};
+  bool? _isCurrentRoute;
   bool _accepting = false;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => _refresh(force: true));
     _refreshTimer =
-        Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+        Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wasCurrent = _isCurrentRoute;
+    _isCurrentRoute = ModalRoute.isCurrentOf(context) ?? true;
+    if (wasCurrent == false && _isCurrentRoute == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _refresh(force: true);
+      });
+    }
   }
 
   @override
   void dispose() {
     _refreshTimer.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
-  void _refresh() {
-    if (!_accepting && !ref.read(_requestsProvider).isLoading) {
+  void _refresh({bool force = false}) {
+    if (_isCurrentRoute == true &&
+        !_accepting &&
+        (force || !ref.read(_requestsProvider).isLoading)) {
       ref.invalidate(_requestsProvider);
     }
   }
@@ -141,6 +166,8 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
       await ref.read(_apiProvider).send('POST',
           action: '$prefix/${request.id}/accept', data: {'vehicleId': vehicle.id});
       if (!mounted) return;
+      setState(() => _acceptedRequestIds.add(request.id));
+      ref.invalidate(_requestsProvider);
       ref.invalidate(myTripsProvider);
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Trip and reservation confirmed.')));
@@ -160,6 +187,8 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
   @override
   Widget build(BuildContext context) {
     final requests = ref.watch(_requestsProvider);
+    final visibleRequests = (requests.valueOrNull ?? const <_RideRequest>[])
+        .where((request) => !_acceptedRequestIds.contains(request.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -173,11 +202,12 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
             icon: const Icon(Icons.refresh, color: AppColors.primary),
           ),
         ]),
-        if (requests.isLoading) const LinearProgressIndicator(),
+        if (requests.isLoading && !requests.hasValue)
+          const LinearProgressIndicator(),
         if (requests.hasError) Text(_errorMessage(requests.error!)),
-        if (requests.valueOrNull?.isEmpty == true)
+        if (requests.hasValue && visibleRequests.isEmpty)
           const Text('No open ride requests.'),
-        for (final request in requests.valueOrNull ?? const <_RideRequest>[])
+        for (final request in visibleRequests)
           Card(
             color: AppColors.surfaceContainerLow,
             child: Padding(
