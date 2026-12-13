@@ -1,5 +1,7 @@
 const { Op } = require('sequelize');
 const sequelize = require('../../config/database');
+const { withinPickup, withinDestination } = require('../../services/trips/proximity');
+const Review = require('../../models/review');
 const Trip = require('../../models/trip');
 const Vehicle = require('../../models/vehicle');
 const Booking = require('../../models/booking');
@@ -10,7 +12,7 @@ const { confirmedSeatCount, remainingSeats, findConfirmedBookings } = require('.
 
 function serialize(trip, confirmedBookings = [], passengerNames = new Map(), pricingHistory = []) {
   const {
-    id, status, origin, destination, originLatitude, originLongitude,
+    id, status, passengerRequestId, origin, destination, originLatitude, originLongitude,
     destinationLatitude, destinationLongitude, departureAt, vehicleId, seats,
     contributionDh, routeDistanceKm, vehicleCategory, fuelType, fuelPriceDh,
     fuelConsumptionLPer100Km, estimatedTotalCostDh, confirmedPassengerCount,
@@ -20,6 +22,7 @@ function serialize(trip, confirmedBookings = [], passengerNames = new Map(), pri
   return {
     id,
     status,
+    passengerRequestId,
     confirmedPassengerNames: confirmedBookings
       .map((booking) => passengerNames.get(booking.passengerId))
       .filter(Boolean),
@@ -308,6 +311,7 @@ function computeSmartMatch(response, filters, passengerProfile) {
 
 async function search(filters, { firebaseUid } = {}) {
   const where = {
+    passengerRequestId: null,
     status: 'published',
     departureAt: { [Op.gt]: new Date() },
   };
@@ -315,8 +319,14 @@ async function search(filters, { firebaseUid } = {}) {
   const departure = filters.departure || filters.origin;
   const originLike = departure ? containsLike(departure) : undefined;
   const destinationLike = filters.destination ? containsLike(filters.destination) : undefined;
-  if (originLike) where.origin = originLike;
-  if (destinationLike) where.destination = destinationLike;
+  const origin = filters.originLatitude == null ? null :
+    { latitude: filters.originLatitude, longitude: filters.originLongitude };
+  const destination = filters.destinationLatitude == null ? null :
+    { latitude: filters.destinationLatitude, longitude: filters.destinationLongitude, name: filters.destination };
+  // Narrow the SQL scan before applying spherical distance and pagination.
+  if (origin) where.originLatitude = { [Op.between]: [origin.latitude - .55, origin.latitude + .55] };
+  else if (originLike) where.origin = originLike;
+  if (!destination && destinationLike) where.destination = destinationLike;
   if (filters.date) {
     const start = new Date(`${filters.date}T00:00:00.000Z`);
     const end = new Date(start);
@@ -333,6 +343,7 @@ async function search(filters, { firebaseUid } = {}) {
       })
     : null;
 
+  if (passengerProfile) where.driverId = { [Op.ne]: passengerProfile.id };
   const trips = await Trip.findAll({
     where,
     include: [
@@ -347,6 +358,7 @@ async function search(filters, { firebaseUid } = {}) {
         model: User,
         as: 'driver',
         required: true,
+        where: { status: { [Op.ne]: 'SUSPENDED' } },
         attributes: ['id', 'fullName', 'university', 'universityVerified'],
       },
       {
@@ -356,14 +368,16 @@ async function search(filters, { firebaseUid } = {}) {
         attributes: ['seatsBooked', 'status'],
       },
     ],
-    order: [['departureAt', 'ASC']],
+    order: [['departureAt', 'ASC'], ['id', 'ASC']],
   });
 
   const minPrice = filters.minPrice;
   const maxPrice = filters.maxPrice;
-  const minSeats = filters.minSeats;
+  const minSeats = filters.minSeats ?? 1;
   const filteredResponses = [];
   for (const trip of trips) {
+    if (origin && !withinPickup(origin, trip)) continue;
+    if (destination && !withinDestination(destination, trip)) continue;
     const response = publicTripResponse(trip);
     const price = response.details.contributionDh;
     if (minPrice != null && (price == null || price < minPrice)) continue;
@@ -402,6 +416,20 @@ async function search(filters, { firebaseUid } = {}) {
   const offset = (page - 1) * limit;
   const items = filteredResponses.slice(offset, offset + limit);
 
+  if (items.length) {
+    const ratings = await Review.findAll({
+      where: { revieweeId: [...new Set(items.map(item => item.driver.id))] },
+      attributes: ['revieweeId', [sequelize.fn('AVG', sequelize.col('rating')), 'average']],
+      group: ['reviewee_id'], raw: true,
+    });
+    const byDriver = new Map(ratings.map(r => [r.revieweeId, Number(r.average)]));
+    for (const item of items) item.driver.rating = byDriver.get(item.driver.id) ?? null;
+  }
+  if (process.env.NODE_ENV === 'development') {
+    console.debug('[trips/search]', { geographic: Boolean(origin || destination), candidates: trips.length,
+      matches: filteredResponses.length, page, returned: items.length, minSeats,
+      scheduled: Boolean(filters.date || filters.time), budget: maxPrice != null });
+  }
   return {
     items,
     pagination: {
@@ -417,6 +445,7 @@ async function findPassengerTrip(id) {
   const trip = await Trip.findOne({
     where: {
       id,
+      passengerRequestId: null,
       status: 'published',
       departureAt: { [Op.gt]: new Date() },
     },
@@ -432,6 +461,7 @@ async function findPassengerTrip(id) {
         model: User,
         as: 'driver',
         required: true,
+        where: { status: { [Op.ne]: 'SUSPENDED' } },
         attributes: ['id', 'fullName', 'university', 'universityVerified'],
       },
       {

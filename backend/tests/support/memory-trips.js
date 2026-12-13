@@ -21,7 +21,7 @@ function createTripsRepository(initialTrips = []) {
   function update(ownerId, id, details) {
     const trip = find(ownerId, id);
     if (!trip) return undefined;
-    const updated = { ...trip, details };
+    const updated = { ...trip, details: { ...trip.details, ...details } };
     trips.set(id, updated);
     return updated;
   }

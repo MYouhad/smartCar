@@ -12,3 +12,7 @@ private/
 vite.config.js
 vite.config.d.ts
 *.md
+
+backend/.jest-cache/
+backend/.test-output/
+backend/.test-db/

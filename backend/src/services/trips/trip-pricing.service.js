@@ -204,10 +204,10 @@ async function recordInitialPricing(trip, transaction) {
     tripId: trip.id,
     reason: 'PUBLISHED',
     previousContributionDh: null,
-    contributionDh: trip.contributionDh,
+    contributionDh: trip.details.contributionDh,
     confirmedPassengerCount: 0,
     totalOccupants: 1,
-    estimatedTotalCostDh: trip.estimatedTotalCostDh,
+    estimatedTotalCostDh: trip.details.estimatedTotalCostDh,
     createdAt: new Date(),
   }, { transaction });
 }

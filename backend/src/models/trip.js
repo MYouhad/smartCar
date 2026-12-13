@@ -5,6 +5,7 @@ const Vehicle = require('./vehicle');
 
 const Trip = sequelize.define('Trip', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  passengerRequestId: DataTypes.UUID,
   driverId: { type: DataTypes.UUID, allowNull: false },
   vehicleId: { type: DataTypes.UUID, allowNull: false },
   origin: { type: DataTypes.TEXT, allowNull: false },

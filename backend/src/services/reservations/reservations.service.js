@@ -62,6 +62,7 @@ async function create(firebaseUid, payload) {
         throw reservationError(404, 'Trip not found');
       }
 
+      if (trip.passengerRequestId) throw reservationError(409, 'Private ride');
       if (trip.driverId === passengerId) {
         throw reservationError(403, 'Drivers cannot reserve a seat on their own trip');
       }

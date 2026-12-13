@@ -1,6 +1,4 @@
-const { Op, QueryTypes } = require('sequelize');
-const fs = require('node:fs/promises');
-const db = require('../../config/database');
+const { Op } = require('sequelize');
 const Match = require('../../models/ride-match');
 const Booking = require('../../models/booking');
 const Trip = require('../../models/trip');
@@ -15,14 +13,7 @@ function fail(statusCode, publicMessage) {
   throw Object.assign(new Error(publicMessage), { statusCode, publicMessage });
 }
 
-function km(a, lat, lon) {
-  if (lat == null || lon == null) return Infinity;
-  const rad = Math.PI / 180;
-  const h = Math.sin((a.latitude - lat) * rad / 2) ** 2 +
-    Math.cos(a.latitude * rad) * Math.cos(lat * rad) *
-    Math.sin((a.longitude - lon) * rad / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(Math.min(1, h)));
-}
+const { km, withinPickup, withinDestination } = require('../trips/proximity');
 
 // Keep the same pickup radius, destination tolerance and UTC minute as PassengerSearch.
 function compatible(q, trip) {
@@ -30,10 +21,8 @@ function compatible(q, trip) {
   if (trip.status !== 'published' || !(at > Date.now()) ||
       trip.contributionDh == null || Number(trip.contributionDh) > q.price ||
       (q.departure && Math.floor(at / 60000) !== Math.floor(Date.parse(q.departure) / 60000)) ||
-      km(q.origin, trip.originLatitude, trip.originLongitude) > 60) return false;
-  return trip.destinationLatitude == null || trip.destinationLongitude == null
-    ? trip.destination.toLowerCase().includes(q.destination.name.toLowerCase())
-    : km(q.destination, trip.destinationLatitude, trip.destinationLongitude) <= 2;
+      !withinPickup(q.origin, trip)) return false;
+  return withinDestination(q.destination, trip);
 }
 
 const closed = m => ['accepted', 'expired', 'cancelled'].includes(m.status);
@@ -76,7 +65,7 @@ async function submit(uid, id, itinerary) {
     if (created && await Booking.findOne({ where: { requestGroup: id }, attributes: ['id'], transaction })) {
       fail(409, 'Request identifier already used');
     }
-    if (m.passengerId !== passengerId) fail(404, 'Request not found');
+    if (m.requestedDeparture || m.passengerId !== passengerId) fail(404, 'Request not found');
     if (!require('node:util').isDeepStrictEqual(m.itinerary, itinerary)) fail(409, 'Request changed');
     return summary(m);
   });
@@ -111,7 +100,7 @@ async function candidates(m, transaction) {
     when[Op.lt] = new Date(start + 60000);
   }
   const rows = await Trip.findAll({
-    where: { driverId: { [Op.ne]: m.passengerId }, status: 'published',
+    where: { passengerRequestId: null, driverId: { [Op.ne]: m.passengerId }, status: 'published',
       departureAt: when, contributionDh: { [Op.lte]: q.price }, seats: { [Op.gte]: q.seats },
       originLatitude: { [Op.between]: [q.origin.latitude - .55, q.origin.latitude + .55] } },
     include: [
@@ -149,6 +138,7 @@ async function sync(uid, id, action, knownPhotos = []) {
     const passengerId = await repo.resolveUserId(uid, transaction);
     const m = await Match.findOne({ where: { id, passengerId }, transaction, lock: transaction.LOCK.UPDATE });
     if (!m) fail(404, 'Request not found');
+    if (m.requestedDeparture) fail(404, 'Request not found');
     if (closed(m)) return summary(m);
     if (action === 'cancel') return finish(m, 'cancelled', transaction);
     if (expired(m.itinerary)) return finish(m, 'expired', transaction);
@@ -198,14 +188,7 @@ async function enrich(offer, knownPhotos) {
   offer.reviews = reviews.length;
   offer.rating = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : null;
   if (knownPhotos.includes(offer.id)) return;
-  const [profile] = await db.query(
-    "SELECT profile_photo_storage_path AS photo FROM university_verification_requests WHERE user_id = :id AND status = 'approved' ORDER BY created_at DESC LIMIT 1",
-    { replacements: { id: offer.driver.id }, type: QueryTypes.SELECT });
-  offer.photo = null;
-  if (profile?.photo) {
-    const bytes = await fs.readFile(profile.photo).catch(() => null);
-    if (bytes) offer.photo = bytes.toString('base64');
-  }
+  offer.photo = await require('../trips/driver-photo')(offer.driver.id);
 }
 
 module.exports = { preview, submit, sync, compatible, validateReply };

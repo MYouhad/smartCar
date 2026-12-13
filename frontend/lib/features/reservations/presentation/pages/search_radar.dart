@@ -1,11 +1,18 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:maplibre/maplibre.dart';
+import '../../../maps/domain/entities/road_route.dart';
 import '../../data/journey_api.dart';
 
-const _blue = Color(0xff0061a7),
-    _sky = Color(0xff0096ff),
-    _ink = Color(0xff111d23);
+const _background = Color(0xff10091f),
+    _surface = Color(0xff211437),
+    _accent = Color(0xffa78bfa),
+    _primaryText = Color(0xfff5f0ff),
+    _secondaryText = Color(0xffb8accd),
+    _routeColor = Color(0xff8b6cf6),
+    _mapStyle = 'https://tiles.openfreemap.org/styles/liberty';
 TextStyle _type(double size, Color color, {bool bold = false}) =>
     GoogleFonts.plusJakartaSans(
         fontSize: size,
@@ -32,12 +39,11 @@ class SearchRadar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = dark ? Colors.white : _ink;
-    final blue = dark ? const Color(0xff96d5ff) : _blue;
-    final paper = dark ? const Color(0xff102433) : Colors.white;
-    final pale = dark ? const Color(0xff19364c) : const Color(0xffe9f6fd);
-    final soft = dark ? const Color(0xff203b51) : const Color(0xffe3f0f8);
+    final ink = _primaryText;
+    const blue = _accent;
+    const paper = _background;
+    const pale = _surface;
+    const soft = Color(0xff302044);
     final narrow = MediaQuery.sizeOf(context).width < 365;
     final trip = ride['trip'];
     final negotiatedPrice = ride['offered_price'] as num?;
@@ -57,7 +63,7 @@ class SearchRadar extends StatelessWidget {
     Widget step(bool up) => IconButton.filled(
         tooltip: up ? 'Augmenter l’offre' : 'Diminuer l’offre',
         style: IconButton.styleFrom(
-            backgroundColor: up ? _sky : soft,
+            backgroundColor: up ? _accent : soft,
             foregroundColor: up ? Colors.white : ink,
             minimumSize: const Size.square(46)),
         onPressed: negotiatedPrice == null ||
@@ -73,106 +79,15 @@ class SearchRadar extends StatelessWidget {
             key: const PageStorageKey('radar'),
             padding: EdgeInsets.zero,
             children: [
-              AspectRatio(
-                  aspectRatio: 1.04,
-                  child: LayoutBuilder(builder: (context, box) {
-                    final width = box.maxWidth;
-                    final height = box.maxHeight;
-                    Widget label(String text, double x, double y, Color dot) =>
-                        Positioned(
-                            left: x * width,
-                            top: y * height,
-                            child: Container(
-                                constraints:
-                                    BoxConstraints(maxWidth: width * .48),
-                                padding: const EdgeInsets.symmetric(
-                                    vertical: 5, horizontal: 9),
-                                decoration: BoxDecoration(
-                                    color: paper,
-                                    borderRadius: BorderRadius.circular(20),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                          color: Colors.black12,
-                                          blurRadius: 5,
-                                          offset: Offset(0, 2))
-                                    ]),
-                                child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.circle, color: dot, size: 7),
-                                      const SizedBox(width: 5),
-                                      Flexible(
-                                          child: Text(text,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style:
-                                                  _type(11, ink, bold: true)))
-                                    ])));
-                    Widget marker(
-                            double x, double y, IconData icon, Color color) =>
-                        Positioned(
-                            left: width * x - 16,
-                            top: height * y - 16,
-                            child: CircleAvatar(
-                                radius: 16,
-                                backgroundColor: color,
-                                child:
-                                    Icon(icon, size: 18, color: Colors.white)));
-                    return Stack(fit: StackFit.expand, children: [
-                      _RadarBackdrop(active: online && !hasReply, dark: dark),
-                      marker(.345, .56, Icons.school_outlined, _blue),
-                      marker(.76, .245, Icons.sports_score, _ink),
-                      label(origin, .07, .39, _blue),
-                      label(destination, .5, .1, const Color(0xffbd231a)),
-                      Align(
-                          alignment: const Alignment(0, -.94),
-                          child: Material(
-                              color: paper,
-                              elevation: 3,
-                              shadowColor: Colors.black26,
-                              borderRadius: BorderRadius.circular(30),
-                              child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 6),
-                                  child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.circle,
-                                            size: 10, color: blue),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                            child: Text(
-                                                !online
-                                                    ? 'Connexion interrompue'
-                                                    : hasReply
-                                                        ? 'Réponse reçue'
-                                                        : 'Radar actif • Recherche en cours',
-                                                style:
-                                                    _type(12, ink, bold: true)))
-                                      ])))),
-                      Positioned(
-                          left: 16,
-                          bottom: 30,
-                          child:
-                              Text('Schéma du trajet', style: _type(11, ink))),
-                      Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Container(
-                              height: 24,
-                              decoration: BoxDecoration(
-                                  color: paper,
-                                  borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(30))),
-                              child: Center(
-                                  child: Container(
-                                      width: 48,
-                                      height: 5,
-                                      decoration: BoxDecoration(
-                                          color: soft,
-                                          borderRadius:
-                                              BorderRadius.circular(12))))))
-                    ]);
-                  })),
+              SizedBox(
+                  height: MediaQuery.sizeOf(context).height * .43,
+                  child: _SearchRadarMap(
+                    ride: ride,
+                    origin: origin,
+                    destination: destination,
+                    online: online,
+                    hasReply: hasReply,
+                  )),
               Padding(
                   padding: EdgeInsets.fromLTRB(
                       narrow ? 14 : 20, 10, narrow ? 14 : 20, 24),
@@ -251,7 +166,9 @@ class SearchRadar extends StatelessWidget {
                         Container(
                             padding: const EdgeInsets.all(15),
                             decoration: BoxDecoration(
-                                color: dark ? pale : const Color(0xfff0f9fe),
+                                color: pale,
+                                border:
+                                    Border.all(color: _accent.withAlpha(55)),
                                 borderRadius: BorderRadius.circular(18)),
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -329,7 +246,7 @@ class SearchRadar extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(18)),
                             padding: const EdgeInsets.all(16),
                             child: Column(children: [
-                              stop(_blue, origin),
+                              stop(_accent, origin),
                               Padding(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 5),
@@ -340,14 +257,14 @@ class SearchRadar extends StatelessWidget {
                                         child: Text('Départ prévu à $time',
                                             style: _type(12, ink)))
                                   ])),
-                              stop(const Color(0xffbc201b), destination)
+                              stop(const Color(0xffe79ab5), destination)
                             ])),
                         const SizedBox(height: 20),
                         FilledButton.icon(
                             style: FilledButton.styleFrom(
                                 shape: const StadiumBorder(),
-                                backgroundColor: const Color(0xffffdad5),
-                                foregroundColor: const Color(0xff93000a)),
+                                backgroundColor: _accent,
+                                foregroundColor: _background),
                             onPressed: onCancel,
                             icon: const Icon(Icons.cancel_outlined),
                             label: const Text('Annuler la recherche'))
@@ -356,118 +273,289 @@ class SearchRadar extends StatelessWidget {
   }
 }
 
-class _RadarBackdrop extends StatefulWidget {
-  const _RadarBackdrop({required this.active, required this.dark});
-  final bool active, dark;
+class _SearchRadarMap extends ConsumerStatefulWidget {
+  const _SearchRadarMap({
+    required this.ride,
+    required this.origin,
+    required this.destination,
+    required this.online,
+    required this.hasReply,
+  });
+
+  final RideData ride;
+  final String origin;
+  final String destination;
+  final bool online;
+  final bool hasReply;
+
   @override
-  State<_RadarBackdrop> createState() => _RadarBackdropState();
+  ConsumerState<_SearchRadarMap> createState() => _SearchRadarMapState();
 }
 
-class _RadarBackdropState extends State<_RadarBackdrop>
-    with SingleTickerProviderStateMixin {
-  late final pulse = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2400));
-  void sync() {
-    if (widget.active && !MediaQuery.disableAnimationsOf(context)) {
-      if (!pulse.isAnimating) pulse.repeat(reverse: true);
-    } else {
-      pulse.stop();
-    }
+class _SearchRadarMapState extends ConsumerState<_SearchRadarMap> {
+  MapController? _controller;
+  RoadRoute? _route;
+  Object? _error;
+  bool _loading = false;
+  int _requestId = 0;
+
+  double? get _pickupLatitude => _number(widget.ride['pickup_latitude']);
+  double? get _pickupLongitude => _number(widget.ride['pickup_longitude']);
+  double? get _destinationLatitude =>
+      _number(widget.ride['destination_latitude']);
+  double? get _destinationLongitude =>
+      _number(widget.ride['destination_longitude']);
+  bool get _hasCoordinates =>
+      _pickupLatitude != null &&
+      _pickupLongitude != null &&
+      _destinationLatitude != null &&
+      _destinationLongitude != null;
+
+  static double? _number(Object? value) =>
+      value is num && value.toDouble().isFinite ? value.toDouble() : null;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadRoute());
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    sync();
-  }
-
-  @override
-  void didUpdateWidget(_RadarBackdrop oldWidget) {
+  void didUpdateWidget(covariant _SearchRadarMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    sync();
+    if (oldWidget.ride['pickup_latitude'] != widget.ride['pickup_latitude'] ||
+        oldWidget.ride['pickup_longitude'] != widget.ride['pickup_longitude'] ||
+        oldWidget.ride['destination_latitude'] !=
+            widget.ride['destination_latitude'] ||
+        oldWidget.ride['destination_longitude'] !=
+            widget.ride['destination_longitude']) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadRoute());
+    }
   }
 
-  @override
-  void dispose() {
-    pulse.dispose();
-    super.dispose();
+  Future<void> _loadRoute() async {
+    final requestId = ++_requestId;
+    if (!_hasCoordinates) {
+      setState(() {
+        _loading = false;
+        _route = null;
+        _error =
+            StateError('Les points de prise en charge sont indisponibles.');
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+      _route = null;
+    });
+    try {
+      final response = await ref.read(journeyApiProvider).directions(
+            startLat: _pickupLatitude!,
+            startLng: _pickupLongitude!,
+            endLat: _destinationLatitude!,
+            endLng: _destinationLongitude!,
+          );
+      final route = RoadRoute.fromJson(response);
+      if (!mounted || requestId != _requestId) return;
+      if (route.points.length < 2) {
+        throw const FormatException('Le calcul de l’itinéraire est incomplet.');
+      }
+      setState(() {
+        _route = route;
+        _loading = false;
+      });
+      _fitRoute(route);
+    } catch (error) {
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _route = null;
+        _loading = false;
+        _error = error;
+      });
+    }
   }
 
+  Future<void> _fitRoute(RoadRoute route) async {
+    final controller = _controller;
+    if (controller == null) return;
+    final points = [
+      Geographic(lat: _pickupLatitude!, lon: _pickupLongitude!),
+      ...route.points.map(
+          (point) => Geographic(lat: point.latitude, lon: point.longitude)),
+      Geographic(lat: _destinationLatitude!, lon: _destinationLongitude!),
+    ];
+    await controller.animateCamera(CameraUpdate.points(
+      points,
+      padding: const EdgeInsets.fromLTRB(34, 78, 34, 56),
+    ));
+  }
+
+  Widget _statusPill(String text, Color color) => Material(
+        color: _background.withAlpha(230),
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.circle, size: 9, color: color),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _type(12, _primaryText, bold: true)),
+            ),
+          ]),
+        ),
+      );
+
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-      child: CustomPaint(painter: _RadarPainter(pulse, widget.dark)));
+  Widget build(BuildContext context) {
+    final status = !widget.online
+        ? 'Connexion interrompue'
+        : widget.hasReply
+            ? 'Réponse reçue'
+            : 'Radar actif • Recherche en cours';
+    final center = _hasCoordinates
+        ? Geographic(
+            lat: (_pickupLatitude! + _destinationLatitude!) / 2,
+            lon: (_pickupLongitude! + _destinationLongitude!) / 2)
+        : null;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: Stack(fit: StackFit.expand, children: [
+        if (center != null)
+          MapLibreMap(
+            options: MapOptions(
+              style: MapStyle.url(_mapStyle),
+              initCamera: CameraUpdate.position(center: center, zoom: 12),
+            ),
+            onMapCreated: (controller) {
+              _controller = controller;
+              final route = _route;
+              if (route != null) _fitRoute(route);
+            },
+            layers: [
+              if (_route != null)
+                PolylineLayer(
+                  id: 'search-radar-road-route',
+                  polylines: [
+                    Feature<LineString>(
+                      id: 'search-radar-road-route',
+                      geometry: LineString.from(_route!.points.map((point) =>
+                          Geographic(
+                              lon: point.longitude, lat: point.latitude))),
+                    ),
+                  ],
+                  color: const Expression<Color>.literal(_routeColor),
+                  width: const Expression<num>.literal(5),
+                ),
+            ],
+            children: [
+              if (_hasCoordinates)
+                WidgetLayer(
+                  markers: [
+                    Marker(
+                      point: Geographic(
+                          lat: _pickupLatitude!, lon: _pickupLongitude!),
+                      size: const Size(48, 48),
+                      child: const _RadarMarker(
+                          icon: Icons.trip_origin, color: _accent),
+                    ),
+                    Marker(
+                      point: Geographic(
+                          lat: _destinationLatitude!,
+                          lon: _destinationLongitude!),
+                      size: const Size(48, 48),
+                      child: const _RadarMarker(
+                          icon: Icons.flag_rounded, color: Color(0xffe79ab5)),
+                    ),
+                  ],
+                ),
+            ],
+          )
+        else
+          const ColoredBox(color: _surface),
+        Positioned(
+          top: 14,
+          left: 14,
+          right: 14,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child:
+                _statusPill(status, widget.online ? _accent : _secondaryText),
+          ),
+        ),
+        Positioned(
+          left: 14,
+          right: 14,
+          bottom: 14,
+          child: Row(children: [
+            Expanded(child: _statusPill(widget.origin, _accent)),
+            const SizedBox(width: 8),
+            const Icon(Icons.arrow_forward_rounded,
+                color: _primaryText, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+                child:
+                    _statusPill(widget.destination, const Color(0xffe79ab5))),
+          ]),
+        ),
+        if (_loading || _error != null)
+          Positioned.fill(
+            child: ColoredBox(
+              color: _background.withAlpha(205),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: _loading
+                      ? const CircularProgressIndicator(color: _accent)
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _hasCoordinates
+                                  ? 'Impossible de calculer l’itinéraire routier.'
+                                  : 'Les coordonnées des points sont indisponibles.',
+                              textAlign: TextAlign.center,
+                              style: _type(14, _primaryText, bold: true),
+                            ),
+                            if (_hasCoordinates) ...[
+                              const SizedBox(height: 10),
+                              TextButton.icon(
+                                onPressed: _loadRoute,
+                                icon: const Icon(Icons.refresh, color: _accent),
+                                label: Text('Réessayer',
+                                    style: _type(13, _accent, bold: true)),
+                              ),
+                            ],
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
 }
 
-class _RadarPainter extends CustomPainter {
-  _RadarPainter(this.pulse, this.dark) : super(repaint: pulse);
-  final Animation<double> pulse;
-  final bool dark;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.clipRect(Offset.zero & size);
-    canvas.scale(size.width / 390, size.height / 375);
-    canvas.drawColor(dark ? const Color(0xff193348) : const Color(0xffe9f6fd),
-        BlendMode.src);
-    final paint = Paint()..color = _blue.withAlpha(15);
-    for (int x = 0; x < 400; x += 30) {
-      for (int y = 0; y < 400; y += 30) {
-        canvas.drawCircle(Offset(x.toDouble(), y.toDouble()), 1, paint);
-      }
-    }
-    paint
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    for (final road in [
-      Path()
-        ..moveTo(60, -10)
-        ..lineTo(105, 400),
-      Path()
-        ..moveTo(268, -10)
-        ..quadraticBezierTo(238, 200, 292, 410),
-      Path()
-        ..moveTo(-5, 188)
-        ..quadraticBezierTo(266, 208, 400, 182),
-      Path()
-        ..moveTo(28, 68)
-        ..lineTo(370, 130),
-      Path()
-        ..moveTo(45, 320)
-        ..quadraticBezierTo(130, 300, 370, 316),
-      Path()
-        ..moveTo(90, 235)
-        ..lineTo(410, 290)
-    ]) {
-      canvas.drawPath(
-          road,
-          paint
-            ..strokeWidth = 9
-            ..color = dark ? Colors.white10 : const Color(0xffd9e7f0));
-      canvas.drawPath(
-          road,
-          paint
-            ..strokeWidth = 6
-            ..color = dark ? const Color(0xff335064) : Colors.white);
-    }
-    paint.style = PaintingStyle.fill;
-    for (int i = 4; i > 0; i--) {
-      canvas.drawCircle(const Offset(135, 210), i * (33 + 5 * pulse.value),
-          paint..color = _sky.withAlpha(18 + (4 - i) * 7));
-    }
-    final path = Path()
-      ..moveTo(135, 210)
-      ..lineTo(220, 165)
-      ..lineTo(296, 92);
-    final metric = path.computeMetrics().first;
-    paint
-      ..style = PaintingStyle.stroke
-      ..color = dark ? Colors.lightBlueAccent : _blue
-      ..strokeWidth = 4;
-    for (double d = 0; d < metric.length; d += 13) {
-      canvas.drawPath(metric.extractPath(d, d + 7), paint);
-    }
-  }
+class _RadarMarker extends StatelessWidget {
+  const _RadarMarker({required this.icon, required this.color});
+  final IconData icon;
+  final Color color;
 
   @override
-  bool shouldRepaint(_RadarPainter oldDelegate) =>
-      dark != oldDelegate.dark || pulse != oldDelegate.pulse;
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: _primaryText, width: 2.5),
+          boxShadow: [
+            BoxShadow(
+                color: color.withAlpha(100), blurRadius: 15, spreadRadius: 2),
+          ],
+        ),
+        child: Icon(icon, color: _background, size: 23),
+      );
 }

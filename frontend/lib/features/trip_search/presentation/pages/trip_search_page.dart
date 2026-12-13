@@ -1,4 +1,6 @@
 import 'dart:convert';
+import '../../../ride_requests/ride_requests.dart' show PublishRideRequestPage;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:maplibre/maplibre.dart' show Marker, Geographic;
 import 'package:dio/dio.dart' show DioException;
 import '../../../notifications/presentation/providers/notifications_provider.dart';
@@ -12,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../reservations/presentation/pages/ride_journey.dart';
 import '../../domain/entities/passenger_search.dart';
+import '../../domain/entities/trip_search_filter.dart';
 import '../../domain/entities/search_trips.dart';
 import '../providers/trip_search_provider.dart';
 
@@ -32,20 +35,55 @@ String _money(double value) => NumberFormat('0.##', 'fr').format(value);
 String _when(DateTime departure) =>
     DateFormat('dd/MM/yyyy · HH:mm').format(departure.toLocal());
 
-Future<List<SearchTripResult>> _fetch(WidgetRef ref, PassengerSearch search,
-    {required int seats, double? budget, DateTime? departure}) async {
+Future<List<SearchTripResult>> _fetch(WidgetRef ref, PassengerSearch? search,
+    {required int seats,
+    double? budget,
+    DateTime? departure,
+    bool dateOnly = false}) async {
   final found = <String, SearchTripResult>{};
   for (var page = 1; ref.context.mounted; page++) {
-    final filter =
-        search.filter(page, seats: seats, budget: budget, departure: departure);
+    final filter = search == null
+        ? TripSearchFilter(
+            page: page,
+            limit: 50,
+            minSeats: seats,
+            maxPrice: budget,
+            date: departure == null
+                ? null
+                : DateFormat('yyyy-MM-dd').format(departure))
+        : dateOnly && departure != null
+            ? TripSearchFilter(
+                page: page,
+                limit: 50,
+                originPoint: search.origin,
+                destinationPoint: search.destination.location,
+                destination: search.destination.name.length <= 255
+                    ? search.destination.name
+                    : null,
+                minSeats: seats,
+                maxPrice: budget,
+                date: DateFormat('yyyy-MM-dd').format(departure))
+            : search.filter(page,
+                seats: seats, budget: budget, departure: departure);
     final response = await ref.read(tripSearchProvider(filter).future);
     for (final item in response.items) {
-      if (search.matches(item,
-          seats: seats, budget: budget, departure: departure)) {
+      if (search == null
+          ? item.status == 'published' &&
+              item.departureAt.isAfter(DateTime.now()) &&
+              item.availableSeats >= seats &&
+              item.contributionDh != null
+          : search.matches(item,
+              seats: seats,
+              budget: budget,
+              departure: dateOnly ? null : departure)) {
         found[item.id] = item;
       }
     }
     if (response.items.isEmpty || page >= response.pagination.totalPages) break;
+  }
+  if (kDebugMode) {
+    debugPrint(
+        '[trips/search] ${found.length} compatible rides for $seats seat(s)');
   }
   return found.values.toList();
 }
@@ -374,8 +412,9 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
                           _price(
                               loading,
                               snapshot.hasError,
-                              rides
-                                  .any((ride) => ride.availableSeats >= seats)),
+                              rides.any((ride) =>
+                                  ride.availableSeats >= seats &&
+                                  ride.contributionDh! <= ceiling)),
                           const SizedBox(height: 24),
                           _seats(),
                           const SizedBox(height: 22),
@@ -383,45 +422,45 @@ class _TripSearchPageState extends ConsumerState<TripSearchPage> {
                               style: _type(19, weight: FontWeight.w700)),
                           const SizedBox(height: 12),
                           _summary(),
-                          TextButton(
-                              onPressed: loading || submitting
-                                  ? null
-                                  : () async {
-                                      await Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                              builder: (_) =>
-                                                  PassengerSearchResults(
-                                                      search: widget.search,
-                                                      seats: seats,
-                                                      budget: ceiling,
-                                                      departure: departure)));
-                                      if (!mounted) return;
-                                      setState(() {
-                                        offers = _fetch(ref, widget.search,
-                                            seats: 1, departure: departure);
-                                      });
-                                    },
-                              child: Text('Voir les trajets publiés',
-                                  style: _type(14, color: _lavender)))
                         ])))),
             bottomNavigationBar: SafeArea(
                 top: false,
                 minimum: const EdgeInsets.fromLTRB(20, 10, 20, 16),
                 child: _Width(
-                    child: FilledButton(
-                        style: FilledButton.styleFrom(
-                            backgroundColor: _primary,
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor: _raised,
-                            disabledForegroundColor: _sub,
-                            minimumSize: const Size.fromHeight(56),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16))),
-                        onPressed: submitting ? null : _submit,
-                        child: Text(
-                            submitting ? 'Envoi…' : 'Trouver des trajets',
-                            style: _type(17, weight: FontWeight.w700),
-                            textAlign: TextAlign.center)))));
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  FilledButton(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: _primary,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: _raised,
+                          disabledForegroundColor: _sub,
+                          minimumSize: const Size.fromHeight(56),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16))),
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              await Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) => PassengerSearchResults(
+                                          search: widget.search,
+                                          seats: seats,
+                                          budget: ceiling,
+                                          departure: departure)));
+                              if (mounted) setState(_reload);
+                            },
+                      child: Text('Trouver des trajets',
+                          style: _type(17, weight: FontWeight.w700),
+                          textAlign: TextAlign.center)),
+                  TextButton(
+                      onPressed: submitting ? null : _submit,
+                      child: Text(
+                          submitting
+                              ? 'Envoi…'
+                              : 'Envoyer ma demande aux conducteurs',
+                          style: _type(14, color: _lavender),
+                          textAlign: TextAlign.center))
+                ]))));
       });
 }
 

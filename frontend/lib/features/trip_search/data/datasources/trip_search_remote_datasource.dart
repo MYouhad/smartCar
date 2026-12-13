@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../../core/services/firebase_auth_service.dart';
 import '../../domain/entities/search_trips.dart';
@@ -32,6 +33,10 @@ class TripSearchRemoteDataSource {
         .toList();
     final pagination = data['pagination'] as Map<String, dynamic>;
 
+    if (kDebugMode) {
+      debugPrint(
+          '[trips/search] page ${filter.page}, received ${items.length} of ${pagination["total"]}, coordinates ${filter.originPoint != null}/${filter.destinationPoint != null}');
+    }
     return TripSearchPageResult(
       items: items,
       pagination: TripSearchPagination(
@@ -93,6 +98,7 @@ class TripSearchRemoteDataSource {
           const [],
       driver: SearchTripDriver(
         id: driver?['id'] as String?,
+        rating: (driver?['rating'] as num?)?.toDouble(),
         photoUrl: driver?['photoUrl'] as String?,
         fullName: driver?['fullName'] as String?,
         university: driver?['university'] as String?,

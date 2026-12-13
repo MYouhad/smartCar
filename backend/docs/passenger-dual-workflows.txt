@@ -1,0 +1,90 @@
+SmartCar passenger home and dual trip workflows
+
+Created files
+- backend/migrations/20261213000003-passenger-journey-details.js
+- frontend/lib/features/home/presentation/widgets/passenger_ride_options.dart
+- frontend/lib/features/ride_requests/widgets/journey_location_field.dart
+- frontend/test/features/ride_requests/dual_workflows_test.dart
+- backend/docs/passenger-dual-workflows.txt (this report)
+
+Modified files
+- backend/src/models/ride-request.js
+- backend/src/routes/ride-requests.routes.js
+- backend/src/services/reservations/ride-notifications.js
+- backend/src/services/trips/trips.service.js
+- backend/tests/integration/ride-requests.cjs
+- frontend/lib/features/home/presentation/pages/passenger_home.dart
+- frontend/lib/features/ride_requests/ride_requests.dart
+- frontend/lib/features/trip_search/presentation/pages/trip_search_page.dart
+- frontend/lib/features/trip_search/presentation/pages/passenger_search_results.dart
+
+Database
+Ride requests now store full addresses, notes, server-calculated distance,
+duration and route geometry, creation time and driver acceptance time.
+New requests start as PENDING. Existing OPEN rows migrate to PENDING;
+the API accepts either value for backward compatibility. Accepted requests
+retain the existing trip/reservation relationships. The single accepted
+response contains request ID, driver ID, trip ID, status and acceptance time.
+A missing nullable ride_matches.requested_departure column is added to keep
+the existing matching model compatible with its database schema.
+The configured local database migration check succeeded: 16 tracked migrations current.
+
+APIs
+POST /ride-requests validates coordinates and future departure, resolves the
+route on the server, and stores the request under the authenticated passenger.
+A bounded optional contribution is a proposal explicitly accepted by the driver;
+when omitted, the existing backend pricing calculator supplies the estimate.
+GET /ride-requests lists active passenger requests for verified drivers,
+including legacy matching requests, coordinates, notes, route metadata and
+approved passenger photos when available.
+GET /ride-requests/me returns the owner's requests, driver/vehicle response
+information and reservation ID.
+GET /ride-requests/:id provides owner access or active-request driver access.
+POST /ride-requests/:id/accept confirms one driver atomically, with a vehicle
+approval/capacity check and active/same-departure driver conflict checks.
+POST /ride-requests/:id/cancel is owner-only and serialized against acceptance.
+Existing /ride-requests/matching/:id/accept remains available.
+Both participants receive persisted confirmation notifications through the
+existing notification architecture. Existing trip/search/booking APIs remain in use.
+
+Frontend
+Home shows Search a Trip / Request a Ride and Find a Trip / Explore Trips.
+The drawer, profile name, notifications and existing map remain; no bottom bar
+was added. Shared journey planning supports location autocomplete, map pickup
+and destination selection, route preview, distance/duration, seats and date.
+Search a Trip adds departure time and optional notes/contribution, then confirms
+publication with Find a Driver. Find a Trip opens the existing results screen;
+it supports an optional departure-date filter without requiring an exact time.
+My Trip Requests supports refresh, pending/accepted/cancelled/expired states,
+confirmed driver/vehicle details, reservation navigation and confirmed cancellation.
+Driver requests show passenger information and open complete route details before
+acceptance. The chosen business rule is one driver with immediate reservation
+confirmation; the pre-existing multi-offer matching flow is retained.
+Two unresolved merge conflicts were reconciled without removing either source.
+
+Validation
+- 102 backend regression tests passed across trips, reservations, matching,
+  matching preview, migration runner and notifications.
+- 10 Flutter widget tests passed, including 320/390/768/1440 widths, distinct
+  actions, invalid input, autocomplete, cancellation, empty/error/retry states
+  and legacy ASAP request details.
+- Real isolated MariaDB HTTP integration passed both directions, privacy,
+  coordinate/address persistence, route metadata, server-estimated contribution,
+  approved vehicle/capacity rules, competing acceptance, acceptance/cancellation
+  races, expiry, legacy matching acceptance and overbooking rejection.
+- Flutter analysis of changed screens and tests: No issues found.
+- Rendered option cards inspected at mobile and tablet widths; wide cards align.
+- git diff --check passed.
+
+Test limits and operation
+Firebase token verification and the external road provider are replaced only in
+tests; API services and database records are real. Production code uses existing
+Firebase, routing, place search and notification services. A real-device login,
+external routing/geocoding availability and delivery to a physical FCM device
+were not exercised. Restart a running backend and reload Flutter to load changes.
+
+Design
+Applied design-taste-frontend app guidance, true-black-flat direction, seed
+432838062, while retaining SmartCar's existing purple surfaces, palette and
+typography as requested. The home answers: request a driver or explore published
+rides? No sample trip data was added to the application.
