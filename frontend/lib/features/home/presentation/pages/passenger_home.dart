@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../ride_requests/ride_requests.dart';
 import 'passenger_route_overlay.dart';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -602,7 +603,7 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
     return LayoutBuilder(builder: (context, box) {
       final height = box.maxHeight;
       final safe = MediaQuery.paddingOf(context);
-      final rest = ((292 +
+      final rest = ((336 +
                   (selected == null ? 0 : -24) +
                   safe.bottom +
                   (location.hasError && selected == null ? 48 : 0) +
@@ -634,6 +635,20 @@ class _PassengerHomeState extends ConsumerState<PassengerHome> {
           header(),
           const SizedBox(height: 16),
           rideAction(result.hasValue ? nearby.length : null),
+          TextButton.icon(
+            icon: const Icon(Icons.add_road),
+            label: const Text('Request a ride'),
+            onPressed: () async {
+              final published = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => const PublishRideRequestPage()),
+              );
+              if (published == true && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Request published. Once accepted, it appears in My Rides.'),
+                ));
+              }
+            },
+          ),
           const SizedBox(height: 14)
         ],
         KeyedSubtree(
