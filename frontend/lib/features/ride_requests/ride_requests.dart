@@ -47,18 +47,22 @@ class _RideRequestApi {
 class _RideRequest {
   _RideRequest.fromJson(Map<String, dynamic> json)
       : id = json['id'] as String,
+        isMatching = json['source'] == 'matching',
         passenger = json['passengerName'] as String,
         origin = json['origin'] as String,
         destination = json['destination'] as String,
-        departure = DateTime.parse(json['departureAt'] as String).toLocal(),
+        departure = json['departureAt'] == null
+            ? null
+            : DateTime.parse(json['departureAt'] as String).toLocal(),
         seats = json['seats'] as int,
         price = json['contributionDh'] as num;
 
   final String id;
+  final bool isMatching;
   final String passenger;
   final String origin;
   final String destination;
-  final DateTime departure;
+  final DateTime? departure;
   final int seats;
   final num price;
 }
@@ -133,8 +137,9 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
         ),
       );
       if (!mounted || vehicle == null) return;
+      final prefix = request.isMatching ? '/matching' : '';
       await ref.read(_apiProvider).send('POST',
-          action: '/${request.id}/accept', data: {'vehicleId': vehicle.id});
+          action: '$prefix/${request.id}/accept', data: {'vehicleId': vehicle.id});
       if (!mounted) return;
       ref.invalidate(myTripsProvider);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -183,8 +188,10 @@ class _DriverRideRequestsState extends ConsumerState<DriverRideRequests> {
                   Text(request.passenger,
                       style: Theme.of(context).textTheme.titleSmall),
                   Text('${request.origin} → ${request.destination}'),
-                  Text(DateFormat('dd MMM yyyy · HH:mm')
-                      .format(request.departure)),
+                  Text(request.departure == null
+                      ? 'As soon as possible'
+                      : DateFormat('dd MMM yyyy · HH:mm')
+                          .format(request.departure!)),
                   Text('${request.seats} seats · ${request.price} DH per seat'),
                   Align(
                     alignment: Alignment.centerRight,
