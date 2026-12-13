@@ -195,10 +195,12 @@ class JourneyMap extends ConsumerWidget {
       {super.key,
       required this.ride,
       required this.moving,
-      this.embedded = false});
+      this.embedded = false,
+      this.accentColor = const Color(0xff0061a7)});
   final bool embedded;
   final RideData ride;
   final bool moving;
+  final Color accentColor;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final live = moving && rideMapsAvailable
@@ -275,18 +277,16 @@ class JourneyMap extends ConsumerWidget {
                                       Geographic(lon: p[0], lat: p[1])
                                   ]))
                             ],
-                            color: const Expression<Color>.literal(
-                                Color(0xff0061a7)),
+                            color: Expression<Color>.literal(accentColor),
                             width: const Expression<num>.literal(5))
                     ],
                     children: [
                       WidgetLayer(markers: [
                         if (target != null)
-                          _marker(target, Icons.place, key,
-                              const Color(0xff0061a7)),
+                          _marker(target, Icons.place, key, accentColor),
                         if (driver != null)
                           _marker(driver, Icons.directions_car, 'Driver',
-                              const Color(0xff263238))
+                              accentColor)
                       ])
                     ]))),
       if (!embedded) ...[
