@@ -47,6 +47,14 @@ async function run() {
     originLatitude: 30.4, originLongitude: -9.6, destinationLatitude: 30.45, destinationLongitude: -9.65,
     departureAt: new Date(Date.now() + 3600000).toISOString(), seats: 2, contributionDh: 15 };
 
+  // Replace only the external route provider; all entities and API calls are real.
+  require('../../src/services/routing/routing.service').directions = async () => ({
+    distanceMeters: 12000, distanceKm: 12, durationMinutes: 20, durationSeconds: 1200,
+    geometry: { type: 'LineString', coordinates: [[-9.6, 30.4], [-9.65, 30.45]] },
+  });
+  input.notes = 'Meet at the campus gate';
+  input.originAddress = 'Main campus gate, Agadir';
+  input.destinationAddress = 'Station forecourt, Agadir';
   try {
     assert.equal((await request(path, 'passenger')).status, 403);
     assert.equal((await request(path, 'passenger', { ...input, contributionDh: 41 })).status, 400);
@@ -57,7 +65,21 @@ async function run() {
     assert.equal(created.status, 201);
     assert.equal(created.data.creatorId, passenger.id);
     assert.equal(created.data.creatorRole, 'PASSENGER');
-    assert.equal(created.data.status, 'OPEN');
+    assert.equal(created.data.status, 'PENDING');
+    assert.equal(created.data.notes, input.notes);
+    assert.equal(created.data.originAddress, input.originAddress);
+    assert.equal((await request(path, 'passenger', { ...input, seats: 5 })).status, 400);
+    assert.equal((await request(path, 'passenger', { ...input, routeDistanceKm: 1 })).status, 400);
+    assert.equal(created.data.routeDistanceKm, 12);
+    assert.equal(created.data.routeDurationMinutes, 20);
+    assert.ok(created.data.createdAt);
+    assert.equal((await request(path + '/' + created.data.id, 'alice')).data.notes, input.notes);
+    const other = await User.create({ firebaseUid: 'other', fullName: 'Other', email: 'other@example.test', university: 'UIZ', accountType: 'STUDENT', universityVerified: true, status: 'ACTIVE', role: 'PASSENGER' });
+    assert.equal((await request(path + '/' + created.data.id, 'other')).status, 403);
+    assert.deepEqual((await request(path + '/me', 'other')).data, []);
+    assert.equal((await request(path, 'passenger', { ...input, originLatitude: null })).status, 400);
+    assert.equal((await request(path, 'passenger', { ...input, departureAt: new Date(0).toISOString() })).status, 400);
+    assert.equal((await request(path, 'passenger', { ...input, destinationLatitude: input.originLatitude, destinationLongitude: input.originLongitude })).status, 400);
     assert.equal((await request(path, 'passenger', { ...input, creatorRole: 'DRIVER' })).status, 400);
     assert.equal((await request(path, 'passenger', { ...input, passengerId: alice.id })).status, 400);
     assert.equal((await request(path, 'alice', input)).status, 403);
@@ -91,7 +113,11 @@ async function run() {
     assert.equal(trip.destinationLongitude, input.destinationLongitude);
     const own = (await request(path + '/me', 'passenger')).data.find(r => r.id === created.data.id);
     assert.equal(own.status, 'ACCEPTED');
+    assert.equal(own.reservationId, booking.id);
     assert.equal(own.trip.driver.id, trip.driverId);
+    assert.equal(own.trip.vehicle.model, 'Logan');
+    assert.equal(own.trip.response.requestId, created.data.id);
+    assert.ok(own.acceptedAt);
     assert.equal((await request(path + '/' + created.data.id + '/cancel', 'passenger', {})).status, 409);
     const Notification = require('../../src/models/notification');
     for (let attempt = 0; attempt < 50 && !await Notification.count({ where: { userId: passenger.id } }); attempt++) {
@@ -103,6 +129,8 @@ async function run() {
     assert.equal(booking.status, 'CONFIRMED');
     assert.equal(Number(booking.acceptedPrice), 15);
     assert.equal(booking.passengerId, passenger.id);
+    assert.equal(booking.pickupLatitude, input.originLatitude);
+    assert.equal(booking.pickupAddress, input.originAddress);
     assert.equal(await Trip.count(), 1);
     assert.equal(await Booking.count(), 1);
     const driverUid = trip.driverId === alice.id ? 'alice' : 'bob';
@@ -117,11 +145,51 @@ async function run() {
     const history = await request('/reservations/me', 'passenger');
     assert.equal(history.status, 200);
     assert(history.data.some((item) => item.id === booking.id));
+    const RideRequest = require('../../src/models/ride-request');
+    const expired = await request(path, 'passenger', input);
+    await RideRequest.update({ departureAt: new Date(0) }, { where: { id: expired.data.id } });
+    assert.equal((await request(path + '/' + expired.data.id + '/accept', 'alice', { vehicleId: aliceVehicle.id })).status, 409);
+    assert.equal((await request(path + '/me', 'passenger')).data.find(r => r.id === expired.data.id).status, 'EXPIRED');
+    const { contributionDh: proposedPrice, ...noPrice } = input;
+    const estimated = await request(path, 'passenger', noPrice);
+    assert.equal(estimated.status, 201);
+    assert.equal(estimated.data.contributionDh, 13.16);
+    const winnerVehicle = trip.driverId === alice.id ? aliceVehicle : bobVehicle;
+    assert.equal((await request(path + '/' + estimated.data.id + '/accept', driverUid, { vehicleId: winnerVehicle.id })).status, 409);
+    await request(path + '/' + estimated.data.id + '/cancel', 'passenger', {});
+    const racing = await request(path, 'passenger', { ...input, departureAt: new Date(Date.now() + 4 * 3600000).toISOString() });
+    const raced = await Promise.all([
+      request(path + '/' + racing.data.id + '/cancel', 'passenger', {}),
+      request(path + '/' + racing.data.id + '/accept', driverUid, { vehicleId: winnerVehicle.id }),
+    ]);
+    assert.equal(raced.filter(r => r.status === 409).length, 1);
+    assert.equal(raced.filter(r => [200, 201].includes(r.status)).length, 1);
+    const finalRequest = await RideRequest.findByPk(racing.data.id);
+    assert(['CANCELLED', 'ACCEPTED'].includes(finalRequest.status));
+    const Match = require('../../src/models/ride-match');
+    const matchId = randomUUID();
+    await Match.create({ id: matchId, passengerId: passenger.id, status: 'pending', itinerary: {
+      origin: { name: input.origin, latitude: input.originLatitude, longitude: input.originLongitude },
+      destination: { name: input.destination, latitude: input.destinationLatitude, longitude: input.destinationLongitude },
+      departure: new Date(Date.now() + 6 * 3600000).toISOString(), seats: 1, price: 15, distanceKm: 12, durationMinutes: 20,
+    } });
+    assert((await request(path, 'alice')).data.some(r => r.id === matchId && r.source === 'matching'));
+    const legacyAccepted = await request(path + '/matching/' + matchId + '/accept', driverUid, { vehicleId: winnerVehicle.id });
+    assert.equal(legacyAccepted.status, 201, JSON.stringify(legacyAccepted.data));
+    assert.equal((await Match.findByPk(matchId)).status, 'accepted');
+    const legacyTrip = await Trip.findByPk(legacyAccepted.data.tripId);
+    assert.equal(legacyTrip.passengerRequestId, matchId);
+    await Booking.update({ status: 'CANCELLED' }, { where: { id: legacyAccepted.data.reservationId } });
+    const publicTrips = await request('/trips/search', 'passenger');
+    assert.equal(publicTrips.status, 200);
+    assert(!publicTrips.data.items.some(item => item.id === legacyTrip.id));
+    assert.equal((await request('/trips/search/' + legacyTrip.id, 'passenger')).status, 404);
+
     // Only the external road-distance provider is stubbed; HTTP, pricing,
     // publication, search, and booking all use the real backend and database.
     require('../../src/services/routing/routing.service').directions = async () => ({ distanceMeters: 12000 });
     await bobVehicle.update({ vehicleType: 'CAR', fuelType: 'DIESEL' });
-    const { contributionDh, ...regularInput } = input;
+    const { contributionDh, notes, originAddress, destinationAddress, ...regularInput } = input;
     const published = await request('/trips', 'bob', { ...regularInput, vehicleId: bobVehicle.id });
     assert.equal(published.status, 201, JSON.stringify(published.data));
     const available = await request('/trips/search', 'passenger');
@@ -131,6 +199,7 @@ async function run() {
     const selected = await request('/reservations', 'passenger', { tripId: published.data.id, seatsBooked: 1 });
     assert.equal(selected.status, 201, JSON.stringify(selected.data));
     assert.equal((await Booking.findByPk(selected.data.id)).tripId, published.data.id);
+    assert.equal((await request('/reservations', 'other', { tripId: published.data.id, seatsBooked: 4 })).status, 409);
     console.log('Forward workflow: driver publication, passenger discovery and booking passed.');
     console.log('Ride requests: access, validation, vehicle rules, concurrent acceptance and existing reservation API passed.');
   } finally {
