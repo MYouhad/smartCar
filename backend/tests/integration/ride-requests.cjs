@@ -20,6 +20,8 @@ const { User } = require('../../src/services/authentication/authentication.servi
 const Vehicle = require('../../src/models/vehicle');
 const Trip = require('../../src/models/trip');
 const Booking = require('../../src/models/booking');
+const routing = require('../../src/services/routing/routing.service');
+const realDirections = routing.directions;
 
 async function run() {
   await require('../../src/config/init-database')();
@@ -208,14 +210,48 @@ async function run() {
 
     // Only the external road-distance provider is stubbed; HTTP, pricing,
     // publication, search, and booking all use the real backend and database.
-    require('../../src/services/routing/routing.service').directions = async () => ({ distanceMeters: 12000 });
+    // Exercise the real routing service, recovering from a provider timeout.
+    routing.clearCache();
+    let routeAttempts = 0;
+    const routeResponse = () => ({ ok: true, json: async () => ({ code: 'Ok', routes: [{
+      distance: 12000, duration: 1200,
+      geometry: { type: 'LineString', coordinates: [[-9.6, 30.4], [-9.65, 30.45]] },
+    }] }) });
+    routing.directions = query => realDirections(query, { baseUrl: 'https://routing.test', fetch: async () => {
+      routeAttempts++;
+      if (routeAttempts === 1) throw new DOMException('Timed out', 'TimeoutError');
+      return routeResponse();
+    } });
     await bobVehicle.update({ vehicleType: 'CAR', fuelType: 'DIESEL' });
     const { contributionDh, notes, originAddress, destinationAddress, ...regularInput } = input;
     const published = await request('/trips', 'bob', { ...regularInput, vehicleId: bobVehicle.id });
     assert.equal(published.status, 201, JSON.stringify(published.data));
+    assert.equal(routeAttempts, 2);
+    assert.equal((await Trip.findByPk(published.data.id)).passengerRequestId, null);
+    assert.equal(await require('../../src/models/trip-pricing-adjustment').count({ where: { tripId: published.data.id, reason: 'PUBLISHED' } }), 1);
     const available = await request('/trips/search', 'passenger');
     assert.equal(available.status, 200);
     assert(available.data.items.some(item => item.id === published.data.id));
+    const filters = new URLSearchParams({ origin: input.origin, destination: input.destination, minSeats: '2' });
+    const filtered = await request('/trips/search?' + filters, 'passenger');
+    assert.equal(filtered.status, 200);
+    assert(filtered.data.items.some(item => item.id === published.data.id));
+    assert.equal((await request('/trips/search/' + published.data.id, 'passenger')).status, 200);
+
+    // A continuing outage returns a clear 503 and creates no partial trip.
+    routing.clearCache();
+    const beforeOutage = await Trip.count();
+    let outageAttempts = 0;
+    routing.directions = query => realDirections(query, { baseUrl: 'https://routing.test', fetch: async () => {
+      outageAttempts++;
+      throw new Error('network unavailable');
+    } });
+    const unavailable = await request('/trips', 'bob', { ...regularInput, vehicleId: bobVehicle.id });
+    assert.equal(unavailable.status, 503);
+    assert.equal(unavailable.data.error, 'Route calculation is temporarily unavailable. Please try again.');
+    assert.equal(outageAttempts, 2);
+    assert.equal(await Trip.count(), beforeOutage);
+    routing.directions = query => realDirections(query, { baseUrl: 'https://routing.test', fetch: async () => routeResponse() });
     assert(!available.data.items.some(item => item.id === trip.id));
     const selected = await request('/reservations', 'passenger', { tripId: published.data.id, seatsBooked: 1 });
     assert.equal(selected.status, 201, JSON.stringify(selected.data));

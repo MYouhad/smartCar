@@ -5,6 +5,28 @@ const CACHE_LIMIT = 200;
 const REQUEST_TIMEOUT_MS = 5_000;
 const cache = new Map();
 
+function routingError(statusCode, message) {
+  return Object.assign(new Error(message), { statusCode, publicMessage: message });
+}
+
+async function requestRoute(url, options) {
+  // Route lookup is read-only. Retry once with a new timeout signal when the
+  // provider times out or returns a temporary HTTP failure, before any DB write.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await (options.fetch || fetch)(url, {
+        signal: AbortSignal.timeout(options.timeoutMs || REQUEST_TIMEOUT_MS),
+        redirect: 'error',
+      });
+      if (response.ok) return response;
+      if (response.status && response.status !== 429 && response.status < 500) break;
+    } catch {
+      // A fresh request can recover from a transient connection or timeout.
+    }
+  }
+  throw routingError(503, 'Route calculation is temporarily unavailable. Please try again.');
+}
+
 function validCoordinate(value, min, max) {
   const number = Number(value);
   return Number.isFinite(number) && number >= min && number <= max;
@@ -18,9 +40,7 @@ async function directions({ startLat, startLng, endLat, endLng }, options = {}) 
   const coordinates = [startLat, startLng, endLat, endLng];
   if (!validCoordinate(startLat, -90, 90) || !validCoordinate(endLat, -90, 90) ||
       !validCoordinate(startLng, -180, 180) || !validCoordinate(endLng, -180, 180)) {
-    const error = new Error('Coordinates are invalid or outside their allowed range');
-    error.statusCode = 400;
-    throw error;
+    throw routingError(400, 'Coordinates are invalid or outside their allowed range');
   }
 
   const key = cacheKey(...coordinates);
@@ -33,30 +53,15 @@ async function directions({ startLat, startLng, endLat, endLng }, options = {}) 
   try {
     url = new URL(`/route/v1/driving/${Number(startLng)},${Number(startLat)};${Number(endLng)},${Number(endLat)}`, baseUrl);
   } catch {
-    const error = new Error('Routing service is unavailable');
-    error.statusCode = 503;
-    throw error;
+    throw routingError(503, 'Routing service is unavailable');
   }
   url.search = new URLSearchParams({ overview: 'full', geometries: 'geojson', steps: 'false' }).toString();
 
-  let response;
-  try {
-    response = await (options.fetch || fetch)(url, {
-      signal: AbortSignal.timeout(options.timeoutMs || REQUEST_TIMEOUT_MS),
-      redirect: 'error',
-    });
-    if (!response.ok) throw new Error('OSRM returned a non-success status');
-  } catch {
-    const error = new Error('Routing service is temporarily unavailable');
-    error.statusCode = 503;
-    throw error;
-  }
+  const response = await requestRoute(url, options);
 
   let body;
   try { body = await response.json(); } catch {
-    const error = new Error('Routing service returned an invalid response');
-    error.statusCode = 502;
-    throw error;
+    throw routingError(502, 'Routing service returned an invalid response. Please try again.');
   }
   const route = body?.code === 'Ok' ? body.routes?.[0] : null;
   const points = route?.geometry?.coordinates;
@@ -66,9 +71,8 @@ async function directions({ startLat, startLng, endLat, endLng }, options = {}) 
       !points.every((point) => Array.isArray(point) && point.length >= 2 &&
         Number.isFinite(point[0]) && Number.isFinite(point[1]) &&
         point[0] >= -180 && point[0] <= 180 && point[1] >= -90 && point[1] <= 90)) {
-    const error = new Error(body?.code === 'NoRoute' ? 'No drivable route was found' : 'Routing service returned an invalid route');
-    error.statusCode = body?.code === 'NoRoute' ? 404 : 502;
-    throw error;
+    throw routingError(body?.code === 'NoRoute' ? 404 : 502,
+      body?.code === 'NoRoute' ? 'No drivable route was found' : 'Routing service returned an invalid route. Please try again.');
   }
 
   const normalized = {

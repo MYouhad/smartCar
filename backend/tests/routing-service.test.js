@@ -54,3 +54,39 @@ test('reports no route and unavailable service without inventing a route', async
     baseUrl: 'https://osrm.test',
   })).rejects.toMatchObject({ statusCode: 503 });
 });
+
+
+test.each(['timeout', 'server'])('retries a temporary %s failure and caches the recovered route', async (failure) => {
+  const fetch = jest.fn().mockImplementationOnce(async () => {
+    if (failure === 'timeout') throw new DOMException('Timed out', 'TimeoutError');
+    return { ok: false, status: 503 };
+  }).mockResolvedValue(osrmResponse());
+  const query = { startLat: 30.4, startLng: -9.6, endLat: 30.45, endLng: -9.65 };
+  const result = await routing.directions(query, { fetch, baseUrl: 'https://osrm.test' });
+  expect(result.distanceMeters).toBe(12500);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls[0][1].signal).not.toBe(fetch.mock.calls[1][1].signal);
+  await routing.directions(query, { fetch, baseUrl: 'https://osrm.test' });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('bounds retries and exposes an actionable provider failure without caching it', async () => {
+  const fetch = jest.fn(async () => { throw new Error('offline'); });
+  const query = { startLat: 30.4, startLng: -9.6, endLat: 30.45, endLng: -9.65 };
+  await expect(routing.directions(query, { fetch, baseUrl: 'https://osrm.test' })).rejects.toMatchObject({
+    statusCode: 503, publicMessage: 'Route calculation is temporarily unavailable. Please try again.',
+  });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fetch.mockResolvedValue(osrmResponse());
+  expect((await routing.directions(query, { fetch, baseUrl: 'https://osrm.test' })).distanceMeters).toBe(12500);
+});
+
+test('does not retry a provider client error or a valid no-route response', async () => {
+  const query = { startLat: 30.4, startLng: -9.6, endLat: 30.45, endLng: -9.65 };
+  const clientError = jest.fn(async () => ({ ok: false, status: 400 }));
+  await expect(routing.directions(query, { fetch: clientError, baseUrl: 'https://osrm.test' })).rejects.toMatchObject({ statusCode: 503 });
+  expect(clientError).toHaveBeenCalledTimes(1);
+  const noRoute = jest.fn(async () => ({ ok: true, json: async () => ({ code: 'NoRoute' }) }));
+  await expect(routing.directions(query, { fetch: noRoute, baseUrl: 'https://osrm.test' })).rejects.toMatchObject({ statusCode: 404, publicMessage: 'No drivable route was found' });
+  expect(noRoute).toHaveBeenCalledTimes(1);
+});
