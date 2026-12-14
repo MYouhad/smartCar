@@ -252,7 +252,7 @@ class _RideMatchingState extends ConsumerState<RideMatching>
                   Text('${_money(model.proposedTotal)} DH', style: _type(20))
                 ])
               ]),
-          const Divider(color: Color(0xff45325B), height: 26),
+          const Divider(color: AppColors.outlineVariant, height: 26),
           if (model.offers.isEmpty)
             _Timeline(origin: 'Ma position', destination: s.destination.name)
           else
@@ -338,7 +338,7 @@ class _RideMatchingState extends ConsumerState<RideMatching>
             if (v['verificationStatus'] == 'APPROVED')
               _detail(Icons.verified_outlined, 'Verified vehicle')
           ]),
-          const Divider(height: 22, color: Color(0xff45325B)),
+          const Divider(height: 22, color: AppColors.outlineVariant),
           Text('${o["origin"]} → ${o["destination"]}', style: _type(14)),
           const SizedBox(height: 6),
           Wrap(spacing: 14, runSpacing: 6, children: [

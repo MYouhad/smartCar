@@ -18,7 +18,8 @@ class TripMapPage extends ConsumerStatefulWidget {
 }
 
 class _TripMapPageState extends ConsumerState<TripMapPage> {
-  static const _styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
+  static const _styleUrl =
+      'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
   Geographic? _selectedPosition;
   var _tracking = UserLocationTracking.position;
 

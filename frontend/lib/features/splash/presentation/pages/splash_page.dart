@@ -125,7 +125,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF07030D),
+      backgroundColor: AppColors.surfaceDim,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -261,7 +261,7 @@ class StaticSplashView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF07030D),
+      backgroundColor: AppColors.surfaceDim,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -343,8 +343,8 @@ class _ObsidianPlumBackground extends StatelessWidget {
               end: Alignment.bottomCenter,
               stops: [0.0, 0.45, 0.78, 1.0],
               colors: [
-                Color(0xFF07030D),
-                Color(0xFF10061F),
+                AppColors.surfaceDim,
+                AppColors.surface,
                 Color(0xFF280942),
                 Color(0xFF420C5E),
               ],

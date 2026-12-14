@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'dart:convert';
 import '../../../ride_requests/ride_requests.dart'
     show
@@ -26,13 +27,13 @@ import '../providers/trip_search_provider.dart';
 part 'passenger_search_results.dart';
 part 'ride_matching.dart';
 
-const _bg = Color(0xff160B24),
-    _card = Color(0xff28183B),
-    _raised = Color(0xff342248),
-    _primary = Color(0xff7040C8),
-    _accent = Color(0xff9565F0),
-    _lavender = Color(0xffC6AAFF),
-    _sub = Color(0xffB9ADC9);
+const _bg = AppColors.surface,
+    _card = AppColors.surfaceContainerLow,
+    _raised = AppColors.surfaceContainerHigh,
+    _primary = AppColors.primary,
+    _accent = AppColors.secondary,
+    _lavender = AppColors.inversePrimary,
+    _sub = AppColors.onSurfaceVariant;
 TextStyle _type(double size,
         {Color color = Colors.white, FontWeight weight = FontWeight.w600}) =>
     TextStyle(color: color, fontSize: size, fontWeight: weight, height: 1.3);

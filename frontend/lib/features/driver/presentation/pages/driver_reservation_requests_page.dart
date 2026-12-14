@@ -156,9 +156,7 @@ class _RequestsScreenState extends ConsumerState<_RequestsScreen> {
         final id = row['id']?.toString();
         if (id == null || _autoOpenedConfirmedIds.contains(id)) return false;
         if (_quotedIds.contains(id)) return true;
-        return !initial &&
-            previousKnown != null &&
-            !previousKnown.contains(id);
+        return !initial && previousKnown != null && !previousKnown.contains(id);
       }).firstOrNull;
 
       setState(() => _confirmed = confirmedList);
@@ -188,9 +186,8 @@ class _RequestsScreenState extends ConsumerState<_RequestsScreen> {
         builder: (_) => DriverConfirmedRidePage(
           reservationId: id,
           initialReservation: reservation,
-          repository: repository is ApiDriverReservationRepository
-              ? repository
-              : null,
+          repository:
+              repository is ApiDriverReservationRepository ? repository : null,
           isPreview: widget.isPreview,
         ),
       ),
@@ -774,7 +771,7 @@ class _RequestBadge extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: color == driverAccent
-              ? AppColors.primaryFixed
+              ? AppColors.primaryContainer
               : AppColors.errorContainer,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(

@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'dart:async';
 import 'package:dio/dio.dart';
@@ -16,9 +17,9 @@ import 'search_radar.dart';
 import 'driver_offers.dart';
 import 'confirmed_ride.dart';
 
-const _confirmedBackground = Color(0xff10091f);
-const _confirmedAccent = Color(0xffa78bfa);
-const _confirmedText = Color(0xfff5f0ff);
+const _confirmedBackground = AppColors.surface;
+const _confirmedAccent = AppColors.inversePrimary;
+const _confirmedText = AppColors.onSurface;
 
 enum _Stage {
   offer,
@@ -444,7 +445,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
             if (d?['universityVerified'] == true)
               const Tooltip(
                   message: 'University verified',
-                  child: Icon(Icons.verified, color: Color(0xff0096ff)))
+                  child: Icon(Icons.verified, color: AppColors.secondary))
           ]),
           if (r['trips'] != null)
             Text(
@@ -721,7 +722,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
   List<Widget> completed() {
     final r = current;
     return [
-      const Icon(Icons.check_circle, size: 56, color: Color(0xff0096ff)),
+      const Icon(Icons.check_circle, size: 56, color: AppColors.secondary),
       title("You've arrived at your destination!"),
       profile(r),
       if (r['startedAt'] != null && r['completedAt'] != null)
@@ -783,8 +784,8 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
   @override
   Widget build(BuildContext context) {
     final pickup = stage == _Stage.pickup || stage == _Stage.tracking;
-    final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final theme = CampusTheme.theme(dark ? Brightness.dark : Brightness.light);
+    final theme = CampusTheme.theme(Brightness.dark);
+    final dark = theme.brightness == Brightness.dark;
     /* color system is shared with the passenger home */
     final rideTheme = theme.copyWith(
         scaffoldBackgroundColor: pickup
@@ -792,8 +793,8 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
             : dark
                 ? null
                 : stage == _Stage.offer
-                    ? const Color(0xfff4faff)
-                    : const Color(0xfff5f8fa),
+                    ? AppColors.surface
+                    : AppColors.surface,
         colorScheme: pickup
             ? theme.colorScheme.copyWith(
                 primary: _confirmedAccent,
@@ -809,8 +810,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
             : theme.appBarTheme,
         filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
-                backgroundColor:
-                    pickup ? _confirmedAccent : const Color(0xff0061a7),
+                backgroundColor: pickup ? _confirmedAccent : AppColors.primary,
                 foregroundColor: pickup ? _confirmedBackground : Colors.white,
                 minimumSize: const Size(48, 54),
                 shape: RoundedRectangleBorder(
@@ -833,7 +833,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
                     backgroundColor: pickup
                         ? _confirmedBackground
                         : (comparing || radar || stage == _Stage.offer) && !dark
-                            ? const Color(0xfff4faff)
+                            ? AppColors.surface
                             : null,
                     centerTitle:
                         pickup || comparing || radar || stage == _Stage.offer
@@ -888,7 +888,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
                                   }
                                 })),
                             icon: const CircleAvatar(
-                                backgroundColor: Color(0xff0061a7),
+                                backgroundColor: AppColors.primary,
                                 radius: 17,
                                 child: Icon(Icons.person_outline,
                                     color: Colors.white, size: 19))),
@@ -936,7 +936,7 @@ class _RideJourneyState extends ConsumerState<RideJourney> {
                                     fontSize: 16,
                                     color: dark
                                         ? Colors.white
-                                        : const Color(0xff263238)),
+                                        : AppColors.onSurface),
                                 child: ListView(
                                     key: ValueKey(stage),
                                     padding: const EdgeInsets.all(16),

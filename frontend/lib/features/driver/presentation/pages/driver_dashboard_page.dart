@@ -669,7 +669,7 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
+        color: driverSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 3,
         shadowColor: driverAccent.withValues(alpha: .16),

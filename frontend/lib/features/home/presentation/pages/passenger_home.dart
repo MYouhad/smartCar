@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'dart:async';
 import '../widgets/passenger_ride_options.dart';
 import '../../../ride_requests/ride_requests.dart';
@@ -29,15 +30,15 @@ import '../../../trip_search/presentation/providers/trip_search_provider.dart';
 
 const _nearbyKm = PassengerSearch.pickupRadiusKm;
 
-const campusSurface = Color(0xff160B24),
-    _base = Color(0xff1E1030),
-    _card = Color(0xff28183B),
-    _raised = Color(0xff342248),
-    _purple = Color(0xff7040C8),
-    _accent = Color(0xff9565F0),
-    _lavender = Color(0xffC6AAFF),
-    _sub = Color(0xffB9ADC9),
-    _border = Color(0xff45325B);
+const campusSurface = AppColors.surface,
+    _base = AppColors.surfaceContainerLowest,
+    _card = AppColors.surfaceContainerLow,
+    _raised = AppColors.surfaceContainerHigh,
+    _purple = AppColors.primary,
+    _accent = AppColors.secondary,
+    _lavender = AppColors.inversePrimary,
+    _sub = AppColors.onSurfaceVariant,
+    _border = AppColors.outlineVariant;
 TextStyle _title(double size, [Color color = Colors.white]) => TextStyle(
     fontSize: size, fontWeight: FontWeight.w700, color: color, height: 1.3);
 TextStyle _body(double size, [Color color = _sub]) =>

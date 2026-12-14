@@ -4,11 +4,11 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../app/theme/app_typography.dart';
 
-const driverSurface = Color(0xFFFCFBFE);
+const driverSurface = AppColors.surface;
 const driverText = AppColors.onSurface;
-const driverAccent = Color(0xFF7623C6);
+const driverAccent = AppColors.primary;
 const driverOnAccent = AppColors.onPrimary;
-const driverHighlight = Color(0xFFEDE0FA);
+const driverHighlight = AppColors.surfaceContainerHigh;
 const driverOutline = AppColors.surfaceStroke;
 const driverError = AppColors.error;
 const driverPageMargin = 16.0;
@@ -20,20 +20,20 @@ const driverCanvasGradient = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
   colors: [
-    Colors.white,
+    AppColors.surfaceContainerLowest,
     driverSurface,
   ],
 );
 const driverFrostedSurface = driverSurface;
 
 ThemeData driverTheme() {
-  final theme = AppTheme.light;
+  final theme = AppTheme.dark;
   final text = theme.textTheme;
   return theme.copyWith(
     scaffoldBackgroundColor: driverSurface,
-    colorScheme: theme.colorScheme.copyWith(primary: driverAccent),
+    colorScheme: theme.colorScheme,
     cardTheme: theme.cardTheme.copyWith(
-      elevation: 1,
+      elevation: 0,
       shadowColor: driverAccent.withValues(alpha: .15),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -110,7 +110,7 @@ class DriverIconTile extends StatelessWidget {
           color: driverHighlight,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(icon, color: driverAccent, size: 20),
+        child: Icon(icon, color: AppColors.inversePrimary, size: 20),
       );
 }
 

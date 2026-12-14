@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 import '../../../maps/domain/entities/road_route.dart';
@@ -65,7 +66,7 @@ class PassengerRoutePainter extends CustomPainter {
     canvas.drawPath(
         path,
         brush
-          ..color = const Color(0xffC6AAFF)
+          ..color = AppColors.inversePrimary
           ..strokeWidth = 5);
   }
 

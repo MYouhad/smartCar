@@ -317,7 +317,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       );
     }
     return Scaffold(
-      backgroundColor: const Color(0xFF090710),
+      backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,
       drawer: (!isVerified || isWideScreen)
           ? null
@@ -363,10 +363,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              Color(0xFF241142),
-              Color(0xFF090710),
-              Color(0xFF090710),
-              Color(0xFF2E1459),
+              AppColors.surfaceContainerLow,
+              AppColors.surface,
+              AppColors.surface,
+              AppColors.surfaceContainerHigh,
             ],
             stops: [0.0, 0.28, 0.72, 1.0],
             begin: Alignment.topCenter,

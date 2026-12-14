@@ -1,3 +1,4 @@
+import 'package:smartcar/app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smartcar/features/reservations/presentation/pages/confirmed_ride.dart';
@@ -54,7 +55,7 @@ void main() {
 
     expect(
         find.byWidgetPredicate((widget) =>
-            widget is ColoredBox && widget.color.toARGB32() == 0xff10091f),
+            widget is ColoredBox && widget.color == AppColors.surface),
         findsOneWidget);
     expect(find.text('Anass abachouch'), findsOneWidget);
     expect(find.text('RENAULT • CLIO 5 • black'), findsOneWidget);

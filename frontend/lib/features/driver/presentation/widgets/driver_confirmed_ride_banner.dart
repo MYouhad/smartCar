@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 /// Compact Premium Dark Purple card linking to the Driver "Trajet confirmé" screen.
@@ -32,8 +33,8 @@ class DriverConfirmedRideBanner extends StatelessWidget {
             : (trip?['destination'] as String? ?? '');
     final seats = (reservation['seatsBooked'] as num?)?.toInt() ?? 1;
     final acceptedPrice = (reservation['accepted_price'] as num?)?.toDouble();
-    final contribution = acceptedPrice ??
-        ((trip?['contributionDh'] as num?)?.toDouble() ?? 0);
+    final contribution =
+        acceptedPrice ?? ((trip?['contributionDh'] as num?)?.toDouble() ?? 0);
     final total = contribution * seats;
 
     return Material(
@@ -47,13 +48,17 @@ class DriverConfirmedRideBanner extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF28183B), Color(0xFF1E1030)],
+              colors: [
+                AppColors.surfaceContainerLow,
+                AppColors.surfaceContainerLowest
+              ],
             ),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF9565F0).withValues(alpha: 0.5)),
+            border:
+                Border.all(color: AppColors.secondary.withValues(alpha: 0.5)),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF7040C8).withValues(alpha: 0.2),
+                color: AppColors.primary.withValues(alpha: 0.2),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),
@@ -65,12 +70,12 @@ class DriverConfirmedRideBanner extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF7040C8).withValues(alpha: 0.28),
+                  color: AppColors.primary.withValues(alpha: 0.28),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
                   Icons.verified_rounded,
-                  color: Color(0xFFC6AAFF),
+                  color: AppColors.inversePrimary,
                   size: 22,
                 ),
               ),
@@ -85,7 +90,7 @@ class DriverConfirmedRideBanner extends StatelessWidget {
                           child: Text(
                             'Trajet confirmé',
                             style: TextStyle(
-                              color: Color(0xFFC6AAFF),
+                              color: AppColors.inversePrimary,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -97,7 +102,7 @@ class DriverConfirmedRideBanner extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF342248),
+                              color: AppColors.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
@@ -129,7 +134,7 @@ class DriverConfirmedRideBanner extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFFB9ADC9),
+                          color: AppColors.onSurfaceVariant,
                           fontSize: 12,
                         ),
                       ),
@@ -139,7 +144,7 @@ class DriverConfirmedRideBanner extends StatelessWidget {
               const SizedBox(width: 8),
               const Icon(
                 Icons.chevron_right_rounded,
-                color: Color(0xFFC6AAFF),
+                color: AppColors.inversePrimary,
               ),
             ],
           ),

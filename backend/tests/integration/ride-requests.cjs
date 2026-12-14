@@ -23,6 +23,21 @@ const Booking = require('../../src/models/booking');
 
 async function run() {
   await require('../../src/config/init-database')();
+  // Reproduce an older deployed database whose recorded journey migration
+  // omitted these columns, then exercise the repair before real API requests.
+  const schema = sequelize.getQueryInterface();
+  await schema.removeColumn('ride_requests', 'origin_address');
+  await schema.removeColumn('ride_requests', 'destination_address');
+  const repair = require('../../migrations/20261213000004-repair-ride-request-addresses');
+  await repair.up(schema, require('sequelize'));
+  await repair.up(schema, require('sequelize'));
+  // Reproduce the legacy FK that rejects direct passenger-request IDs.
+  await schema.addConstraint('trips', { fields: ['passenger_request_id'], type: 'foreign key', name: 'legacy_match_request_fk', references: { table: 'ride_matches', field: 'id' } });
+  const repairReference = require('../../migrations/20261213000005-repair-passenger-trip-reference');
+  await repairReference.up(schema);
+  await repairReference.up(schema);
+  const repairedColumns = await schema.describeTable('ride_requests');
+  assert(repairedColumns.origin_address && repairedColumns.destination_address);
   const [passenger, alice, bob] = await Promise.all(['passenger', 'alice', 'bob'].map((uid) =>
     User.create({ firebaseUid: uid, fullName: uid, email: uid + '@example.test',
       university: 'UIZ', accountType: 'STUDENT', universityVerified: true,

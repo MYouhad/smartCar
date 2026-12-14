@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'package:smartcar/features/home/presentation/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +21,8 @@ class _PassengerLiveTrackingPageState
     extends ConsumerState<PassengerLiveTrackingPage> {
   MapController? _mapController;
 
-  static const _styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
+  static const _styleUrl =
+      'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +80,7 @@ class _PassengerLiveTrackingPageState
                               ),
                               size: const Size(48, 48),
                               child: const Icon(Icons.directions_car,
-                                  color: Colors.blue, size: 42),
+                                  color: AppColors.secondary, size: 42),
                             ),
                           ],
                           allowInteraction: false,

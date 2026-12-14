@@ -1,3 +1,4 @@
+import '../../../../app/theme/app_colors.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -21,16 +22,16 @@ import '../../data/driver_reservation_repository.dart';
 
 // Dark Purple Palette (strictly dark violet background, dark purple cards,
 // luminous mauve accents, and white text).
-const _bgDeep = Color(0xFF160B24);
-const _bgBase = Color(0xFF1E1030);
-const _bgBottom = Color(0xFF10061B);
-const _cardDark = Color(0xFF28183B);
-const _cardRaised = Color(0xFF342248);
-const _accentPurple = Color(0xFF7040C8);
-const _accentGlow = Color(0xFF9565F0);
-const _lavender = Color(0xFFC6AAFF);
-const _mutedText = Color(0xFFB9ADC9);
-const _borderPurple = Color(0xFF45325B);
+const _bgDeep = AppColors.surface;
+const _bgBase = AppColors.surfaceContainerLowest;
+const _bgBottom = AppColors.surfaceDim;
+const _cardDark = AppColors.surfaceContainerLow;
+const _cardRaised = AppColors.surfaceContainerHigh;
+const _accentPurple = AppColors.primary;
+const _accentGlow = AppColors.secondary;
+const _lavender = AppColors.inversePrimary;
+const _mutedText = AppColors.onSurfaceVariant;
+const _borderPurple = AppColors.outlineVariant;
 const _verifiedGreen = Color(0xFF22C55E);
 
 /// Driver-side "Trajet confirmé" screen shown when a passenger accepts the
@@ -130,7 +131,8 @@ class _DriverConfirmedRidePageState
     if (departureAt == null) return;
     final now = DateTime.now();
     if (departureAt.isAfter(now)) {
-      _departureTimer = Timer(departureAt.difference(now) + const Duration(seconds: 1), () {
+      _departureTimer =
+          Timer(departureAt.difference(now) + const Duration(seconds: 1), () {
         if (mounted) setState(() {});
       });
     }
@@ -153,9 +155,8 @@ class _DriverConfirmedRidePageState
     try {
       final latest = await repo.getReservation(widget.reservationId);
       if (!mounted) return;
-      final passengerId =
-          (latest['passenger'] as Map?)?['id']?.toString() ??
-              latest['passengerId']?.toString();
+      final passengerId = (latest['passenger'] as Map?)?['id']?.toString() ??
+          latest['passengerId']?.toString();
       ({double averageRating, int reviewCount})? summary = _reviewSummary;
       if (passengerId != null && passengerId.isNotEmpty) {
         summary = await repo.getUserReviewSummary(passengerId) ?? summary;
@@ -383,9 +384,9 @@ class _DriverConfirmedRidePageState
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: _cardDark,
-        title: Text('Contacter $_passengerName',
-            style: _type(18, bold: true)),
-        content: SelectableText(phone, style: _type(17, bold: true, color: _lavender)),
+        title: Text('Contacter $_passengerName', style: _type(18, bold: true)),
+        content: SelectableText(phone,
+            style: _type(17, bold: true, color: _lavender)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
