@@ -20,6 +20,59 @@ Marker _marker(Geographic point, IconData icon, String label, Color color) =>
 
 bool get rideMapsAvailable => kIsWeb || Platform.isIOS || Platform.isAndroid;
 
+/// Coordinates are read from a booking first, then its serialized trip. Each
+/// latitude/longitude pair must come from the same source and be valid.
+class JourneyEndpoints {
+  const JourneyEndpoints({this.pickup, this.destination});
+  final Geographic? pickup;
+  final Geographic? destination;
+  bool get hasRoute => pickup != null && destination != null;
+}
+
+JourneyEndpoints journeyEndpointsFromRide(RideData ride) {
+  final trip = ride['trip'] is Map ? ride['trip'] as Map : const {};
+  double? number(dynamic value) {
+    final parsed = value is num ? value.toDouble() : double.tryParse('$value');
+    return parsed != null && parsed.isFinite ? parsed : null;
+  }
+
+  Geographic? point(List<(Map, String, String)> candidates) {
+    for (final (source, latKey, lonKey) in candidates) {
+      final lat = number(source[latKey]);
+      final lon = number(source[lonKey]);
+      if (lat != null &&
+          lon != null &&
+          lat >= -90 &&
+          lat <= 90 &&
+          lon >= -180 &&
+          lon <= 180) {
+        return Geographic(lat: lat, lon: lon);
+      }
+    }
+    return null;
+  }
+
+  return JourneyEndpoints(
+    pickup: point([
+      (ride, 'pickup_latitude', 'pickup_longitude'),
+      (ride, 'pickupLatitude', 'pickupLongitude'),
+      (trip, 'originLatitude', 'originLongitude'),
+      (trip, 'origin_latitude', 'origin_longitude'),
+      (trip, 'pickup_latitude', 'pickup_longitude'),
+    ]),
+    destination: point([
+      (ride, 'destination_latitude', 'destination_longitude'),
+      (ride, 'destinationLatitude', 'destinationLongitude'),
+      (trip, 'destinationLatitude', 'destinationLongitude'),
+      (trip, 'destination_latitude', 'destination_longitude'),
+    ]),
+  );
+}
+
+List<Geographic> roadGeometryPoints(RoadRoute route) => route.points
+    .map((point) => Geographic(lon: point.longitude, lat: point.latitude))
+    .toList(growable: false);
+
 class PinPicker extends ConsumerStatefulWidget {
   const PinPicker({super.key});
   @override
@@ -190,19 +243,125 @@ class _PinPickerState extends ConsumerState<PinPicker> {
       ])));
 }
 
-class JourneyMap extends ConsumerWidget {
+class JourneyMap extends ConsumerStatefulWidget {
   const JourneyMap(
       {super.key,
       required this.ride,
       required this.moving,
       this.embedded = false,
-      this.accentColor = const Color(0xff0061a7)});
+      this.accentColor = const Color(0xff0061a7),
+      this.fullRoute = false});
   final bool embedded;
   final RideData ride;
   final bool moving;
   final Color accentColor;
+  final bool fullRoute;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<JourneyMap> createState() => _JourneyMapState();
+}
+
+class _JourneyMapState extends ConsumerState<JourneyMap> {
+  RoadRoute? roadRoute;
+  String? routeError;
+  String? mapError;
+  bool routing = false;
+  bool mapLoading = true;
+  MapController? controller;
+  int mapKey = 0;
+  int routeRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRoadRoute();
+  }
+
+  @override
+  void didUpdateWidget(covariant JourneyMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.fullRoute != widget.fullRoute ||
+        _coordinateKey(oldWidget.ride) != _coordinateKey(widget.ride)) {
+      _loadRoadRoute();
+    }
+  }
+
+  String _coordinateKey(RideData ride) {
+    final endpoints = journeyEndpointsFromRide(ride);
+    return '${endpoints.pickup?.lat},${endpoints.pickup?.lon};'
+        '${endpoints.destination?.lat},${endpoints.destination?.lon}';
+  }
+
+  Future<void> _loadRoadRoute() async {
+    final request = ++routeRequest;
+    if (!widget.fullRoute) return;
+    final endpoints = journeyEndpointsFromRide(widget.ride);
+    if (!endpoints.hasRoute) {
+      setState(() {
+        roadRoute = null;
+        routeError = null;
+        routing = false;
+      });
+      return;
+    }
+    setState(() {
+      routing = true;
+      routeError = null;
+      roadRoute = null;
+    });
+    try {
+      final response = await ref.read(journeyApiProvider).directions(
+            startLat: endpoints.pickup!.lat.toDouble(),
+            startLng: endpoints.pickup!.lon.toDouble(),
+            endLat: endpoints.destination!.lat.toDouble(),
+            endLng: endpoints.destination!.lon.toDouble(),
+          );
+      final route = RoadRoute.fromJson(response);
+      if (!mounted || request != routeRequest) return;
+      setState(() => roadRoute = route);
+      _fitCamera();
+    } catch (_) {
+      if (mounted && request == routeRequest) {
+        setState(() => routeError =
+            'Itinéraire routier indisponible. Vérifiez votre connexion et réessayez.');
+      }
+    } finally {
+      if (mounted && request == routeRequest) {
+        setState(() => routing = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    routeRequest++;
+    super.dispose();
+  }
+
+  void _fitCamera() {
+    final points = _cameraPoints();
+    if (points.length > 1) {
+      controller?.animateCamera(CameraUpdate.points(points,
+          padding: widget.embedded
+              ? const EdgeInsets.fromLTRB(40, 95, 40, 110)
+              : const EdgeInsets.all(52)));
+    }
+  }
+
+  List<Geographic> _cameraPoints() {
+    final endpoints = journeyEndpointsFromRide(widget.ride);
+    return [
+      if (endpoints.pickup != null) endpoints.pickup!,
+      if (endpoints.destination != null) endpoints.destination!,
+      if (roadRoute != null) ...roadGeometryPoints(roadRoute!),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ride = widget.ride;
+    final moving = widget.moving;
+    final embedded = widget.embedded;
+    final accentColor = widget.accentColor;
     final live = moving && rideMapsAvailable
         ? ref.watch(liveTripPositionProvider(ride['tripId'])).valueOrNull
         : null;
@@ -227,16 +386,18 @@ class JourneyMap extends ConsumerWidget {
     final route = l == null ? null : ride['route'];
     final driver =
         l == null ? null : Geographic(lat: l['latitude'], lon: l['longitude']);
+    final endpoints = journeyEndpointsFromRide(ride);
     final key = moving ? 'destination' : 'pickup';
-    final target =
-        ride['${key}_latitude'] == null || ride['${key}_longitude'] == null
-            ? null
-            : Geographic(
-                lat: ride['${key}_latitude'], lon: ride['${key}_longitude']);
-    final points = [if (target != null) target, if (driver != null) driver];
+    final target = moving ? endpoints.destination : endpoints.pickup;
+    final points = [
+      if (endpoints.pickup != null) endpoints.pickup!,
+      if (endpoints.destination != null) endpoints.destination!,
+      if (driver != null) driver
+    ];
     if (points.isEmpty) {
-      return const Text(
-          'No map pins available. Driver location has not been shared recently.');
+      return const Center(
+          child: Text(
+              'Les coordonnées du trajet ne sont pas disponibles. Contactez le conducteur.'));
     }
     final geometry = route == null
         ? <Geographic>[]
@@ -256,6 +417,7 @@ class JourneyMap extends ConsumerWidget {
             child: ClipRRect(
                 borderRadius: BorderRadius.circular(18),
                 child: MapLibreMap(
+                    key: ValueKey(mapKey),
                     options: MapOptions(
                         style: MapStyle.url(_style),
                         initCamera: cameraPoints.length > 1
@@ -265,8 +427,36 @@ class JourneyMap extends ConsumerWidget {
                                     : const EdgeInsets.all(52))
                             : CameraUpdate.position(
                                 center: points.first, zoom: 15)),
+                    onMapCreated: (map) {
+                      controller = map;
+                      _fitCamera();
+                    },
+                    onError: (event) {
+                      debugPrint('Confirmed ride MapLibre error: $event');
+                      if (mounted) {
+                        setState(() => mapError =
+                            'La carte ne peut pas charger les tuiles. Vérifiez votre connexion puis réessayez.');
+                      }
+                    },
+                    onLoadingStarted: (_) {
+                      if (mounted) setState(() => mapLoading = true);
+                    },
+                    onLoadingFinished: (_) {
+                      if (mounted) setState(() => mapLoading = false);
+                    },
                     layers: [
-                      if (route != null)
+                      if (widget.fullRoute && roadRoute != null)
+                        PolylineLayer(
+                            id: 'confirmed-road-route',
+                            polylines: [
+                              Feature<LineString>(
+                                  id: 'confirmed-route',
+                                  geometry: LineString.from(
+                                      roadGeometryPoints(roadRoute!)))
+                            ],
+                            color: Expression<Color>.literal(accentColor),
+                            width: const Expression<num>.literal(6)),
+                      if (!widget.fullRoute && route != null)
                         PolylineLayer(
                             id: 'driver-route',
                             polylines: [
@@ -281,14 +471,88 @@ class JourneyMap extends ConsumerWidget {
                             width: const Expression<num>.literal(5))
                     ],
                     children: [
+                      if (mapLoading && mapError == null)
+                        const Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: LinearProgressIndicator(
+                            minHeight: 3,
+                            color: Color(0xffa78bfa),
+                            backgroundColor: Color(0x33211437),
+                          ),
+                        ),
+                      if (mapError != null)
+                        Positioned(
+                          top: 12,
+                          left: 12,
+                          right: 12,
+                          child: Material(
+                            color: const Color(0xff211437),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 6),
+                              child: Row(children: [
+                                const Icon(Icons.wifi_off,
+                                    color: Color(0xffa78bfa)),
+                                const SizedBox(width: 8),
+                                const Expanded(
+                                    child: Text(
+                                        'Carte indisponible. Vérifiez la connexion réseau.')),
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    mapError = null;
+                                    mapLoading = true;
+                                    mapKey++;
+                                    controller = null;
+                                  }),
+                                  child: const Text('Réessayer'),
+                                ),
+                              ]),
+                            ),
+                          ),
+                        ),
                       WidgetLayer(markers: [
-                        if (target != null)
-                          _marker(target, Icons.place, key, accentColor),
+                        if (endpoints.pickup != null)
+                          _marker(endpoints.pickup!, Icons.trip_origin,
+                              'Prise en charge', accentColor),
+                        if (endpoints.destination != null)
+                          _marker(endpoints.destination!, Icons.flag,
+                              'Destination', const Color(0xffe9a8ff)),
                         if (driver != null)
                           _marker(driver, Icons.directions_car, 'Driver',
                               accentColor)
                       ])
                     ]))),
+      if (widget.fullRoute && !rideMapsAvailable)
+        const Text('La carte est disponible sur Android et iOS.'),
+      if (widget.fullRoute && routing) const LinearProgressIndicator(),
+      if (widget.fullRoute && !endpoints.hasRoute)
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text(
+              'Les deux points du trajet ne sont pas disponibles. L’itinéraire routier ne peut pas être calculé.'),
+        ),
+      if (widget.fullRoute && routeError != null)
+        Row(children: [
+          Expanded(child: Text(routeError!)),
+          TextButton(onPressed: _loadRoadRoute, child: const Text('Réessayer')),
+        ]),
+      if (widget.fullRoute && roadRoute != null)
+        Text(
+            '${roadRoute!.distanceKm.toStringAsFixed(1)} km · ${roadRoute!.durationMinutes} min'),
+      if (rideMapsAvailable && widget.fullRoute)
+        Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+                onPressed: () => setState(() {
+                      mapLoading = true;
+                      mapKey++;
+                      controller = null;
+                    }),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Recharger la carte'))),
       if (!embedded) ...[
         if (route != null)
           Text(

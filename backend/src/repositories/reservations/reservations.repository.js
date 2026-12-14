@@ -65,6 +65,10 @@ function serializeReservation(booking, { reviewedTripIds = new Set(), confirmedS
       driverId: trip.driverId,
       origin: trip.origin,
       destination: trip.destination,
+      originLatitude: trip.originLatitude ?? null,
+      originLongitude: trip.originLongitude ?? null,
+      destinationLatitude: trip.destinationLatitude ?? null,
+      destinationLongitude: trip.destinationLongitude ?? null,
       departureAt: trip.departureAt instanceof Date ? trip.departureAt.toISOString() : trip.departureAt,
       availableSeats: remainingSeats(trip.seats, confirmedSeats),
       contributionDh: trip.contributionDh === null || trip.contributionDh === undefined

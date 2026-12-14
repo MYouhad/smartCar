@@ -63,6 +63,10 @@ test('listForDriver returns CONFIRMED bookings on completed trips when status=CO
           driverId: 'driver-uuid',
           origin: 'Campus',
           destination: 'Centre',
+          originLatitude: 30.42,
+          originLongitude: -9.59,
+          destinationLatitude: 31.63,
+          destinationLongitude: -8.01,
           departureAt: new Date('2026-12-01T12:00:00Z'),
           seats: 3,
           contributionDh: 10,
@@ -109,6 +113,12 @@ test('listForDriver returns CONFIRMED bookings on completed trips when status=CO
   const completed = await repository.listForDriver('driver-uid', { status: 'COMPLETED' });
   expect(completed.map((item) => item.id)).toEqual(['booking-1']);
   expect(completed[0].status).toBe('COMPLETED');
+  expect(completed[0].trip).toMatchObject({
+    originLatitude: 30.42,
+    originLongitude: -9.59,
+    destinationLatitude: 31.63,
+    destinationLongitude: -8.01,
+  });
 });
 
 test('reservations service rejects creation when user is not university-verified', async () => {

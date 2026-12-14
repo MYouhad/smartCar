@@ -167,9 +167,10 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
       white: true,
       padding: 8);
   Widget mapPanel() {
-    final hasPin =
-        r['pickup_latitude'] != null && r['pickup_longitude'] != null;
-    final showMap = rideMapsAvailable && (hasPin || live);
+    final endpoints = journeyEndpointsFromRide(r);
+    final hasCoordinates =
+        endpoints.pickup != null || endpoints.destination != null;
+    final showMap = hasCoordinates || live;
     return SizedBox(
         height: showMap ? 365 : 245,
         child: ClipRRect(
@@ -178,11 +179,12 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
               const ColoredBox(color: _surface),
               if (showMap)
                 JourneyMap(
-                    key: ValueKey((camera, live, hasPin)),
-                    ride: live ? r : {...r, 'location': null, 'route': null},
+                    key: ValueKey((camera, live, hasCoordinates)),
+                    ride: r,
                     moving: false,
                     embedded: true,
-                    accentColor: _accent)
+                    accentColor: _accent,
+                    fullRoute: true)
               else
                 Center(
                     child: Padding(
@@ -199,7 +201,10 @@ class _ConfirmedRideState extends State<ConfirmedRide> {
                                   color: Colors.white,
                                   size: 27)),
                           const SizedBox(height: 10),
-                          Text(pickup,
+                          Text(
+                              hasCoordinates
+                                  ? pickup
+                                  : 'Les coordonnées de prise en charge et de destination ne sont pas disponibles. La carte ne peut pas être affichée.',
                               style: type(16, bold: true),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
